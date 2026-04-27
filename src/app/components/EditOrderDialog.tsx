@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import {
   Dialog,
   DialogContent,
@@ -9,8 +9,9 @@ import {
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Loader2, X } from "lucide-react";
+import { Loader2, Search, X } from "lucide-react";
 import { platforms, afterSalesTypes, models } from "@/config/options";
+import { SearchableSelect } from "@/components/ui/searchable-select";
 
 interface Order {
   id: string;
@@ -46,10 +47,29 @@ function ModelSelector({
   const [isOpen, setIsOpen] = useState(false);
   const [search, setSearch] = useState("");
   const [inputValue, setInputValue] = useState(value);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const containerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     setInputValue(value);
   }, [value]);
+
+  useEffect(() => {
+    const handleClickOutside = (e: MouseEvent) => {
+      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
+        setIsOpen(false);
+        setSearch("");
+      }
+    };
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, []);
+
+  useEffect(() => {
+    if (isOpen && inputRef.current) {
+      inputRef.current.focus();
+    }
+  }, [isOpen]);
 
   const filteredModels = models.filter(m => 
     m.toLowerCase().includes(search.toLowerCase())
@@ -63,7 +83,7 @@ function ModelSelector({
   };
 
   const handleCustomInput = () => {
-    if (inputValue && !models.includes(inputValue)) {
+    if (inputValue && !models.some(m => m.toLowerCase() === inputValue.toLowerCase())) {
       onChange(inputValue);
     }
     setIsOpen(false);
@@ -71,19 +91,24 @@ function ModelSelector({
   };
 
   return (
-    <div className="relative">
+    <div ref={containerRef} className="relative">
       <div className="flex gap-1">
-        <Input
-          type="text"
-          value={inputValue}
-          onChange={(e) => {
-            setInputValue(e.target.value);
-            setSearch(e.target.value);
-          }}
-          onFocus={() => setIsOpen(true)}
-          placeholder="搜索或输入型号"
-          className="w-full"
-        />
+        <div className="relative flex-1">
+          <Search className="absolute left-2 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+          <Input
+            ref={inputRef}
+            type="text"
+            value={isOpen ? search : inputValue}
+            onChange={(e) => {
+              setInputValue(e.target.value);
+              setSearch(e.target.value);
+              setIsOpen(true);
+            }}
+            onFocus={() => setIsOpen(true)}
+            placeholder={inputValue || "搜索或输入型号"}
+            className="pl-8"
+          />
+        </div>
         {inputValue && (
           <button
             type="button"
@@ -100,10 +125,7 @@ function ModelSelector({
       
       {isOpen && (
         <>
-          <div 
-            className="fixed inset-0 z-10" 
-            onClick={() => setIsOpen(false)} 
-          />
+          <div className="fixed inset-0 z-10" onClick={() => setIsOpen(false)} />
           <div className="absolute z-20 w-full mt-1 bg-white border rounded-md shadow-lg max-h-64 overflow-y-auto">
             {/* 搜索结果 */}
             {search && filteredModels.length > 0 && (
@@ -114,7 +136,9 @@ function ModelSelector({
                     key={m}
                     type="button"
                     onClick={() => handleSelect(m)}
-                    className="block w-full text-left px-3 py-1.5 text-sm hover:bg-blue-50 rounded"
+                    className={`block w-full text-left px-3 py-1.5 text-sm hover:bg-blue-50 rounded ${
+                      m === inputValue ? "bg-blue-100 text-blue-700" : ""
+                    }`}
                   >
                     {m}
                   </button>
@@ -267,18 +291,18 @@ export default function EditOrderDialog({ order, onOpenChange, onSuccess }: Edit
 
   // 移除发货时间字段
   const fields = [
-    { key: "date", label: "日期", type: "date" },
-    { key: "platform", label: "购货平台", type: "select" },
+    { key: "date", label: "日期", type: "date", readonly: true },
+    { key: "platform", label: "购货平台" },
     { key: "orderNo", label: "订单编号" },
     { key: "customerName", label: "客户姓名" },
     { key: "phone", label: "电话" },
     { key: "address", label: "地址" },
     { key: "price", label: "价格" },
-    { key: "afterSalesType", label: "售后类型 *", type: "select", required: true },
+    { key: "afterSalesType", label: "售后类型 *", required: true },
     { key: "afterSalesReason", label: "售后原因 *", required: true },
     { key: "returnLogisticsNo", label: "退回物流单号" },
     { key: "specialNote", label: "特殊备注" },
-    { key: "model", label: "型号", type: "model" },
+    { key: "model", label: "型号" },
     { key: "recorder", label: "录入员" },
   ];
 
@@ -296,19 +320,20 @@ export default function EditOrderDialog({ order, onOpenChange, onSuccess }: Edit
                 <label className="text-sm font-medium mb-1 block">
                   {field.label}
                 </label>
-                {field.type === "select" ? (
-                  <select
+                {field.key === "platform" ? (
+                  <SearchableSelect
                     value={formData[field.key] || ""}
-                    onChange={(e) => setFormData((prev) => ({ ...prev, [field.key]: e.target.value }))}
-                    className={`w-full h-10 px-3 border rounded-md ${
-                      errors[field.key || ""] ? "border-red-500" : "border-gray-300"
-                    }`}
-                  >
-                    <option value="">请选择</option>
-                    {(field.key === "platform" ? platforms : afterSalesTypes).map((opt) => (
-                      <option key={opt} value={opt}>{opt}</option>
-                    ))}
-                  </select>
+                    onChange={(val) => setFormData((prev) => ({ ...prev, [field.key]: val }))}
+                    options={platforms}
+                    placeholder="选择或搜索平台"
+                  />
+                ) : field.key === "afterSalesType" ? (
+                  <SearchableSelect
+                    value={formData[field.key] || ""}
+                    onChange={(val) => setFormData((prev) => ({ ...prev, [field.key]: val }))}
+                    options={afterSalesTypes}
+                    placeholder="选择或搜索售后类型"
+                  />
                 ) : field.key === "model" ? (
                   <ModelSelector
                     value={formData[field.key] || ""}
@@ -326,7 +351,8 @@ export default function EditOrderDialog({ order, onOpenChange, onSuccess }: Edit
                     type={field.type || "text"}
                     value={formData[field.key] || ""}
                     onChange={(e) => setFormData((prev) => ({ ...prev, [field.key]: e.target.value }))}
-                    className={errors[field.key || ""] ? "border-red-500" : ""}
+                    readOnly={field.readonly}
+                    className={field.readonly ? "bg-gray-100 cursor-not-allowed" : errors[field.key || ""] ? "border-red-500" : ""}
                   />
                 )}
                 {errors[field.key || ""] && (

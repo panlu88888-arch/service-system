@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect, useRef } from "react";
 import {
   Dialog,
   DialogContent,
@@ -11,8 +11,9 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Loader2, Upload, Image as ImageIcon } from "lucide-react";
+import { Loader2, Upload, Image as ImageIcon, Clipboard } from "lucide-react";
 import { platforms, afterSalesTypes, models } from "@/config/options";
+import { SearchableSelect } from "@/components/ui/searchable-select";
 
 interface SmartInputDialogProps {
   open: boolean;
@@ -28,11 +29,38 @@ export default function SmartInputDialog({ open, onOpenChange, onSuccess }: Smar
   const [extractedData, setExtractedData] = useState<Record<string, string>>({});
   const [uploadingImage, setUploadingImage] = useState(false);
   const [localImageUrl, setLocalImageUrl] = useState("");
+  const [isDragging, setIsDragging] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const pasteAreaRef = useRef<HTMLDivElement>(null);
 
-  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
+  // 系统当前日期（只读）
+  const systemDate = new Date().toISOString().split("T")[0];
 
+  // 监听粘贴事件
+  useEffect(() => {
+    const handlePaste = async (e: ClipboardEvent) => {
+      const items = e.clipboardData?.items;
+      if (!items) return;
+
+      for (let i = 0; i < items.length; i++) {
+        const item = items[i];
+        if (item.type.startsWith("image/")) {
+          e.preventDefault();
+          const file = item.getAsFile();
+          if (file) {
+            await handleImageFile(file);
+          }
+          return;
+        }
+      }
+    };
+
+    document.addEventListener("paste", handlePaste);
+    return () => document.removeEventListener("paste", handlePaste);
+  }, []);
+
+  // 处理图片文件
+  const handleImageFile = async (file: File) => {
     setUploadingImage(true);
     const formData = new FormData();
     formData.append("file", file);
@@ -52,6 +80,32 @@ export default function SmartInputDialog({ open, onOpenChange, onSuccess }: Smar
       console.error("Upload failed:", error);
     }
     setUploadingImage(false);
+  };
+
+  // 文件上传处理
+  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    await handleImageFile(file);
+  };
+
+  // 拖拽处理
+  const handleDragOver = (e: React.DragEvent) => {
+    e.preventDefault();
+    setIsDragging(true);
+  };
+
+  const handleDragLeave = () => {
+    setIsDragging(false);
+  };
+
+  const handleDrop = async (e: React.DragEvent) => {
+    e.preventDefault();
+    setIsDragging(false);
+    const file = e.dataTransfer.files?.[0];
+    if (file && file.type.startsWith("image/")) {
+      await handleImageFile(file);
+    }
   };
 
   const handleExtract = async () => {
@@ -99,7 +153,8 @@ export default function SmartInputDialog({ open, onOpenChange, onSuccess }: Smar
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           ...extractedData,
-          date: extractedData.date || new Date().toISOString().split("T")[0],
+          // 使用系统日期，不允许手动输入
+          date: systemDate,
         }),
       });
       onSuccess();
@@ -107,6 +162,7 @@ export default function SmartInputDialog({ open, onOpenChange, onSuccess }: Smar
       setImageUrl("");
       setLocalImageUrl("");
       setExtractedData({});
+      setActiveTab("text");
     } catch (error) {
       console.error("Save failed:", error);
       alert("保存失败");
@@ -114,8 +170,16 @@ export default function SmartInputDialog({ open, onOpenChange, onSuccess }: Smar
     setLoading(false);
   };
 
+  const handleReset = () => {
+    setTextInput("");
+    setImageUrl("");
+    setLocalImageUrl("");
+    setExtractedData({});
+  };
+
+  // 字段配置
   const fields = [
-    { key: "date", label: "日期" },
+    { key: "date", label: "日期", readonly: true },
     { key: "platform", label: "购货平台" },
     { key: "orderNo", label: "订单编号" },
     { key: "customerName", label: "客户姓名" },
@@ -183,14 +247,23 @@ export default function SmartInputDialog({ open, onOpenChange, onSuccess }: Smar
             <div className="text-center text-gray-500">或</div>
 
             <div>
-              <label className="text-sm font-medium mb-2 block">上传图片</label>
-              <div className="border-2 border-dashed border-gray-300 rounded-lg p-6 text-center">
+              <label className="text-sm font-medium mb-2 block">上传/粘贴图片</label>
+              <div
+                ref={pasteAreaRef}
+                onDragOver={handleDragOver}
+                onDragLeave={handleDragLeave}
+                onDrop={handleDrop}
+                className={`border-2 border-dashed rounded-lg p-6 text-center transition-colors ${
+                  isDragging ? "border-blue-500 bg-blue-50" : "border-gray-300"
+                }`}
+              >
                 <input
                   type="file"
                   accept="image/*"
                   onChange={handleFileUpload}
                   className="hidden"
                   id="image-upload"
+                  ref={fileInputRef}
                 />
                 <label htmlFor="image-upload" className="cursor-pointer">
                   {uploadingImage ? (
@@ -211,8 +284,13 @@ export default function SmartInputDialog({ open, onOpenChange, onSuccess }: Smar
                     </div>
                   ) : (
                     <>
-                      <Upload className="w-12 h-12 mx-auto text-gray-400" />
-                      <p className="text-sm text-gray-500 mt-2">点击上传或拖拽图片到此处</p>
+                      <div className="flex flex-col items-center gap-2">
+                        <div className="flex gap-4 justify-center">
+                          <Upload className="w-10 h-10 text-gray-400" />
+                          <Clipboard className="w-10 h-10 text-gray-400" />
+                        </div>
+                        <p className="text-sm text-gray-500 mt-2">点击上传、拖拽或直接粘贴图片 (Ctrl+V)</p>
+                      </div>
                     </>
                   )}
                 </label>
@@ -244,32 +322,35 @@ export default function SmartInputDialog({ open, onOpenChange, onSuccess }: Smar
                 {fields.map((field) => (
                   <div key={field.key}>
                     <label className="text-xs text-gray-500">{field.label}</label>
-                    {field.key === "platform" ? (
-                      <select
+                    {field.key === "date" ? (
+                      // 日期字段只读，使用系统日期
+                      <Input
+                        value={systemDate}
+                        readOnly
+                        className="h-8 text-sm bg-gray-100 cursor-not-allowed"
+                        title="日期由系统自动生成"
+                      />
+                    ) : field.key === "platform" ? (
+                      <SearchableSelect
                         value={extractedData[field.key] || ""}
-                        onChange={(e) =>
-                          setExtractedData((prev) => ({ ...prev, [field.key]: e.target.value }))
-                        }
-                        className="w-full h-8 px-2 border border-gray-300 rounded text-sm"
-                      >
-                        <option value="">请选择</option>
-                        {platforms.map((p) => (
-                          <option key={p} value={p}>{p}</option>
-                        ))}
-                      </select>
+                        onChange={(val) => setExtractedData((prev) => ({ ...prev, [field.key]: val }))}
+                        options={platforms}
+                        placeholder="选择或搜索平台"
+                      />
                     ) : field.key === "afterSalesType" ? (
-                      <select
+                      <SearchableSelect
                         value={extractedData[field.key] || ""}
-                        onChange={(e) =>
-                          setExtractedData((prev) => ({ ...prev, [field.key]: e.target.value }))
-                        }
-                        className="w-full h-8 px-2 border border-gray-300 rounded text-sm"
-                      >
-                        <option value="">请选择</option>
-                        {afterSalesTypes.map((t) => (
-                          <option key={t} value={t}>{t}</option>
-                        ))}
-                      </select>
+                        onChange={(val) => setExtractedData((prev) => ({ ...prev, [field.key]: val }))}
+                        options={afterSalesTypes}
+                        placeholder="选择或搜索售后类型"
+                      />
+                    ) : field.key === "model" ? (
+                      <SearchableSelect
+                        value={extractedData[field.key] || ""}
+                        onChange={(val) => setExtractedData((prev) => ({ ...prev, [field.key]: val }))}
+                        options={models}
+                        placeholder="选择或搜索型号"
+                      />
                     ) : (
                       <Input
                         value={extractedData[field.key] || ""}
@@ -286,7 +367,7 @@ export default function SmartInputDialog({ open, onOpenChange, onSuccess }: Smar
 
             <div className="flex gap-2 mt-4">
               <Button
-                onClick={() => setExtractedData({})}
+                onClick={handleReset}
                 variant="outline"
                 className="flex-1"
               >

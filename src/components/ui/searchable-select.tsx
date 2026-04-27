@@ -1,0 +1,112 @@
+"use client";
+
+import { useState, useEffect, useRef } from "react";
+import { Input } from "@/components/ui/input";
+import { Search, X } from "lucide-react";
+
+interface SearchableSelectProps {
+  value: string;
+  onChange: (value: string) => void;
+  options: string[];
+  placeholder?: string;
+  className?: string;
+}
+
+// 可搜索的下拉选择器
+export function SearchableSelect({ 
+  value, 
+  onChange, 
+  options, 
+  placeholder = "搜索...",
+  className = ""
+}: SearchableSelectProps) {
+  const [isOpen, setIsOpen] = useState(false);
+  const [search, setSearch] = useState("");
+  const inputRef = useRef<HTMLInputElement>(null);
+  const containerRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (isOpen && inputRef.current) {
+      inputRef.current.focus();
+    }
+  }, [isOpen]);
+
+  useEffect(() => {
+    const handleClickOutside = (e: MouseEvent) => {
+      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
+        setIsOpen(false);
+        setSearch("");
+      }
+    };
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, []);
+
+  const filteredOptions = options.filter(opt => 
+    opt.toLowerCase().includes(search.toLowerCase())
+  );
+
+  const handleSelect = (opt: string) => {
+    onChange(opt);
+    setIsOpen(false);
+    setSearch("");
+  };
+
+  const handleClear = () => {
+    onChange("");
+    setSearch("");
+  };
+
+  return (
+    <div ref={containerRef} className={`relative ${className}`}>
+      <div className="flex gap-1">
+        <div className="relative flex-1">
+          <Search className="absolute left-2 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+          <Input
+            ref={inputRef}
+            value={isOpen ? search : value}
+            onChange={(e) => {
+              setSearch(e.target.value);
+              setIsOpen(true);
+            }}
+            onFocus={() => setIsOpen(true)}
+            placeholder={value || placeholder}
+            className="pl-8 h-8 text-sm"
+          />
+        </div>
+        {value && (
+          <button
+            type="button"
+            onClick={handleClear}
+            className="px-2 text-gray-500 hover:text-gray-700 h-8"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        )}
+      </div>
+
+      {isOpen && (
+        <div className="absolute z-50 w-full mt-1 bg-white border rounded-md shadow-lg max-h-48 overflow-y-auto">
+          {filteredOptions.length === 0 ? (
+            <div className="px-3 py-2 text-sm text-gray-500 text-center">
+              未找到匹配的选项
+            </div>
+          ) : (
+            filteredOptions.map((opt) => (
+              <button
+                key={opt}
+                type="button"
+                onClick={() => handleSelect(opt)}
+                className={`block w-full text-left px-3 py-2 text-sm hover:bg-blue-50 ${
+                  opt === value ? "bg-blue-100 text-blue-700" : ""
+                }`}
+              >
+                {opt}
+              </button>
+            ))
+          )}
+        </div>
+      )}
+    </div>
+  );
+}

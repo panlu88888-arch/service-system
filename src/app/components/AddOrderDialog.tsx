@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import {
   Dialog,
   DialogContent,
@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Loader2, Search, X } from "lucide-react";
 import { platforms, afterSalesTypes, models } from "@/config/options";
+import { SearchableSelect } from "@/components/ui/searchable-select";
 
 interface AddOrderDialogProps {
   open: boolean;
@@ -29,10 +30,29 @@ function ModelSelector({
   const [isOpen, setIsOpen] = useState(false);
   const [search, setSearch] = useState("");
   const [inputValue, setInputValue] = useState(value);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const containerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     setInputValue(value);
   }, [value]);
+
+  useEffect(() => {
+    const handleClickOutside = (e: MouseEvent) => {
+      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
+        setIsOpen(false);
+        setSearch("");
+      }
+    };
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, []);
+
+  useEffect(() => {
+    if (isOpen && inputRef.current) {
+      inputRef.current.focus();
+    }
+  }, [isOpen]);
 
   const filteredModels = models.filter(m => 
     m.toLowerCase().includes(search.toLowerCase())
@@ -46,7 +66,7 @@ function ModelSelector({
   };
 
   const handleCustomInput = () => {
-    if (inputValue && !models.includes(inputValue)) {
+    if (inputValue && !models.some(m => m.toLowerCase() === inputValue.toLowerCase())) {
       onChange(inputValue);
     }
     setIsOpen(false);
@@ -54,19 +74,24 @@ function ModelSelector({
   };
 
   return (
-    <div className="relative">
+    <div ref={containerRef} className="relative">
       <div className="flex gap-1">
-        <Input
-          type="text"
-          value={inputValue}
-          onChange={(e) => {
-            setInputValue(e.target.value);
-            setSearch(e.target.value);
-          }}
-          onFocus={() => setIsOpen(true)}
-          placeholder="搜索或输入型号"
-          className="w-full"
-        />
+        <div className="relative flex-1">
+          <Search className="absolute left-2 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+          <Input
+            ref={inputRef}
+            type="text"
+            value={isOpen ? search : inputValue}
+            onChange={(e) => {
+              setInputValue(e.target.value);
+              setSearch(e.target.value);
+              setIsOpen(true);
+            }}
+            onFocus={() => setIsOpen(true)}
+            placeholder={inputValue || "搜索或输入型号"}
+            className="pl-8"
+          />
+        </div>
         {inputValue && (
           <button
             type="button"
@@ -83,10 +108,7 @@ function ModelSelector({
       
       {isOpen && (
         <>
-          <div 
-            className="fixed inset-0 z-10" 
-            onClick={() => setIsOpen(false)} 
-          />
+          <div className="fixed inset-0 z-10" onClick={() => setIsOpen(false)} />
           <div className="absolute z-20 w-full mt-1 bg-white border rounded-md shadow-lg max-h-64 overflow-y-auto">
             {/* 搜索结果 */}
             {search && filteredModels.length > 0 && (
@@ -97,7 +119,9 @@ function ModelSelector({
                     key={m}
                     type="button"
                     onClick={() => handleSelect(m)}
-                    className="block w-full text-left px-3 py-1.5 text-sm hover:bg-blue-50 rounded"
+                    className={`block w-full text-left px-3 py-1.5 text-sm hover:bg-blue-50 rounded ${
+                      m === inputValue ? "bg-blue-100 text-blue-700" : ""
+                    }`}
                   >
                     {m}
                   </button>
@@ -184,31 +208,29 @@ function ModelSelector({
 }
 
 export default function AddOrderDialog({ open, onOpenChange, onSuccess }: AddOrderDialogProps) {
-  const [formData, setFormData] = useState<Record<string, string>>({
-    date: new Date().toISOString().split("T")[0],
-  });
+  const [formData, setFormData] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
 
-  // 获取当前登录用户
   useEffect(() => {
     if (open) {
-      const userInfo = localStorage.getItem("user");
-      if (userInfo) {
-        try {
-          const user = JSON.parse(userInfo);
-          setFormData((prev) => ({ ...prev, recorder: user.username || user.name || "" }));
-        } catch {
-          setFormData((prev) => ({ ...prev, recorder: "" }));
-        }
-      }
-    }
-  }, [open]);
-
-  // 重置表单
-  useEffect(() => {
-    if (!open) {
-      setFormData({ date: new Date().toISOString().split("T")[0] });
+      // 使用系统当前日期
+      const today = new Date().toISOString().split("T")[0];
+      setFormData({
+        date: today,
+        platform: "",
+        orderNo: "",
+        customerName: "",
+        phone: "",
+        address: "",
+        price: "",
+        afterSalesType: "",
+        afterSalesReason: "",
+        returnLogisticsNo: "",
+        specialNote: "",
+        model: "",
+        recorder: "",
+      });
       setErrors({});
     }
   }, [open]);
@@ -230,43 +252,42 @@ export default function AddOrderDialog({ open, onOpenChange, onSuccess }: AddOrd
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    
     if (!validateForm()) {
       alert("请填写必填项：售后类型和售后原因");
       return;
     }
-    
+
     setLoading(true);
     try {
-      await fetch("/api/after-sales", {
+      const res = await fetch("/api/after-sales", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(formData),
       });
-      onSuccess();
-      setFormData({ date: new Date().toISOString().split("T")[0] });
-      setErrors({});
+      if (res.ok) {
+        onSuccess();
+        onOpenChange(false);
+      }
     } catch (error) {
-      console.error("Save failed:", error);
-      alert("保存失败");
+      console.error("Submit failed:", error);
+      alert("提交失败");
     }
     setLoading(false);
   };
 
-  // 移除发货时间字段，录入员自动填充
   const fields = [
-    { key: "date", label: "日期", type: "date" },
-    { key: "platform", label: "购货平台", type: "select" },
+    { key: "date", label: "日期", type: "date", readonly: true },
+    { key: "platform", label: "购货平台" },
     { key: "orderNo", label: "订单编号" },
     { key: "customerName", label: "客户姓名" },
     { key: "phone", label: "电话" },
     { key: "address", label: "地址" },
     { key: "price", label: "价格" },
-    { key: "afterSalesType", label: "售后类型 *", type: "select", required: true },
+    { key: "afterSalesType", label: "售后类型 *", required: true },
     { key: "afterSalesReason", label: "售后原因 *", required: true },
     { key: "returnLogisticsNo", label: "退回物流单号" },
     { key: "specialNote", label: "特殊备注" },
-    { key: "model", label: "型号", type: "model" },
+    { key: "model", label: "型号" },
     { key: "recorder", label: "录入员" },
   ];
 
@@ -284,19 +305,20 @@ export default function AddOrderDialog({ open, onOpenChange, onSuccess }: AddOrd
                 <label className="text-sm font-medium mb-1 block">
                   {field.label}
                 </label>
-                {field.type === "select" ? (
-                  <select
+                {field.key === "platform" ? (
+                  <SearchableSelect
                     value={formData[field.key] || ""}
-                    onChange={(e) => setFormData((prev) => ({ ...prev, [field.key]: e.target.value }))}
-                    className={`w-full h-10 px-3 border rounded-md ${
-                      errors[field.key || ""] ? "border-red-500" : "border-gray-300"
-                    }`}
-                  >
-                    <option value="">请选择</option>
-                    {(field.key === "platform" ? platforms : afterSalesTypes).map((opt) => (
-                      <option key={opt} value={opt}>{opt}</option>
-                    ))}
-                  </select>
+                    onChange={(val) => setFormData((prev) => ({ ...prev, [field.key]: val }))}
+                    options={platforms}
+                    placeholder="选择或搜索平台"
+                  />
+                ) : field.key === "afterSalesType" ? (
+                  <SearchableSelect
+                    value={formData[field.key] || ""}
+                    onChange={(val) => setFormData((prev) => ({ ...prev, [field.key]: val }))}
+                    options={afterSalesTypes}
+                    placeholder="选择或搜索售后类型"
+                  />
                 ) : field.key === "model" ? (
                   <ModelSelector
                     value={formData[field.key] || ""}
@@ -307,7 +329,6 @@ export default function AddOrderDialog({ open, onOpenChange, onSuccess }: AddOrd
                     type="text"
                     value={formData[field.key] || ""}
                     readOnly
-                    placeholder="自动获取"
                     className="bg-gray-100"
                   />
                 ) : (
@@ -315,7 +336,8 @@ export default function AddOrderDialog({ open, onOpenChange, onSuccess }: AddOrd
                     type={field.type || "text"}
                     value={formData[field.key] || ""}
                     onChange={(e) => setFormData((prev) => ({ ...prev, [field.key]: e.target.value }))}
-                    className={errors[field.key || ""] ? "border-red-500" : ""}
+                    readOnly={field.readonly}
+                    className={field.readonly ? "bg-gray-100 cursor-not-allowed" : errors[field.key || ""] ? "border-red-500" : ""}
                   />
                 )}
                 {errors[field.key || ""] && (
@@ -333,10 +355,10 @@ export default function AddOrderDialog({ open, onOpenChange, onSuccess }: AddOrd
               {loading ? (
                 <>
                   <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                  保存中...
+                  提交中...
                 </>
               ) : (
-                "保存"
+                "提交"
               )}
             </Button>
           </div>
