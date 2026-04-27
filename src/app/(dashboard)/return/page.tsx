@@ -3,7 +3,7 @@
 import { useState, useEffect, useCallback } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Search, Trash2, Edit2, ChevronLeft, ChevronRight, Plus } from "lucide-react";
+import { Search, Trash2, Edit2, ChevronLeft, ChevronRight, Plus, Download, BarChart3, TableIcon } from "lucide-react";
 import {
   Table,
   TableBody,
@@ -18,6 +18,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 const PAGE_SIZE = 10;
 
@@ -37,11 +38,17 @@ interface ReturnOrder {
   specialNote: string;
   model: string;
   recorder: string;
+  // 新增字段
+  refundDate: string; // 退款日期
+  arrivalDate: string; // 到仓日期
+  snCode: string; // SN码
+  afterSalesType: string; // 售后类型
   createdAt: string;
 }
 
 const platforms = ["天猫", "京东POP", "京东自营", "抖音", "抖音企业店", "拼多多视感店", "拼多多旗舰店", "小红书", "快手", "得物格势", "得物视感", "B站", "视频号格势店", "视频号视感店", "闲鱼", "荣耀", "有品", "微信商店"];
 const refundStatuses = ["待处理", "处理中", "已完成", "已拒绝"];
+const afterSalesTypes = ["退款", "换货", "维修", "拒收退回"];
 
 export default function ReturnPage() {
   const [orders, setOrders] = useState<ReturnOrder[]>([]);
@@ -53,6 +60,7 @@ export default function ReturnPage() {
   const [editDialogOpen, setEditDialogOpen] = useState(false);
   const [addDialogOpen, setAddDialogOpen] = useState(false);
   const [editOrder, setEditOrder] = useState<ReturnOrder | null>(null);
+  const [activeTab, setActiveTab] = useState("orders");
 
   const fetchOrders = useCallback(async () => {
     setLoading(true);
@@ -99,6 +107,53 @@ export default function ReturnPage() {
     setSelectedRows(newSet);
   };
 
+  const handleExport = () => {
+    // 导出汇总表格
+    const headers = ["退款日期", "购货平台", "订单编号", "客户姓名", "电话", "地址", "退款金额", "售后类型", "售后原因", "退回物流单号", "到仓日期", "特殊备注", "型号", "SN码"];
+    const rows = orders.map(order => [
+      order.refundDate || "",
+      order.platform,
+      order.orderNo,
+      order.customerName,
+      order.phone,
+      order.address,
+      order.refundAmount,
+      order.afterSalesType || order.returnReason,
+      order.returnReason,
+      order.returnLogisticsNo,
+      order.arrivalDate || "",
+      order.specialNote,
+      order.model,
+      order.snCode || "",
+    ]);
+
+    const csvContent = [headers.join(","), ...rows.map(row => row.join(","))].join("\n");
+    const blob = new Blob(["\ufeff" + csvContent], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `退货订单汇总_${new Date().toISOString().split("T")[0]}.csv`;
+    link.click();
+    URL.revokeObjectURL(url);
+  };
+
+  // 计算统计数据
+  const stats = {
+    total: orders.length,
+    pending: orders.filter(o => o.refundStatus === "待处理").length,
+    completed: orders.filter(o => o.refundStatus === "已完成").length,
+    platformStats: platforms.map(p => ({
+      platform: p,
+      count: orders.filter(o => o.platform === p).length
+    })).filter(s => s.count > 0),
+    reasonStats: orders.reduce((acc, o) => {
+      const reason = o.returnReason || "未知";
+      acc[reason] = (acc[reason] || 0) + 1;
+      return acc;
+    }, {} as Record<string, number>),
+    totalRefund: orders.reduce((sum, o) => sum + (parseFloat(o.refundAmount) || 0), 0),
+  };
+
   const paginatedOrders = orders.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
   const totalPages = Math.ceil(orders.length / PAGE_SIZE);
 
@@ -117,6 +172,13 @@ export default function ReturnPage() {
             <Button
               variant="outline"
               className="bg-white text-[#1E3A5F] border-white hover:bg-gray-100"
+              onClick={handleExport}
+            >
+              <Download className="w-4 h-4 mr-1" /> 导出汇总
+            </Button>
+            <Button
+              variant="outline"
+              className="bg-white text-[#1E3A5F] border-white hover:bg-gray-100"
               onClick={() => setAddDialogOpen(true)}
             >
               <Plus className="w-4 h-4 mr-1" /> 新增订单
@@ -125,179 +187,282 @@ export default function ReturnPage() {
         </div>
       </div>
 
-      {/* Statistics */}
-      <div className="bg-white border-b border-gray-200 px-6 py-4">
-        <div className="flex gap-8">
-          <div className="flex items-center gap-2">
-            <span className="text-gray-600">总订单:</span>
-            <span className="text-[#1E3A5F] font-semibold text-lg">{orders.length}</span>
-          </div>
-          <div className="flex items-center gap-2">
-            <span className="text-gray-600">待处理:</span>
-            <span className="text-[#1E3A5F] font-semibold text-lg">
-              {orders.filter((o) => o.refundStatus === "待处理").length}
-            </span>
-          </div>
-          <div className="flex items-center gap-2">
-            <span className="text-gray-600">已完成:</span>
-            <span className="text-[#1E3A5F] font-semibold text-lg">
-              {orders.filter((o) => o.refundStatus === "已完成").length}
-            </span>
-          </div>
-        </div>
+      {/* Tabs */}
+      <div className="bg-white border-b border-gray-200">
+        <Tabs value={activeTab} onValueChange={setActiveTab} className="px-6">
+          <TabsList>
+            <TabsTrigger value="orders" className="flex items-center gap-2">
+              <TableIcon className="w-4 h-4" /> 订单列表
+            </TabsTrigger>
+            <TabsTrigger value="summary" className="flex items-center gap-2">
+              <BarChart3 className="w-4 h-4" /> 数据透视
+            </TabsTrigger>
+          </TabsList>
+        </Tabs>
       </div>
 
-      {/* Filters */}
-      <div className="bg-white border-b border-gray-200 px-6 py-4">
-        <div className="flex items-center justify-between gap-4 flex-wrap">
-          <div className="flex items-center gap-3 flex-1">
-            <div className="relative flex-1 max-w-md">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
-              <Input
-                placeholder="搜索订单编号、客户姓名、电话..."
-                value={searchInput}
-                onChange={(e) => setSearchInput(e.target.value)}
-                onKeyDown={(e) => e.key === "Enter" && handleSearch()}
-                className="pl-10 border-gray-300"
-              />
+      <TabsContent value="orders" className="mt-0">
+        {/* Statistics */}
+        <div className="bg-white border-b border-gray-200 px-6 py-4">
+          <div className="flex gap-8">
+            <div className="flex items-center gap-2">
+              <span className="text-gray-600">总订单:</span>
+              <span className="text-[#1E3A5F] font-semibold text-lg">{stats.total}</span>
             </div>
-            <Button onClick={handleSearch} variant="outline" className="border-gray-300">
-              搜索
-            </Button>
-          </div>
-          <div className="flex items-center gap-3 flex-wrap">
-            <select
-              value={filters.platform || ""}
-              onChange={(e) => { setFilters((p) => ({ ...p, platform: e.target.value })); setCurrentPage(1); }}
-              className="border border-gray-300 rounded px-3 py-2 text-sm"
-            >
-              <option value="">全部平台</option>
-              {platforms.map((p) => <option key={p} value={p}>{p}</option>)}
-            </select>
-            <select
-              value={filters.refundStatus || ""}
-              onChange={(e) => { setFilters((p) => ({ ...p, refundStatus: e.target.value })); setCurrentPage(1); }}
-              className="border border-gray-300 rounded px-3 py-2 text-sm"
-            >
-              <option value="">全部状态</option>
-              {refundStatuses.map((s) => <option key={s} value={s}>{s}</option>)}
-            </select>
-            <input
-              type="date"
-              value={filters.startDate || ""}
-              onChange={(e) => { setFilters((p) => ({ ...p, startDate: e.target.value })); setCurrentPage(1); }}
-              className="border border-gray-300 rounded px-3 py-2 text-sm"
-            />
-            <span className="text-gray-400">-</span>
-            <input
-              type="date"
-              value={filters.endDate || ""}
-              onChange={(e) => { setFilters((p) => ({ ...p, endDate: e.target.value })); setCurrentPage(1); }}
-              className="border border-gray-300 rounded px-3 py-2 text-sm"
-            />
-            <Button
-              variant="ghost"
-              onClick={() => { setFilters({}); setSearchInput(""); setCurrentPage(1); }}
-              className="text-gray-500"
-            >
-              清除筛选
-            </Button>
+            <div className="flex items-center gap-2">
+              <span className="text-gray-600">待处理:</span>
+              <span className="text-orange-500 font-semibold text-lg">{stats.pending}</span>
+            </div>
+            <div className="flex items-center gap-2">
+              <span className="text-gray-600">已完成:</span>
+              <span className="text-green-500 font-semibold text-lg">{stats.completed}</span>
+            </div>
+            <div className="flex items-center gap-2">
+              <span className="text-gray-600">退款总额:</span>
+              <span className="text-[#1E3A5F] font-semibold text-lg">¥{stats.totalRefund.toFixed(2)}</span>
+            </div>
           </div>
         </div>
-      </div>
 
-      {/* Table */}
-      <div className="p-6">
-        <div className="border border-gray-200 rounded-lg overflow-hidden">
-          <Table>
-            <TableHeader>
-              <TableRow className="bg-gray-50">
-                <TableHead className="w-10">
-                  <input type="checkbox" checked={paginatedOrders.length > 0 && selectedRows.size === paginatedOrders.length} onChange={handleSelectAll} className="rounded" />
-                </TableHead>
-                <TableHead className="w-12">#</TableHead>
-                <TableHead>日期</TableHead>
-                <TableHead>购货平台</TableHead>
-                <TableHead>订单编号</TableHead>
-                <TableHead>客户姓名</TableHead>
-                <TableHead>电话</TableHead>
-                <TableHead>价格</TableHead>
-                <TableHead>退货原因</TableHead>
-                <TableHead>退货物流</TableHead>
-                <TableHead>退款金额</TableHead>
-                <TableHead>退款状态</TableHead>
-                <TableHead>型号</TableHead>
-                <TableHead>录入员</TableHead>
-                <TableHead className="w-24">操作</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {paginatedOrders.length === 0 ? (
-                <TableRow>
-                  <TableCell colSpan={15} className="text-center py-8 text-gray-500">
-                    {loading ? "加载中..." : "暂无数据"}
-                  </TableCell>
+        {/* Filters */}
+        <div className="bg-white border-b border-gray-200 px-6 py-4">
+          <div className="flex items-center justify-between gap-4 flex-wrap">
+            <div className="flex items-center gap-3 flex-1">
+              <div className="relative flex-1 max-w-md">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+                <Input
+                  placeholder="搜索订单号、手机号、退回物流单号..."
+                  value={searchInput}
+                  onChange={(e) => setSearchInput(e.target.value)}
+                  onKeyDown={(e) => e.key === "Enter" && handleSearch()}
+                  className="pl-10 border-gray-300"
+                />
+              </div>
+              <Button onClick={handleSearch} variant="outline" className="border-gray-300">
+                搜索
+              </Button>
+            </div>
+            <div className="flex items-center gap-3 flex-wrap">
+              <select
+                value={filters.platform || ""}
+                onChange={(e) => { setFilters((p) => ({ ...p, platform: e.target.value })); setCurrentPage(1); }}
+                className="border border-gray-300 rounded px-3 py-2 text-sm"
+              >
+                <option value="">全部平台</option>
+                {platforms.map((p) => <option key={p} value={p}>{p}</option>)}
+              </select>
+              <select
+                value={filters.refundStatus || ""}
+                onChange={(e) => { setFilters((p) => ({ ...p, refundStatus: e.target.value })); setCurrentPage(1); }}
+                className="border border-gray-300 rounded px-3 py-2 text-sm"
+              >
+                <option value="">全部状态</option>
+                {refundStatuses.map((s) => <option key={s} value={s}>{s}</option>)}
+              </select>
+              <Button
+                variant="ghost"
+                onClick={() => { setFilters({}); setSearchInput(""); setCurrentPage(1); }}
+                className="text-gray-500"
+              >
+                清除筛选
+              </Button>
+            </div>
+          </div>
+        </div>
+
+        {/* Table */}
+        <div className="p-6">
+          <div className="border border-gray-200 rounded-lg overflow-hidden">
+            <Table>
+              <TableHeader>
+                <TableRow className="bg-gray-50">
+                  <TableHead className="w-10">
+                    <input type="checkbox" checked={paginatedOrders.length > 0 && selectedRows.size === paginatedOrders.length} onChange={handleSelectAll} className="rounded" />
+                  </TableHead>
+                  <TableHead className="w-12">#</TableHead>
+                  <TableHead>退款日期</TableHead>
+                  <TableHead>购货平台</TableHead>
+                  <TableHead>订单编号</TableHead>
+                  <TableHead>客户姓名</TableHead>
+                  <TableHead>电话</TableHead>
+                  <TableHead>地址</TableHead>
+                  <TableHead>退款金额</TableHead>
+                  <TableHead>售后类型</TableHead>
+                  <TableHead>售后原因</TableHead>
+                  <TableHead>退回物流单号</TableHead>
+                  <TableHead>到仓日期</TableHead>
+                  <TableHead>型号</TableHead>
+                  <TableHead>SN码</TableHead>
+                  <TableHead>退款状态</TableHead>
+                  <TableHead className="w-24">操作</TableHead>
                 </TableRow>
-              ) : (
-                paginatedOrders.map((order, index) => (
-                  <TableRow key={order.id} className={index % 2 === 1 ? "bg-gray-50/50" : ""}>
-                    <TableCell>
-                      <input type="checkbox" checked={selectedRows.has(order.id)} onChange={() => handleSelectRow(order.id)} className="rounded" />
-                    </TableCell>
-                    <TableCell>{(currentPage - 1) * PAGE_SIZE + index + 1}</TableCell>
-                    <TableCell>{order.date}</TableCell>
-                    <TableCell>{order.platform}</TableCell>
-                    <TableCell>{order.orderNo}</TableCell>
-                    <TableCell>{order.customerName}</TableCell>
-                    <TableCell>{order.phone}</TableCell>
-                    <TableCell>{order.price}</TableCell>
-                    <TableCell className="max-w-[150px] truncate">{order.returnReason}</TableCell>
-                    <TableCell>{order.returnLogisticsNo}</TableCell>
-                    <TableCell>{order.refundAmount}</TableCell>
-                    <TableCell>
-                      <span className={`px-2 py-1 rounded text-xs ${
-                        order.refundStatus === "已完成" ? "bg-green-100 text-green-700" :
-                        order.refundStatus === "处理中" ? "bg-blue-100 text-blue-700" :
-                        order.refundStatus === "已拒绝" ? "bg-red-100 text-red-700" :
-                        "bg-gray-100 text-gray-700"
-                      }`}>
-                        {order.refundStatus}
-                      </span>
-                    </TableCell>
-                    <TableCell>{order.model}</TableCell>
-                    <TableCell>{order.recorder}</TableCell>
-                    <TableCell>
-                      <div className="flex gap-2">
-                        <button onClick={() => { setEditOrder(order); setEditDialogOpen(true); }} className="p-1 hover:bg-gray-200 rounded">
-                          <Edit2 className="w-4 h-4 text-gray-600" />
-                        </button>
-                        <button onClick={() => handleDelete(order.id)} className="p-1 hover:bg-red-100 rounded">
-                          <Trash2 className="w-4 h-4 text-red-500" />
-                        </button>
-                      </div>
+              </TableHeader>
+              <TableBody>
+                {paginatedOrders.length === 0 ? (
+                  <TableRow>
+                    <TableCell colSpan={17} className="text-center py-8 text-gray-500">
+                      {loading ? "加载中..." : "暂无数据"}
                     </TableCell>
                   </TableRow>
-                ))
-              )}
-            </TableBody>
-          </Table>
-        </div>
+                ) : (
+                  paginatedOrders.map((order, index) => (
+                    <TableRow key={order.id} className={index % 2 === 1 ? "bg-gray-50/50" : ""}>
+                      <TableCell>
+                        <input type="checkbox" checked={selectedRows.has(order.id)} onChange={() => handleSelectRow(order.id)} className="rounded" />
+                      </TableCell>
+                      <TableCell>{(currentPage - 1) * PAGE_SIZE + index + 1}</TableCell>
+                      <TableCell>{order.refundDate || "-"}</TableCell>
+                      <TableCell>{order.platform}</TableCell>
+                      <TableCell className="font-mono text-sm">{order.orderNo}</TableCell>
+                      <TableCell>{order.customerName}</TableCell>
+                      <TableCell>{order.phone}</TableCell>
+                      <TableCell className="max-w-[150px] truncate">{order.address}</TableCell>
+                      <TableCell className="text-orange-500 font-medium">¥{order.refundAmount}</TableCell>
+                      <TableCell>{order.afterSalesType || "-"}</TableCell>
+                      <TableCell className="max-w-[120px] truncate">{order.returnReason}</TableCell>
+                      <TableCell className="font-mono text-sm">{order.returnLogisticsNo}</TableCell>
+                      <TableCell>{order.arrivalDate || "-"}</TableCell>
+                      <TableCell>{order.model}</TableCell>
+                      <TableCell className="font-mono">{order.snCode || "-"}</TableCell>
+                      <TableCell>
+                        <span className={`px-2 py-1 rounded text-xs ${
+                          order.refundStatus === "已完成" ? "bg-green-100 text-green-700" :
+                          order.refundStatus === "处理中" ? "bg-blue-100 text-blue-700" :
+                          order.refundStatus === "已拒绝" ? "bg-red-100 text-red-700" :
+                          "bg-gray-100 text-gray-700"
+                        }`}>
+                          {order.refundStatus}
+                        </span>
+                      </TableCell>
+                      <TableCell>
+                        <div className="flex gap-2">
+                          <button onClick={() => { setEditOrder(order); setEditDialogOpen(true); }} className="p-1 hover:bg-gray-200 rounded">
+                            <Edit2 className="w-4 h-4 text-gray-600" />
+                          </button>
+                          <button onClick={() => handleDelete(order.id)} className="p-1 hover:bg-red-100 rounded">
+                            <Trash2 className="w-4 h-4 text-red-500" />
+                          </button>
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  ))
+                )}
+              </TableBody>
+            </Table>
+          </div>
 
-        {totalPages > 1 && (
-          <div className="flex items-center justify-between mt-4">
-            <span className="text-sm text-gray-600">共 {orders.length} 条记录</span>
-            <div className="flex gap-2">
-              <Button variant="outline" size="sm" onClick={() => setCurrentPage((p) => Math.max(1, p - 1))} disabled={currentPage === 1}>
-                <ChevronLeft className="w-4 h-4" /> 上一页
-              </Button>
-              <span className="px-3 py-2 text-sm">第 {currentPage}/{totalPages} 页</span>
-              <Button variant="outline" size="sm" onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))} disabled={currentPage === totalPages}>
-                下一页 <ChevronRight className="w-4 h-4" />
-              </Button>
+          {totalPages > 1 && (
+            <div className="flex items-center justify-between mt-4">
+              <span className="text-sm text-gray-600">共 {orders.length} 条记录</span>
+              <div className="flex gap-2">
+                <Button variant="outline" size="sm" onClick={() => setCurrentPage((p) => Math.max(1, p - 1))} disabled={currentPage === 1}>
+                  <ChevronLeft className="w-4 h-4" /> 上一页
+                </Button>
+                <span className="px-3 py-2 text-sm">第 {currentPage}/{totalPages} 页</span>
+                <Button variant="outline" size="sm" onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))} disabled={currentPage === totalPages}>
+                  下一页 <ChevronRight className="w-4 h-4" />
+                </Button>
+              </div>
+            </div>
+          )}
+        </div>
+      </TabsContent>
+
+      <TabsContent value="summary" className="mt-0 p-6">
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          {/* 平台退货统计 */}
+          <div className="bg-white border border-gray-200 rounded-lg p-6">
+            <h3 className="text-lg font-semibold text-gray-800 mb-4">不同平台退货数量</h3>
+            <div className="space-y-3">
+              {stats.platformStats.map((item) => (
+                <div key={item.platform} className="flex items-center gap-4">
+                  <span className="w-24 text-sm text-gray-600 truncate">{item.platform}</span>
+                  <div className="flex-1 bg-gray-100 rounded-full h-6 overflow-hidden">
+                    <div
+                      className="bg-blue-500 h-full rounded-full flex items-center justify-end pr-2 transition-all"
+                      style={{ width: `${Math.max((item.count / Math.max(...stats.platformStats.map(s => s.count))) * 100, 5)}%` }}
+                    >
+                      <span className="text-xs text-white font-medium">{item.count}</span>
+                    </div>
+                  </div>
+                </div>
+              ))}
             </div>
           </div>
-        )}
-      </div>
+
+          {/* 退货原因统计 */}
+          <div className="bg-white border border-gray-200 rounded-lg p-6">
+            <h3 className="text-lg font-semibold text-gray-800 mb-4">退货原因汇总分析</h3>
+            <div className="space-y-3">
+              {Object.entries(stats.reasonStats)
+                .sort((a, b) => b[1] - a[1])
+                .map(([reason, count]) => (
+                  <div key={reason} className="flex items-center gap-4">
+                    <span className="w-32 text-sm text-gray-600 truncate">{reason}</span>
+                    <div className="flex-1 bg-gray-100 rounded-full h-6 overflow-hidden">
+                      <div
+                        className="bg-orange-500 h-full rounded-full flex items-center justify-end pr-2 transition-all"
+                        style={{ width: `${Math.max((count / Math.max(...Object.values(stats.reasonStats))) * 100, 5)}%` }}
+                      >
+                        <span className="text-xs text-white font-medium">{count}</span>
+                      </div>
+                    </div>
+                    <span className="text-sm text-gray-500 w-12 text-right">{((count / stats.total) * 100).toFixed(1)}%</span>
+                  </div>
+                ))}
+            </div>
+          </div>
+
+          {/* 退款状态分布 */}
+          <div className="bg-white border border-gray-200 rounded-lg p-6">
+            <h3 className="text-lg font-semibold text-gray-800 mb-4">退款状态分布</h3>
+            <div className="flex items-center justify-around">
+              {refundStatuses.map((status) => {
+                const count = orders.filter(o => o.refundStatus === status).length;
+                const colors = {
+                  "待处理": "bg-gray-400",
+                  "处理中": "bg-blue-500",
+                  "已完成": "bg-green-500",
+                  "已拒绝": "bg-red-500",
+                };
+                return (
+                  <div key={status} className="text-center">
+                    <div className={`w-16 h-16 rounded-full ${colors[status as keyof typeof colors]} flex items-center justify-center mx-auto mb-2`}>
+                      <span className="text-white text-xl font-bold">{count}</span>
+                    </div>
+                    <span className="text-sm text-gray-600">{status}</span>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* 退款金额统计 */}
+          <div className="bg-white border border-gray-200 rounded-lg p-6">
+            <h3 className="text-lg font-semibold text-gray-800 mb-4">退款金额统计</h3>
+            <div className="text-center">
+              <div className="text-4xl font-bold text-orange-500 mb-2">
+                ¥{stats.totalRefund.toFixed(2)}
+              </div>
+              <p className="text-gray-500">总退款金额</p>
+              <div className="mt-4 grid grid-cols-2 gap-4">
+                <div className="bg-green-50 rounded-lg p-3">
+                  <div className="text-green-600 text-lg font-semibold">
+                    ¥{orders.filter(o => o.refundStatus === "已完成").reduce((sum, o) => sum + (parseFloat(o.refundAmount) || 0), 0).toFixed(2)}
+                  </div>
+                  <div className="text-sm text-gray-500">已完成</div>
+                </div>
+                <div className="bg-orange-50 rounded-lg p-3">
+                  <div className="text-orange-600 text-lg font-semibold">
+                    ¥{orders.filter(o => o.refundStatus !== "已完成").reduce((sum, o) => sum + (parseFloat(o.refundAmount) || 0), 0).toFixed(2)}
+                  </div>
+                  <div className="text-sm text-gray-500">待处理</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </TabsContent>
 
       {/* Add/Edit Dialog */}
       <ReturnOrderDialog
@@ -344,6 +509,10 @@ function ReturnOrderDialog({ open, onOpenChange, order, onSuccess }: {
         specialNote: order.specialNote,
         model: order.model,
         recorder: order.recorder,
+        refundDate: order.refundDate || "",
+        arrivalDate: order.arrivalDate || "",
+        snCode: order.snCode || "",
+        afterSalesType: order.afterSalesType || "",
       });
     } else {
       setFormData({ date: new Date().toISOString().split("T")[0], refundStatus: "待处理" });
@@ -353,82 +522,183 @@ function ReturnOrderDialog({ open, onOpenChange, order, onSuccess }: {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setSaving(true);
+
+    const url = order ? `/api/return/${order.id}` : "/api/return";
+    const method = order ? "PUT" : "POST";
+
     try {
-      const url = order ? `/api/return/${order.id}` : "/api/return";
-      const method = order ? "PUT" : "POST";
-      await fetch(url, {
+      const res = await fetch(url, {
         method,
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(formData),
       });
-      onSuccess();
+
+      if (res.ok) {
+        onSuccess();
+      } else {
+        const data = await res.json();
+        alert(data.error || "保存失败");
+      }
+    } catch (error) {
+      alert("保存失败");
     } finally {
       setSaving(false);
     }
   };
 
-  const fields = [
-    { key: "date", label: "日期", type: "date" },
-    { key: "platform", label: "购货平台", type: "select" },
-    { key: "orderNo", label: "订单编号" },
-    { key: "customerName", label: "客户姓名" },
-    { key: "phone", label: "电话" },
-    { key: "address", label: "地址" },
-    { key: "price", label: "价格" },
-    { key: "returnReason", label: "退货原因" },
-    { key: "returnLogisticsNo", label: "退货物流单号" },
-    { key: "refundAmount", label: "退款金额" },
-    { key: "refundStatus", label: "退款状态", type: "select" },
-    { key: "model", label: "型号" },
-    { key: "specialNote", label: "特殊备注" },
-  ];
-
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+      <DialogContent className="max-w-2xl max-h-[80vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>{order ? "编辑退货订单" : "新增退货订单"}</DialogTitle>
         </DialogHeader>
         <form onSubmit={handleSubmit} className="space-y-4">
-          <div className="grid grid-cols-2 gap-4">
-            {fields.map((field) => (
-              <div key={field.key}>
-                <label className="text-sm font-medium mb-1 block">{field.label}</label>
-                {field.type === "select" ? (
-                  field.key === "platform" ? (
-                    <select
-                      value={formData[field.key] || ""}
-                      onChange={(e) => setFormData((p) => ({ ...p, [field.key]: e.target.value }))}
-                      className="w-full h-10 px-3 border border-gray-300 rounded-md"
-                    >
-                      <option value="">请选择</option>
-                      {platforms.map((p) => <option key={p} value={p}>{p}</option>)}
-                    </select>
-                  ) : (
-                    <select
-                      value={formData[field.key] || ""}
-                      onChange={(e) => setFormData((p) => ({ ...p, [field.key]: e.target.value }))}
-                      className="w-full h-10 px-3 border border-gray-300 rounded-md"
-                    >
-                      <option value="">请选择</option>
-                      {refundStatuses.map((s) => <option key={s} value={s}>{s}</option>)}
-                    </select>
-                  )
-                ) : (
-                  <Input
-                    type={field.type || "text"}
-                    value={formData[field.key] || ""}
-                    onChange={(e) => setFormData((p) => ({ ...p, [field.key]: e.target.value }))}
-                  />
-                )}
-              </div>
-            ))}
+          <div className="grid grid-cols-3 gap-4">
+            <div>
+              <label className="text-sm font-medium text-gray-700">日期</label>
+              <Input
+                type="date"
+                value={formData.date || ""}
+                onChange={(e) => setFormData({ ...formData, date: e.target.value })}
+                required
+              />
+            </div>
+            <div>
+              <label className="text-sm font-medium text-gray-700">退款日期</label>
+              <Input
+                type="date"
+                value={formData.refundDate || ""}
+                onChange={(e) => setFormData({ ...formData, refundDate: e.target.value })}
+              />
+            </div>
+            <div>
+              <label className="text-sm font-medium text-gray-700">到仓日期</label>
+              <Input
+                type="date"
+                value={formData.arrivalDate || ""}
+                onChange={(e) => setFormData({ ...formData, arrivalDate: e.target.value })}
+              />
+            </div>
+            <div>
+              <label className="text-sm font-medium text-gray-700">购货平台</label>
+              <select
+                value={formData.platform || ""}
+                onChange={(e) => setFormData({ ...formData, platform: e.target.value })}
+                className="w-full border border-gray-300 rounded px-3 py-2"
+              >
+                <option value="">请选择</option>
+                {platforms.map((p) => <option key={p} value={p}>{p}</option>)}
+              </select>
+            </div>
+            <div>
+              <label className="text-sm font-medium text-gray-700">订单编号</label>
+              <Input
+                value={formData.orderNo || ""}
+                onChange={(e) => setFormData({ ...formData, orderNo: e.target.value })}
+                placeholder="订单编号"
+              />
+            </div>
+            <div>
+              <label className="text-sm font-medium text-gray-700">售后类型</label>
+              <select
+                value={formData.afterSalesType || ""}
+                onChange={(e) => setFormData({ ...formData, afterSalesType: e.target.value })}
+                className="w-full border border-gray-300 rounded px-3 py-2"
+              >
+                <option value="">请选择</option>
+                {afterSalesTypes.map((t) => <option key={t} value={t}>{t}</option>)}
+              </select>
+            </div>
+            <div>
+              <label className="text-sm font-medium text-gray-700">客户姓名</label>
+              <Input
+                value={formData.customerName || ""}
+                onChange={(e) => setFormData({ ...formData, customerName: e.target.value })}
+                placeholder="客户姓名"
+              />
+            </div>
+            <div>
+              <label className="text-sm font-medium text-gray-700">电话</label>
+              <Input
+                value={formData.phone || ""}
+                onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
+                placeholder="电话"
+              />
+            </div>
+            <div>
+              <label className="text-sm font-medium text-gray-700">退款金额</label>
+              <Input
+                type="number"
+                step="0.01"
+                value={formData.refundAmount || ""}
+                onChange={(e) => setFormData({ ...formData, refundAmount: e.target.value })}
+                placeholder="0.00"
+              />
+            </div>
+            <div>
+              <label className="text-sm font-medium text-gray-700">退回物流单号</label>
+              <Input
+                value={formData.returnLogisticsNo || ""}
+                onChange={(e) => setFormData({ ...formData, returnLogisticsNo: e.target.value })}
+                placeholder="物流单号"
+              />
+            </div>
+            <div>
+              <label className="text-sm font-medium text-gray-700">SN码</label>
+              <Input
+                value={formData.snCode || ""}
+                onChange={(e) => setFormData({ ...formData, snCode: e.target.value })}
+                placeholder="SN码"
+              />
+            </div>
+            <div>
+              <label className="text-sm font-medium text-gray-700">退款状态</label>
+              <select
+                value={formData.refundStatus || ""}
+                onChange={(e) => setFormData({ ...formData, refundStatus: e.target.value })}
+                className="w-full border border-gray-300 rounded px-3 py-2"
+              >
+                {refundStatuses.map((s) => <option key={s} value={s}>{s}</option>)}
+              </select>
+            </div>
           </div>
-          <div className="flex gap-3 pt-4">
-            <Button type="button" variant="outline" className="flex-1" onClick={() => onOpenChange(false)}>
+          <div>
+            <label className="text-sm font-medium text-gray-700">地址</label>
+            <Input
+              value={formData.address || ""}
+              onChange={(e) => setFormData({ ...formData, address: e.target.value })}
+              placeholder="地址"
+            />
+          </div>
+          <div>
+            <label className="text-sm font-medium text-gray-700">型号</label>
+            <Input
+              value={formData.model || ""}
+              onChange={(e) => setFormData({ ...formData, model: e.target.value })}
+              placeholder="型号"
+            />
+          </div>
+          <div>
+            <label className="text-sm font-medium text-gray-700">退货原因</label>
+            <Input
+              value={formData.returnReason || ""}
+              onChange={(e) => setFormData({ ...formData, returnReason: e.target.value })}
+              placeholder="退货原因"
+            />
+          </div>
+          <div>
+            <label className="text-sm font-medium text-gray-700">特殊备注</label>
+            <Input
+              value={formData.specialNote || ""}
+              onChange={(e) => setFormData({ ...formData, specialNote: e.target.value })}
+              placeholder="特殊备注"
+            />
+          </div>
+          <div className="flex justify-end gap-3 pt-4">
+            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
               取消
             </Button>
-            <Button type="submit" disabled={saving} className="flex-1 bg-[#1E3A5F]">
+            <Button type="submit" disabled={saving}>
               {saving ? "保存中..." : "保存"}
             </Button>
           </div>

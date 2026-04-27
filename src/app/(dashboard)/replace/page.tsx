@@ -1,9 +1,9 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Search, Trash2, Edit2, ChevronLeft, ChevronRight, Plus } from "lucide-react";
+import { Search, Trash2, Edit2, ChevronLeft, ChevronRight, Plus, Download, Upload } from "lucide-react";
 import {
   Table,
   TableBody,
@@ -30,18 +30,18 @@ interface ReplaceOrder {
   phone: string;
   address: string;
   price: string;
-  replaceReason: string;
-  newLogisticsNo: string;
-  oldLogisticsNo: string;
-  replaceStatus: string;
-  specialNote: string;
   model: string;
+  afterSalesType: string; // 换货、补寄、维修、赠送
+  afterSalesReason: string;
+  deliveryNo: string; // 寄出快递单号
+  deliveryDate: string; // 出库日期
+  specialNote: string;
   recorder: string;
   createdAt: string;
 }
 
 const platforms = ["天猫", "京东POP", "京东自营", "抖音", "抖音企业店", "拼多多视感店", "拼多多旗舰店", "小红书", "快手", "得物格势", "得物视感", "B站", "视频号格势店", "视频号视感店", "闲鱼", "荣耀", "有品", "微信商店"];
-const replaceStatuses = ["待处理", "补货中", "已发货", "已完成", "已取消"];
+const afterSalesTypes = ["换货", "补寄", "维修", "赠送"];
 
 export default function ReplacePage() {
   const [orders, setOrders] = useState<ReplaceOrder[]>([]);
@@ -53,13 +53,15 @@ export default function ReplacePage() {
   const [editDialogOpen, setEditDialogOpen] = useState(false);
   const [addDialogOpen, setAddDialogOpen] = useState(false);
   const [editOrder, setEditOrder] = useState<ReplaceOrder | null>(null);
+  const [importing, setImporting] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const fetchOrders = useCallback(async () => {
     setLoading(true);
     const params = new URLSearchParams();
     if (filters.search) params.set("search", filters.search);
     if (filters.platform) params.set("platform", filters.platform);
-    if (filters.replaceStatus) params.set("replaceStatus", filters.replaceStatus);
+    if (filters.afterSalesType) params.set("afterSalesType", filters.afterSalesType);
     if (filters.startDate) params.set("startDate", filters.startDate);
     if (filters.endDate) params.set("endDate", filters.endDate);
 
@@ -99,6 +101,74 @@ export default function ReplacePage() {
     setSelectedRows(newSet);
   };
 
+  const handleExport = () => {
+    const headers = ["日期", "购货平台", "订单编号", "客户姓名", "电话", "地址", "型号", "售后类型", "售后原因", "寄出快递单号", "出库日期", "特殊备注", "录入员"];
+    const rows = orders.map(order => [
+      order.date,
+      order.platform,
+      order.orderNo,
+      order.customerName,
+      order.phone,
+      order.address,
+      order.model,
+      order.afterSalesType,
+      order.afterSalesReason,
+      order.deliveryNo,
+      order.deliveryDate,
+      order.specialNote,
+      order.recorder,
+    ]);
+
+    const csvContent = [headers.join(","), ...rows.map(row => row.map(cell => `"${cell || ""}"`).join(","))].join("\n");
+    const blob = new Blob(["\ufeff" + csvContent], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `补寄换货订单_${new Date().toISOString().split("T")[0]}.csv`;
+    link.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const handleImport = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    setImporting(true);
+    const formData = new FormData();
+    formData.append("file", file);
+
+    try {
+      const res = await fetch("/api/replace/import", {
+        method: "POST",
+        body: formData,
+      });
+
+      const data = await res.json();
+      if (data.success) {
+        alert(`成功导入 ${data.imported} 条订单`);
+        fetchOrders();
+      } else {
+        alert(data.error || "导入失败");
+      }
+    } catch (error) {
+      alert("导入失败，请检查文件格式");
+    } finally {
+      setImporting(false);
+      if (fileInputRef.current) {
+        fileInputRef.current.value = "";
+      }
+    }
+  };
+
+  // 统计数据
+  const stats = {
+    total: orders.length,
+    exchange: orders.filter(o => o.afterSalesType === "换货").length,
+    replace: orders.filter(o => o.afterSalesType === "补寄").length,
+    repair: orders.filter(o => o.afterSalesType === "维修").length,
+    gift: orders.filter(o => o.afterSalesType === "赠送").length,
+  };
+
   const paginatedOrders = orders.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
   const totalPages = Math.ceil(orders.length / PAGE_SIZE);
 
@@ -108,12 +178,34 @@ export default function ReplacePage() {
       <div className="bg-[#1E3A5F] text-white px-6 py-4">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <svg className="w-6 h-6 text-orange-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <svg className="w-6 h-6 text-yellow-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4" />
             </svg>
             <h1 className="text-xl font-semibold">补寄换货订单管理</h1>
           </div>
           <div className="flex items-center gap-3">
+            <Button
+              variant="outline"
+              className="bg-white text-[#1E3A5F] border-white hover:bg-gray-100"
+              onClick={() => fileInputRef.current?.click()}
+              disabled={importing}
+            >
+              {importing ? "导入中..." : <><Upload className="w-4 h-4 mr-1" /> 批量导入</>}
+            </Button>
+            <input
+              type="file"
+              ref={fileInputRef}
+              className="hidden"
+              accept=".xlsx,.xls,.csv"
+              onChange={handleImport}
+            />
+            <Button
+              variant="outline"
+              className="bg-white text-[#1E3A5F] border-white hover:bg-gray-100"
+              onClick={handleExport}
+            >
+              <Download className="w-4 h-4 mr-1" /> 导出
+            </Button>
             <Button
               variant="outline"
               className="bg-white text-[#1E3A5F] border-white hover:bg-gray-100"
@@ -130,19 +222,23 @@ export default function ReplacePage() {
         <div className="flex gap-8">
           <div className="flex items-center gap-2">
             <span className="text-gray-600">总订单:</span>
-            <span className="text-[#1E3A5F] font-semibold text-lg">{orders.length}</span>
+            <span className="text-[#1E3A5F] font-semibold text-lg">{stats.total}</span>
           </div>
           <div className="flex items-center gap-2">
-            <span className="text-gray-600">待处理:</span>
-            <span className="text-[#1E3A5F] font-semibold text-lg">
-              {orders.filter((o) => o.replaceStatus === "待处理").length}
-            </span>
+            <span className="text-gray-600">换货:</span>
+            <span className="text-blue-500 font-semibold text-lg">{stats.exchange}</span>
           </div>
           <div className="flex items-center gap-2">
-            <span className="text-gray-600">已完成:</span>
-            <span className="text-[#1E3A5F] font-semibold text-lg">
-              {orders.filter((o) => o.replaceStatus === "已完成").length}
-            </span>
+            <span className="text-gray-600">补寄:</span>
+            <span className="text-green-500 font-semibold text-lg">{stats.replace}</span>
+          </div>
+          <div className="flex items-center gap-2">
+            <span className="text-gray-600">维修:</span>
+            <span className="text-orange-500 font-semibold text-lg">{stats.repair}</span>
+          </div>
+          <div className="flex items-center gap-2">
+            <span className="text-gray-600">赠送:</span>
+            <span className="text-purple-500 font-semibold text-lg">{stats.gift}</span>
           </div>
         </div>
       </div>
@@ -154,7 +250,7 @@ export default function ReplacePage() {
             <div className="relative flex-1 max-w-md">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
               <Input
-                placeholder="搜索订单编号、客户姓名、电话..."
+                placeholder="搜索订单号、手机号、退回物流单号..."
                 value={searchInput}
                 onChange={(e) => setSearchInput(e.target.value)}
                 onKeyDown={(e) => e.key === "Enter" && handleSearch()}
@@ -175,26 +271,13 @@ export default function ReplacePage() {
               {platforms.map((p) => <option key={p} value={p}>{p}</option>)}
             </select>
             <select
-              value={filters.replaceStatus || ""}
-              onChange={(e) => { setFilters((p) => ({ ...p, replaceStatus: e.target.value })); setCurrentPage(1); }}
+              value={filters.afterSalesType || ""}
+              onChange={(e) => { setFilters((p) => ({ ...p, afterSalesType: e.target.value })); setCurrentPage(1); }}
               className="border border-gray-300 rounded px-3 py-2 text-sm"
             >
-              <option value="">全部状态</option>
-              {replaceStatuses.map((s) => <option key={s} value={s}>{s}</option>)}
+              <option value="">全部类型</option>
+              {afterSalesTypes.map((t) => <option key={t} value={t}>{t}</option>)}
             </select>
-            <input
-              type="date"
-              value={filters.startDate || ""}
-              onChange={(e) => { setFilters((p) => ({ ...p, startDate: e.target.value })); setCurrentPage(1); }}
-              className="border border-gray-300 rounded px-3 py-2 text-sm"
-            />
-            <span className="text-gray-400">-</span>
-            <input
-              type="date"
-              value={filters.endDate || ""}
-              onChange={(e) => { setFilters((p) => ({ ...p, endDate: e.target.value })); setCurrentPage(1); }}
-              className="border border-gray-300 rounded px-3 py-2 text-sm"
-            />
             <Button
               variant="ghost"
               onClick={() => { setFilters({}); setSearchInput(""); setCurrentPage(1); }}
@@ -221,13 +304,13 @@ export default function ReplacePage() {
                 <TableHead>订单编号</TableHead>
                 <TableHead>客户姓名</TableHead>
                 <TableHead>电话</TableHead>
-                <TableHead>价格</TableHead>
-                <TableHead>换货原因</TableHead>
-                <TableHead>新物流单号</TableHead>
-                <TableHead>原物流单号</TableHead>
-                <TableHead>处理状态</TableHead>
+                <TableHead>地址</TableHead>
                 <TableHead>型号</TableHead>
-                <TableHead>录入员</TableHead>
+                <TableHead>售后类型</TableHead>
+                <TableHead>售后原因</TableHead>
+                <TableHead>寄出快递单号</TableHead>
+                <TableHead>出库日期</TableHead>
+                <TableHead>特殊备注</TableHead>
                 <TableHead className="w-24">操作</TableHead>
               </TableRow>
             </TableHeader>
@@ -247,26 +330,25 @@ export default function ReplacePage() {
                     <TableCell>{(currentPage - 1) * PAGE_SIZE + index + 1}</TableCell>
                     <TableCell>{order.date}</TableCell>
                     <TableCell>{order.platform}</TableCell>
-                    <TableCell>{order.orderNo}</TableCell>
+                    <TableCell className="font-mono text-sm">{order.orderNo}</TableCell>
                     <TableCell>{order.customerName}</TableCell>
                     <TableCell>{order.phone}</TableCell>
-                    <TableCell>{order.price}</TableCell>
-                    <TableCell className="max-w-[150px] truncate">{order.replaceReason}</TableCell>
-                    <TableCell>{order.newLogisticsNo}</TableCell>
-                    <TableCell>{order.oldLogisticsNo}</TableCell>
+                    <TableCell className="max-w-[150px] truncate">{order.address}</TableCell>
+                    <TableCell>{order.model}</TableCell>
                     <TableCell>
                       <span className={`px-2 py-1 rounded text-xs ${
-                        order.replaceStatus === "已完成" ? "bg-green-100 text-green-700" :
-                        order.replaceStatus === "补货中" ? "bg-blue-100 text-blue-700" :
-                        order.replaceStatus === "已发货" ? "bg-purple-100 text-purple-700" :
-                        order.replaceStatus === "已取消" ? "bg-gray-100 text-gray-700" :
-                        "bg-orange-100 text-orange-700"
+                        order.afterSalesType === "换货" ? "bg-blue-100 text-blue-700" :
+                        order.afterSalesType === "补寄" ? "bg-green-100 text-green-700" :
+                        order.afterSalesType === "维修" ? "bg-orange-100 text-orange-700" :
+                        "bg-purple-100 text-purple-700"
                       }`}>
-                        {order.replaceStatus}
+                        {order.afterSalesType}
                       </span>
                     </TableCell>
-                    <TableCell>{order.model}</TableCell>
-                    <TableCell>{order.recorder}</TableCell>
+                    <TableCell className="max-w-[120px] truncate">{order.afterSalesReason}</TableCell>
+                    <TableCell className="font-mono text-sm">{order.deliveryNo || "-"}</TableCell>
+                    <TableCell>{order.deliveryDate || "-"}</TableCell>
+                    <TableCell className="max-w-[100px] truncate text-sm text-gray-500">{order.specialNote}</TableCell>
                     <TableCell>
                       <div className="flex gap-2">
                         <button onClick={() => { setEditOrder(order); setEditDialogOpen(true); }} className="p-1 hover:bg-gray-200 rounded">
@@ -324,7 +406,7 @@ function ReplaceOrderDialog({ open, onOpenChange, order, onSuccess }: {
 }) {
   const [formData, setFormData] = useState<Record<string, string>>({
     date: new Date().toISOString().split("T")[0],
-    replaceStatus: "待处理",
+    afterSalesType: "换货",
   });
   const [saving, setSaving] = useState(false);
 
@@ -338,98 +420,168 @@ function ReplaceOrderDialog({ open, onOpenChange, order, onSuccess }: {
         phone: order.phone,
         address: order.address,
         price: order.price,
-        replaceReason: order.replaceReason,
-        newLogisticsNo: order.newLogisticsNo,
-        oldLogisticsNo: order.oldLogisticsNo,
-        replaceStatus: order.replaceStatus,
-        specialNote: order.specialNote,
         model: order.model,
+        afterSalesType: order.afterSalesType,
+        afterSalesReason: order.afterSalesReason,
+        deliveryNo: order.deliveryNo,
+        deliveryDate: order.deliveryDate,
+        specialNote: order.specialNote,
         recorder: order.recorder,
       });
     } else {
-      setFormData({ date: new Date().toISOString().split("T")[0], replaceStatus: "待处理" });
+      setFormData({ date: new Date().toISOString().split("T")[0], afterSalesType: "换货" });
     }
   }, [order, open]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setSaving(true);
+
+    const url = order ? `/api/replace/${order.id}` : "/api/replace";
+    const method = order ? "PUT" : "POST";
+
     try {
-      const url = order ? `/api/replace/${order.id}` : "/api/replace";
-      const method = order ? "PUT" : "POST";
-      await fetch(url, {
+      const res = await fetch(url, {
         method,
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(formData),
       });
-      onSuccess();
+
+      if (res.ok) {
+        onSuccess();
+      } else {
+        const data = await res.json();
+        alert(data.error || "保存失败");
+      }
+    } catch (error) {
+      alert("保存失败");
     } finally {
       setSaving(false);
     }
   };
 
-  const fields = [
-    { key: "date", label: "日期", type: "date" },
-    { key: "platform", label: "购货平台", type: "select" },
-    { key: "orderNo", label: "订单编号" },
-    { key: "customerName", label: "客户姓名" },
-    { key: "phone", label: "电话" },
-    { key: "address", label: "地址" },
-    { key: "price", label: "价格" },
-    { key: "replaceReason", label: "换货原因" },
-    { key: "oldLogisticsNo", label: "原物流单号" },
-    { key: "newLogisticsNo", label: "新物流单号" },
-    { key: "replaceStatus", label: "处理状态", type: "select" },
-    { key: "model", label: "型号" },
-    { key: "specialNote", label: "特殊备注" },
-  ];
-
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+      <DialogContent className="max-w-2xl max-h-[80vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>{order ? "编辑补寄换货订单" : "新增补寄换货订单"}</DialogTitle>
         </DialogHeader>
         <form onSubmit={handleSubmit} className="space-y-4">
-          <div className="grid grid-cols-2 gap-4">
-            {fields.map((field) => (
-              <div key={field.key}>
-                <label className="text-sm font-medium mb-1 block">{field.label}</label>
-                {field.type === "select" ? (
-                  field.key === "platform" ? (
-                    <select
-                      value={formData[field.key] || ""}
-                      onChange={(e) => setFormData((p) => ({ ...p, [field.key]: e.target.value }))}
-                      className="w-full h-10 px-3 border border-gray-300 rounded-md"
-                    >
-                      <option value="">请选择</option>
-                      {platforms.map((p) => <option key={p} value={p}>{p}</option>)}
-                    </select>
-                  ) : (
-                    <select
-                      value={formData[field.key] || ""}
-                      onChange={(e) => setFormData((p) => ({ ...p, [field.key]: e.target.value }))}
-                      className="w-full h-10 px-3 border border-gray-300 rounded-md"
-                    >
-                      <option value="">请选择</option>
-                      {replaceStatuses.map((s) => <option key={s} value={s}>{s}</option>)}
-                    </select>
-                  )
-                ) : (
-                  <Input
-                    type={field.type || "text"}
-                    value={formData[field.key] || ""}
-                    onChange={(e) => setFormData((p) => ({ ...p, [field.key]: e.target.value }))}
-                  />
-                )}
-              </div>
-            ))}
+          <div className="grid grid-cols-3 gap-4">
+            <div>
+              <label className="text-sm font-medium text-gray-700">日期</label>
+              <Input
+                type="date"
+                value={formData.date || ""}
+                onChange={(e) => setFormData({ ...formData, date: e.target.value })}
+                required
+              />
+            </div>
+            <div>
+              <label className="text-sm font-medium text-gray-700">购货平台</label>
+              <select
+                value={formData.platform || ""}
+                onChange={(e) => setFormData({ ...formData, platform: e.target.value })}
+                className="w-full border border-gray-300 rounded px-3 py-2"
+                required
+              >
+                <option value="">请选择</option>
+                {platforms.map((p) => <option key={p} value={p}>{p}</option>)}
+              </select>
+            </div>
+            <div>
+              <label className="text-sm font-medium text-gray-700">订单编号</label>
+              <Input
+                value={formData.orderNo || ""}
+                onChange={(e) => setFormData({ ...formData, orderNo: e.target.value })}
+                placeholder="订单编号"
+                required
+              />
+            </div>
+            <div>
+              <label className="text-sm font-medium text-gray-700">客户姓名</label>
+              <Input
+                value={formData.customerName || ""}
+                onChange={(e) => setFormData({ ...formData, customerName: e.target.value })}
+                placeholder="客户姓名"
+                required
+              />
+            </div>
+            <div>
+              <label className="text-sm font-medium text-gray-700">电话</label>
+              <Input
+                value={formData.phone || ""}
+                onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
+                placeholder="电话"
+                required
+              />
+            </div>
+            <div>
+              <label className="text-sm font-medium text-gray-700">售后类型</label>
+              <select
+                value={formData.afterSalesType || ""}
+                onChange={(e) => setFormData({ ...formData, afterSalesType: e.target.value })}
+                className="w-full border border-gray-300 rounded px-3 py-2"
+                required
+              >
+                {afterSalesTypes.map((t) => <option key={t} value={t}>{t}</option>)}
+              </select>
+            </div>
+            <div>
+              <label className="text-sm font-medium text-gray-700">型号</label>
+              <Input
+                value={formData.model || ""}
+                onChange={(e) => setFormData({ ...formData, model: e.target.value })}
+                placeholder="型号"
+              />
+            </div>
+            <div>
+              <label className="text-sm font-medium text-gray-700">寄出快递单号</label>
+              <Input
+                value={formData.deliveryNo || ""}
+                onChange={(e) => setFormData({ ...formData, deliveryNo: e.target.value })}
+                placeholder="快递单号"
+              />
+            </div>
+            <div>
+              <label className="text-sm font-medium text-gray-700">出库日期</label>
+              <Input
+                type="date"
+                value={formData.deliveryDate || ""}
+                onChange={(e) => setFormData({ ...formData, deliveryDate: e.target.value })}
+              />
+            </div>
           </div>
-          <div className="flex gap-3 pt-4">
-            <Button type="button" variant="outline" className="flex-1" onClick={() => onOpenChange(false)}>
+          <div>
+            <label className="text-sm font-medium text-gray-700">地址</label>
+            <Input
+              value={formData.address || ""}
+              onChange={(e) => setFormData({ ...formData, address: e.target.value })}
+              placeholder="地址"
+              required
+            />
+          </div>
+          <div>
+            <label className="text-sm font-medium text-gray-700">售后原因</label>
+            <Input
+              value={formData.afterSalesReason || ""}
+              onChange={(e) => setFormData({ ...formData, afterSalesReason: e.target.value })}
+              placeholder="售后原因"
+            />
+          </div>
+          <div>
+            <label className="text-sm font-medium text-gray-700">特殊备注</label>
+            <Input
+              value={formData.specialNote || ""}
+              onChange={(e) => setFormData({ ...formData, specialNote: e.target.value })}
+              placeholder="特殊备注"
+            />
+          </div>
+          <div className="flex justify-end gap-3 pt-4">
+            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
               取消
             </Button>
-            <Button type="submit" disabled={saving} className="flex-1 bg-[#1E3A5F]">
+            <Button type="submit" disabled={saving}>
               {saving ? "保存中..." : "保存"}
             </Button>
           </div>

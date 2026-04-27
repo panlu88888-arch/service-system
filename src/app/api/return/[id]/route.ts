@@ -39,6 +39,12 @@ export async function PUT(
       refund_status: body.refundStatus,
       special_note: body.specialNote,
       model: body.model,
+      recorder: body.recorder,
+      // 新增字段
+      refund_date: body.refundDate,
+      arrival_date: body.arrivalDate,
+      sn_code: body.snCode,
+      after_sales_type: body.afterSalesType,
       updated_at: now,
     };
 

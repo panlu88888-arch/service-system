@@ -18,6 +18,11 @@ interface ReturnOrder {
   special_note: string | null;
   model: string | null;
   recorder: string | null;
+  // 新增字段
+  refund_date: string | null; // 退款日期
+  arrival_date: string | null; // 到仓日期
+  sn_code: string | null; // SN码
+  after_sales_type: string | null; // 售后类型
   created_at: string;
   updated_at: string;
 }
@@ -40,14 +45,16 @@ export async function GET(request: NextRequest) {
 
   let orderList: ReturnOrder[] = (orders || []) as ReturnOrder[];
 
-  // Apply filters
+  // 应用搜索筛选
   if (search) {
     const lowerSearch = search.toLowerCase();
     orderList = orderList.filter(
       (o) =>
         o.order_no?.toLowerCase().includes(lowerSearch) ||
         o.customer_name?.toLowerCase().includes(lowerSearch) ||
-        o.phone?.includes(search)
+        o.phone?.includes(search) ||
+        o.return_logistics_no?.toLowerCase().includes(lowerSearch) ||
+        o.address?.toLowerCase().includes(lowerSearch)
     );
   }
 
@@ -67,10 +74,38 @@ export async function GET(request: NextRequest) {
     orderList = orderList.filter((o) => o.date && o.date <= endDate);
   }
 
-  // Sort by created_at descending
-  orderList.sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
+  // Sort by refund_date descending
+  orderList.sort((a, b) => {
+    const dateA = a.refund_date || a.created_at;
+    const dateB = b.refund_date || b.created_at;
+    return new Date(dateB).getTime() - new Date(dateA).getTime();
+  });
 
-  return NextResponse.json({ orders: orderList });
+  // 转换数据格式
+  const transformedOrders = orderList.map(order => ({
+    id: order.id,
+    date: order.date,
+    platform: order.platform,
+    orderNo: order.order_no,
+    customerName: order.customer_name,
+    phone: order.phone,
+    address: order.address,
+    price: order.price,
+    returnReason: order.return_reason,
+    returnLogisticsNo: order.return_logistics_no,
+    refundAmount: order.refund_amount,
+    refundStatus: order.refund_status,
+    specialNote: order.special_note,
+    model: order.model,
+    recorder: order.recorder,
+    refundDate: order.refund_date,
+    arrivalDate: order.arrival_date,
+    snCode: order.sn_code,
+    afterSalesType: order.after_sales_type,
+    createdAt: order.created_at,
+  }));
+
+  return NextResponse.json({ orders: transformedOrders });
 }
 
 export async function POST(request: NextRequest) {
@@ -78,7 +113,7 @@ export async function POST(request: NextRequest) {
     const body = await request.json();
     const now = new Date().toISOString();
 
-    const order: ReturnOrder = {
+    const order: Record<string, unknown> = {
       id: uuidv4(),
       date: body.date || now.split("T")[0],
       platform: body.platform || "",
@@ -94,11 +129,16 @@ export async function POST(request: NextRequest) {
       special_note: body.specialNote || "",
       model: body.model || "",
       recorder: body.recorder || "",
+      // 新增字段
+      refund_date: body.refundDate || null,
+      arrival_date: body.arrivalDate || null,
+      sn_code: body.snCode || null,
+      after_sales_type: body.afterSalesType || null,
       created_at: now,
       updated_at: now,
     };
 
-    const { error } = await insertRecord("return_orders", order as unknown as Record<string, unknown>);
+    const { error } = await insertRecord("return_orders", order);
 
     if (error) {
       console.error("Insert error:", error);

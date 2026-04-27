@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import {
   Table,
   TableBody,
@@ -12,7 +12,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Statistics } from "@/types";
-import { Search, Trash2, Edit2, ChevronLeft, ChevronRight } from "lucide-react";
+import { Search, Trash2, Edit2, ChevronLeft, ChevronRight, Upload, Download } from "lucide-react";
 import SmartInputDialog from "@/app/components/SmartInputDialog";
 import AddOrderDialog from "@/app/components/AddOrderDialog";
 import EditOrderDialog from "@/app/components/EditOrderDialog";
@@ -56,6 +56,9 @@ export default function AfterSalesPage() {
   const [smartInputOpen, setSmartInputOpen] = useState(false);
   const [addOrderOpen, setAddOrderOpen] = useState(false);
   const [editOrder, setEditOrder] = useState<Order | null>(null);
+  const [importing, setImporting] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const importProgress = useRef({ current: 0, total: 1 });
 
   const fetchOrders = useCallback(async () => {
     const params = new URLSearchParams();
@@ -133,6 +136,37 @@ export default function AfterSalesPage() {
     setSelectedRows(newSet);
   };
 
+  const handleImport = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    setImporting(true);
+    const formData = new FormData();
+    formData.append("file", file);
+
+    try {
+      const res = await fetch("/api/after-sales/import", {
+        method: "POST",
+        body: formData,
+      });
+
+      const data = await res.json();
+      if (data.success) {
+        alert(`成功导入 ${data.imported} 条订单`);
+        fetchOrders();
+      } else {
+        alert(data.error || "导入失败");
+      }
+    } catch (error) {
+      alert("导入失败，请检查文件格式");
+    } finally {
+      setImporting(false);
+      if (fileInputRef.current) {
+        fileInputRef.current.value = "";
+      }
+    }
+  };
+
   const paginatedOrders = orders.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
   const totalPages = Math.ceil(orders.length / PAGE_SIZE);
 
@@ -175,6 +209,30 @@ export default function AfterSalesPage() {
               </svg>
               导出
             </Button>
+            <Button
+              variant="outline"
+              className="bg-white text-[#1E3A5F] border-white hover:bg-gray-100"
+              onClick={() => fileInputRef.current?.click()}
+              disabled={importing}
+            >
+              {importing ? (
+                <span className="mr-1">导入中 {Math.round(importProgress.current.current / importProgress.current.total * 100)}%</span>
+              ) : (
+                <>
+                  <svg className="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+                  </svg>
+                  批量导入
+                </>
+              )}
+            </Button>
+            <input
+              type="file"
+              ref={fileInputRef}
+              className="hidden"
+              accept=".xlsx,.xls,.csv"
+              onChange={handleImport}
+            />
           </div>
         </div>
       </div>
@@ -216,7 +274,7 @@ export default function AfterSalesPage() {
             <div className="relative flex-1 max-w-md">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
               <Input
-                placeholder="搜索订单编号、客户姓名、电话、录入员..."
+                placeholder="搜索订单号、手机号、退回物流单号、地址..."
                 value={searchInput}
                 onChange={(e) => setSearchInput(e.target.value)}
                 onKeyDown={(e) => e.key === "Enter" && handleSearch()}

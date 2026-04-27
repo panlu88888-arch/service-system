@@ -11,12 +11,12 @@ interface ReplaceOrder {
   phone: string | null;
   address: string | null;
   price: string | null;
-  replace_reason: string | null;
-  old_logistics_no: string | null;
-  new_logistics_no: string | null;
-  replace_status: string | null;
-  special_note: string | null;
   model: string | null;
+  after_sales_type: string | null;
+  after_sales_reason: string | null;
+  delivery_no: string | null;
+  delivery_date: string | null;
+  special_note: string | null;
   recorder: string | null;
   created_at: string;
   updated_at: string;
@@ -27,7 +27,7 @@ export async function GET(request: NextRequest) {
 
   const search = searchParams.get("search") || "";
   const platform = searchParams.get("platform") || "";
-  const replaceStatus = searchParams.get("replaceStatus") || "";
+  const afterSalesType = searchParams.get("afterSalesType") || "";
   const startDate = searchParams.get("startDate") || "";
   const endDate = searchParams.get("endDate") || "";
 
@@ -40,14 +40,16 @@ export async function GET(request: NextRequest) {
 
   let orderList: ReplaceOrder[] = (orders || []) as ReplaceOrder[];
 
-  // Apply filters
+  // 应用搜索筛选
   if (search) {
     const lowerSearch = search.toLowerCase();
     orderList = orderList.filter(
       (o) =>
         o.order_no?.toLowerCase().includes(lowerSearch) ||
         o.customer_name?.toLowerCase().includes(lowerSearch) ||
-        o.phone?.includes(search)
+        o.phone?.includes(search) ||
+        o.delivery_no?.toLowerCase().includes(lowerSearch) ||
+        o.address?.toLowerCase().includes(lowerSearch)
     );
   }
 
@@ -55,8 +57,8 @@ export async function GET(request: NextRequest) {
     orderList = orderList.filter((o) => o.platform === platform);
   }
 
-  if (replaceStatus) {
-    orderList = orderList.filter((o) => o.replace_status === replaceStatus);
+  if (afterSalesType) {
+    orderList = orderList.filter((o) => o.after_sales_type === afterSalesType);
   }
 
   if (startDate) {
@@ -67,10 +69,34 @@ export async function GET(request: NextRequest) {
     orderList = orderList.filter((o) => o.date && o.date <= endDate);
   }
 
-  // Sort by created_at descending
-  orderList.sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
+  // Sort by date descending
+  orderList.sort((a, b) => {
+    const dateA = a.date || a.created_at;
+    const dateB = b.date || b.created_at;
+    return new Date(dateB).getTime() - new Date(dateA).getTime();
+  });
 
-  return NextResponse.json({ orders: orderList });
+  // 转换数据格式
+  const transformedOrders = orderList.map(order => ({
+    id: order.id,
+    date: order.date,
+    platform: order.platform,
+    orderNo: order.order_no,
+    customerName: order.customer_name,
+    phone: order.phone,
+    address: order.address,
+    price: order.price,
+    model: order.model,
+    afterSalesType: order.after_sales_type,
+    afterSalesReason: order.after_sales_reason,
+    deliveryNo: order.delivery_no,
+    deliveryDate: order.delivery_date,
+    specialNote: order.special_note,
+    recorder: order.recorder,
+    createdAt: order.created_at,
+  }));
+
+  return NextResponse.json({ orders: transformedOrders });
 }
 
 export async function POST(request: NextRequest) {
@@ -78,7 +104,7 @@ export async function POST(request: NextRequest) {
     const body = await request.json();
     const now = new Date().toISOString();
 
-    const order: ReplaceOrder = {
+    const order: Record<string, unknown> = {
       id: uuidv4(),
       date: body.date || now.split("T")[0],
       platform: body.platform || "",
@@ -87,18 +113,18 @@ export async function POST(request: NextRequest) {
       phone: body.phone || "",
       address: body.address || "",
       price: body.price || "",
-      replace_reason: body.replaceReason || "",
-      old_logistics_no: body.oldLogisticsNo || "",
-      new_logistics_no: body.newLogisticsNo || "",
-      replace_status: body.replaceStatus || "待处理",
-      special_note: body.specialNote || "",
       model: body.model || "",
+      after_sales_type: body.afterSalesType || "",
+      after_sales_reason: body.afterSalesReason || "",
+      delivery_no: body.deliveryNo || "",
+      delivery_date: body.deliveryDate || null,
+      special_note: body.specialNote || "",
       recorder: body.recorder || "",
       created_at: now,
       updated_at: now,
     };
 
-    const { error } = await insertRecord("replace_orders", order as unknown as Record<string, unknown>);
+    const { error } = await insertRecord("replace_orders", order);
 
     if (error) {
       console.error("Insert error:", error);

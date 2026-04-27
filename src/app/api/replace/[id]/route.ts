@@ -33,12 +33,13 @@ export async function PUT(
       phone: body.phone,
       address: body.address,
       price: body.price,
-      replace_reason: body.replaceReason,
-      old_logistics_no: body.oldLogisticsNo,
-      new_logistics_no: body.newLogisticsNo,
-      replace_status: body.replaceStatus,
-      special_note: body.specialNote,
       model: body.model,
+      after_sales_type: body.afterSalesType,
+      after_sales_reason: body.afterSalesReason,
+      delivery_no: body.deliveryNo,
+      delivery_date: body.deliveryDate,
+      special_note: body.specialNote,
+      recorder: body.recorder,
       updated_at: now,
     };
 
