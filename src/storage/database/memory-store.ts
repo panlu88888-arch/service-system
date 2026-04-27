@@ -20,6 +20,7 @@ export interface Role {
 }
 
 export interface UserRole {
+  id: string;
   user_id: string;
   role_id: string;
 }
@@ -108,7 +109,7 @@ const defaultRoles: Role[] = [
 ];
 
 const defaultUserRoles: UserRole[] = [
-  { user_id: "user-admin", role_id: "role-admin" },
+  { id: "ur-1", user_id: "user-admin", role_id: "role-admin" },
 ];
 
 // In-memory stores using Maps with string keys
