@@ -1,3 +1,70 @@
+# 售后订单管理系统
+
+## 项目概述
+
+本项目是一个售后订单管理系统，支持智能录入、订单管理、数据筛选和 Excel 导出功能。
+
+### 核心功能
+
+- **智能录入**：支持文字和图片识别，自动提取订单信息（14个字段）
+- **订单管理**：新增、编辑、删除订单
+- **数据筛选**：按平台、售后类型、录入员、日期范围筛选
+- **数据统计**：实时显示总订单、本月新增、退款/换货/维修数量
+- **Excel 导出**：支持单条和批量导出格式美化的 Excel 文件
+- **多选操作**：支持批量选择和批量删除
+
+### 14个订单字段
+
+日期、购货平台、订单编号、客户姓名、电话、地址、价格、售后类型、售后原因、退回物流单号、特殊备注、平台、型号、发货时间
+
+## 技术实现
+
+### API 接口
+
+| 接口 | 方法 | 描述 |
+|------|------|------|
+| `/api/orders` | GET | 获取订单列表（支持筛选参数） |
+| `/api/orders` | POST | 新增订单 |
+| `/api/orders/[id]` | DELETE | 删除订单 |
+| `/api/orders/[id]` | PUT | 更新订单 |
+| `/api/smart-input` | POST | 智能识别（文字/图片） |
+| `/api/export` | POST | 导出 Excel |
+| `/api/upload` | POST | 上传图片 |
+
+### 筛选参数
+
+- `search`: 模糊搜索（订单编号、客户姓名、电话、录入员）
+- `platform`: 购货平台
+- `afterSalesType`: 售后类型
+- `recorder`: 录入员
+- `startDate` / `endDate`: 日期范围
+
+## 目录结构
+
+```
+├── src/
+│   ├── app/
+│   │   ├── api/
+│   │   │   ├── orders/          # 订单 CRUD API
+│   │   │   ├── smart-input/     # 智能识别 API
+│   │   │   ├── export/          # Excel 导出 API
+│   │   │   └── upload/          # 图片上传 API
+│   │   ├── components/         # 页面组件
+│   │   │   ├── OrderTable.tsx
+│   │   │   ├── SmartInputDialog.tsx
+│   │   │   ├── AddOrderDialog.tsx
+│   │   │   └── EditOrderDialog.tsx
+│   │   ├── globals.css
+│   │   ├── layout.tsx
+│   │   └── page.tsx
+│   ├── lib/
+│   │   └── store.ts            # 内存数据存储
+│   └── types/
+│       └── order.ts            # 类型定义
+└── public/
+    └── uploads/                # 上传文件目录
+```
+
 # 项目上下文
 
 ### 版本技术栈
@@ -7,6 +74,8 @@
 - **Language**: TypeScript 5
 - **UI 组件**: shadcn/ui (基于 Radix UI)
 - **Styling**: Tailwind CSS 4
+- **LLM**: coze-coding-dev-sdk (doubao-seed-1-8-251228)
+- **Excel**: exceljs
 
 ## 目录结构
 

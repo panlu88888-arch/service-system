@@ -4,11 +4,10 @@ import './globals.css';
 
 export const metadata: Metadata = {
   title: {
-    default: '新应用 | 扣子编程',
-    template: '%s | 扣子编程',
+    default: '售后订单管理系统',
+    template: '%s | 售后订单管理系统',
   },
-  description:
-    '扣子编程是一款一站式云端 Vibe Coding 开发平台。通过对话轻松构建智能体、工作流和网站，实现从创意到上线的无缝衔接。',
+  description: '智能售后订单管理系统，支持智能录入、订单管理、数据筛选和Excel导出',
   keywords: [
     '扣子编程',
     'Coze Code',

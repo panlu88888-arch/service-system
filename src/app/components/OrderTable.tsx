@@ -1,0 +1,491 @@
+"use client";
+
+import { useState, useEffect, useCallback } from "react";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
+import { Order, FilterParams, Statistics } from "@/types/order";
+import { Search, Trash2, Edit2, X, Check, ChevronLeft, ChevronRight } from "lucide-react";
+import SmartInputDialog from "./SmartInputDialog";
+import AddOrderDialog from "./AddOrderDialog";
+import EditOrderDialog from "./EditOrderDialog";
+
+const PAGE_SIZE = 10;
+
+export default function OrderTable() {
+  const [orders, setOrders] = useState<Order[]>([]);
+  const [statistics, setStatistics] = useState<Statistics>({
+    totalOrders: 0,
+    monthlyNew: 0,
+    refund: 0,
+    exchange: 0,
+    repair: 0,
+  });
+  const [filters, setFilters] = useState<FilterParams>({});
+  const [searchInput, setSearchInput] = useState("");
+  const [currentPage, setCurrentPage] = useState(1);
+  const [selectedRecorder, setSelectedRecorder] = useState("");
+  const [recorders, setRecorders] = useState<string[]>([]);
+  const [selectedRows, setSelectedRows] = useState<Set<string>>(new Set());
+  const [smartInputOpen, setSmartInputOpen] = useState(false);
+  const [addOrderOpen, setAddOrderOpen] = useState(false);
+  const [editOrder, setEditOrder] = useState<Order | null>(null);
+
+  const fetchOrders = useCallback(async () => {
+    const params = new URLSearchParams();
+    if (filters.search) params.set("search", filters.search);
+    if (filters.platform) params.set("platform", filters.platform);
+    if (filters.afterSalesType) params.set("afterSalesType", filters.afterSalesType);
+    if (filters.recorder) params.set("recorder", filters.recorder);
+    if (filters.startDate) params.set("startDate", filters.startDate);
+    if (filters.endDate) params.set("endDate", filters.endDate);
+
+    const res = await fetch(`/api/orders?${params.toString()}`);
+    const data = await res.json();
+    setOrders(data.orders || []);
+    setStatistics(data.statistics || {});
+    setRecorders(data.filters?.recorders || []);
+  }, [filters]);
+
+  useEffect(() => {
+    fetchOrders();
+  }, [fetchOrders]);
+
+  const handleSearch = () => {
+    setFilters((prev) => ({ ...prev, search: searchInput }));
+    setCurrentPage(1);
+  };
+
+  const handleDelete = async (id: string) => {
+    if (!confirm("确定要删除这条订单吗？")) return;
+    await fetch(`/api/orders/${id}`, { method: "DELETE" });
+    fetchOrders();
+  };
+
+  const handleBatchDelete = async () => {
+    if (selectedRows.size === 0) return;
+    if (!confirm(`确定要删除选中的 ${selectedRows.size} 条订单吗？`)) return;
+    await Promise.all(
+      Array.from(selectedRows).map((id) => fetch(`/api/orders/${id}`, { method: "DELETE" }))
+    );
+    setSelectedRows(new Set());
+    fetchOrders();
+  };
+
+  const handleExport = async () => {
+    const res = await fetch("/api/export", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        orderIds: selectedRows.size > 0 ? Array.from(selectedRows) : [],
+      }),
+    });
+    const blob = await res.blob();
+    const url = window.URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `售后订单_${new Date().toISOString().split("T")[0]}.xlsx`;
+    a.click();
+    window.URL.revokeObjectURL(url);
+  };
+
+  const handleSelectAll = () => {
+    if (selectedRows.size === paginatedOrders.length) {
+      setSelectedRows(new Set());
+    } else {
+      setSelectedRows(new Set(paginatedOrders.map((o) => o.id)));
+    }
+  };
+
+  const handleSelectRow = (id: string) => {
+    const newSet = new Set(selectedRows);
+    if (newSet.has(id)) {
+      newSet.delete(id);
+    } else {
+      newSet.add(id);
+    }
+    setSelectedRows(newSet);
+  };
+
+  const paginatedOrders = orders.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
+  const totalPages = Math.ceil(orders.length / PAGE_SIZE);
+
+  return (
+    <div className="min-h-screen bg-white">
+      {/* Header */}
+      <header className="bg-[#1E3A5F] text-white px-6 py-4">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <svg className="w-6 h-6 text-orange-400" fill="currentColor" viewBox="0 0 20 20">
+              <path d="M4 4a2 2 0 012-2h8a2 2 0 012 2v12a2 2 0 01-2 2H6a2 2 0 01-2-2V4zm2 0v12h8V4H6z" />
+            </svg>
+            <span className="text-xl font-semibold">售后订单管理系统</span>
+          </div>
+          <div className="flex items-center gap-4">
+            <div className="flex items-center gap-2">
+              <span className="text-sm">录入员:</span>
+              <select
+                value={selectedRecorder}
+                onChange={(e) => {
+                  setSelectedRecorder(e.target.value);
+                  setFilters((prev) => ({ ...prev, recorder: e.target.value }));
+                }}
+                className="bg-gray-100 text-gray-700 px-3 py-1.5 rounded text-sm border border-gray-200"
+              >
+                <option value="">请选择</option>
+                {recorders.map((r) => (
+                  <option key={r} value={r}>{r}</option>
+                ))}
+              </select>
+            </div>
+            <Button
+              variant="outline"
+              className="bg-white text-[#1E3A5F] border-white hover:bg-gray-100"
+              onClick={() => setSmartInputOpen(true)}
+            >
+              <svg className="w-4 h-4 mr-1" fill="currentColor" viewBox="0 0 20 20">
+                <path d="M11.3 1.046A1 1 0 0112 2v5h4a1 1 0 01.82 1.573l-7 10A1 1 0 018 18v-5H4a1 1 0 01-.82-1.573l7-10a1 1 0 011.12-.38z" />
+              </svg>
+              智能录入
+            </Button>
+            <Button
+              variant="outline"
+              className="bg-white text-[#1E3A5F] border-white hover:bg-gray-100"
+              onClick={() => setAddOrderOpen(true)}
+            >
+              <span className="mr-1">+</span> 新增订单
+            </Button>
+            <Button
+              variant="outline"
+              className="bg-white text-[#1E3A5F] border-white hover:bg-gray-100"
+              onClick={handleExport}
+            >
+              <svg className="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+              </svg>
+              导出CSV
+            </Button>
+          </div>
+        </div>
+      </header>
+
+      {/* Statistics */}
+      <div className="bg-white border-b border-gray-200 px-6 py-4">
+        <div className="flex gap-8">
+          <div className="flex items-center gap-2">
+            <span className="text-gray-600">总订单:</span>
+            <span className="text-[#1E3A5F] font-semibold text-lg">{statistics.totalOrders}</span>
+          </div>
+          <div className="flex items-center gap-2">
+            <span className="text-gray-600">本月新增:</span>
+            <span className="text-[#1E3A5F] font-semibold text-lg">{statistics.monthlyNew}</span>
+          </div>
+          <div className="flex items-center gap-2">
+            <span className="text-gray-600">退款:</span>
+            <span className="text-[#1E3A5F] font-semibold text-lg">{statistics.refund}</span>
+          </div>
+          <div className="flex items-center gap-2">
+            <span className="text-gray-600">换货:</span>
+            <span className="text-[#1E3A5F] font-semibold text-lg">{statistics.exchange}</span>
+          </div>
+          <div className="flex items-center gap-2">
+            <span className="text-gray-600">维修:</span>
+            <span className="text-[#1E3A5F] font-semibold text-lg">{statistics.repair}</span>
+          </div>
+        </div>
+      </div>
+
+      {/* Filters */}
+      <div className="bg-white border-b border-gray-200 px-6 py-4">
+        <div className="flex items-center justify-between gap-4">
+          <div className="flex items-center gap-3 flex-1">
+            <div className="relative flex-1 max-w-md">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+              <Input
+                placeholder="搜索订单编号、客户姓名、电话、录入员..."
+                value={searchInput}
+                onChange={(e) => setSearchInput(e.target.value)}
+                onKeyDown={(e) => e.key === "Enter" && handleSearch()}
+                className="pl-10 border-gray-300"
+              />
+            </div>
+            <Button onClick={handleSearch} variant="outline" className="border-gray-300">
+              搜索
+            </Button>
+          </div>
+          <div className="flex items-center gap-3">
+            <select
+              value={filters.platform || ""}
+              onChange={(e) => {
+                setFilters((prev) => ({ ...prev, platform: e.target.value }));
+                setCurrentPage(1);
+              }}
+              className="border border-gray-300 rounded px-3 py-2 text-sm"
+            >
+              <option value="">全部平台</option>
+              <option value="淘宝">淘宝</option>
+              <option value="京东">京东</option>
+              <option value="拼多多">拼多多</option>
+              <option value="天猫">天猫</option>
+              <option value="抖音">抖音</option>
+              <option value="唯品会">唯品会</option>
+            </select>
+            <select
+              value={filters.afterSalesType || ""}
+              onChange={(e) => {
+                setFilters((prev) => ({ ...prev, afterSalesType: e.target.value }));
+                setCurrentPage(1);
+              }}
+              className="border border-gray-300 rounded px-3 py-2 text-sm"
+            >
+              <option value="">全部售后类型</option>
+              <option value="退款">退款</option>
+              <option value="换货">换货</option>
+              <option value="维修">维修</option>
+            </select>
+            <input
+              type="date"
+              value={filters.startDate || ""}
+              onChange={(e) => {
+                setFilters((prev) => ({ ...prev, startDate: e.target.value }));
+                setCurrentPage(1);
+              }}
+              className="border border-gray-300 rounded px-3 py-2 text-sm"
+            />
+            <span className="text-gray-400">-</span>
+            <input
+              type="date"
+              value={filters.endDate || ""}
+              onChange={(e) => {
+                setFilters((prev) => ({ ...prev, endDate: e.target.value }));
+                setCurrentPage(1);
+              }}
+              className="border border-gray-300 rounded px-3 py-2 text-sm"
+            />
+            <Button
+              variant="ghost"
+              onClick={() => {
+                setFilters({});
+                setSearchInput("");
+                setSelectedRecorder("");
+                setCurrentPage(1);
+              }}
+              className="text-gray-500 hover:text-gray-700"
+            >
+              清除筛选
+            </Button>
+          </div>
+        </div>
+      </div>
+
+      {/* Table */}
+      <div className="p-6">
+        {selectedRows.size > 0 && (
+          <div className="mb-4 flex items-center justify-between bg-blue-50 px-4 py-2 rounded">
+            <span className="text-blue-700">已选择 {selectedRows.size} 项</span>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={handleBatchDelete}
+              className="text-red-600 hover:text-red-700 hover:bg-red-50"
+            >
+              <Trash2 className="w-4 h-4 mr-1" />
+              批量删除
+            </Button>
+          </div>
+        )}
+
+        <div className="border border-gray-200 rounded-lg overflow-hidden">
+          <Table>
+            <TableHeader>
+              <TableRow className="bg-gray-50">
+                <TableHead className="w-10">
+                  <input
+                    type="checkbox"
+                    checked={paginatedOrders.length > 0 && selectedRows.size === paginatedOrders.length}
+                    onChange={handleSelectAll}
+                    className="rounded"
+                  />
+                </TableHead>
+                <TableHead className="w-12">#</TableHead>
+                <TableHead>日期</TableHead>
+                <TableHead>购货平台</TableHead>
+                <TableHead>订单编号</TableHead>
+                <TableHead>客户姓名</TableHead>
+                <TableHead>电话</TableHead>
+                <TableHead>地址</TableHead>
+                <TableHead>价格</TableHead>
+                <TableHead>售后类型</TableHead>
+                <TableHead>售后原因</TableHead>
+                <TableHead>退回物流单号</TableHead>
+                <TableHead>特殊备注</TableHead>
+                <TableHead>平台</TableHead>
+                <TableHead>型号</TableHead>
+                <TableHead>发货时间</TableHead>
+                <TableHead>录入员</TableHead>
+                <TableHead className="w-24">操作</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {paginatedOrders.length === 0 ? (
+                <TableRow>
+                  <TableCell colSpan={18} className="text-center py-8 text-gray-500">
+                    暂无数据
+                  </TableCell>
+                </TableRow>
+              ) : (
+                paginatedOrders.map((order, index) => (
+                  <TableRow key={order.id} className={index % 2 === 1 ? "bg-gray-50/50" : ""}>
+                    <TableCell>
+                      <input
+                        type="checkbox"
+                        checked={selectedRows.has(order.id)}
+                        onChange={() => handleSelectRow(order.id)}
+                        className="rounded"
+                      />
+                    </TableCell>
+                    <TableCell className="font-medium">{(currentPage - 1) * PAGE_SIZE + index + 1}</TableCell>
+                    <TableCell>{order.date}</TableCell>
+                    <TableCell>{order.platform}</TableCell>
+                    <TableCell>{order.orderNo}</TableCell>
+                    <TableCell>{order.customerName}</TableCell>
+                    <TableCell>{order.phone}</TableCell>
+                    <TableCell className="max-w-[200px] truncate">{order.address}</TableCell>
+                    <TableCell>{order.price}</TableCell>
+                    <TableCell>
+                      {order.afterSalesType && (
+                        <span
+                          className={`px-2 py-1 rounded text-xs ${
+                            order.afterSalesType === "退款"
+                              ? "bg-red-100 text-red-700"
+                              : order.afterSalesType === "换货"
+                              ? "bg-blue-100 text-blue-700"
+                              : "bg-green-100 text-green-700"
+                          }`}
+                        >
+                          {order.afterSalesType}
+                        </span>
+                      )}
+                    </TableCell>
+                    <TableCell className="max-w-[150px] truncate">{order.afterSalesReason}</TableCell>
+                    <TableCell>{order.returnLogisticsNo}</TableCell>
+                    <TableCell className="max-w-[150px] truncate">{order.specialNote}</TableCell>
+                    <TableCell>{order.platform2}</TableCell>
+                    <TableCell>{order.model}</TableCell>
+                    <TableCell>{order.deliveryTime}</TableCell>
+                    <TableCell>{order.recorder}</TableCell>
+                    <TableCell>
+                      <div className="flex items-center gap-2">
+                        <button
+                          onClick={() => setEditOrder(order)}
+                          className="p-1 hover:bg-gray-200 rounded"
+                        >
+                          <Edit2 className="w-4 h-4 text-gray-600" />
+                        </button>
+                        <button
+                          onClick={() => handleDelete(order.id)}
+                          className="p-1 hover:bg-red-100 rounded"
+                        >
+                          <Trash2 className="w-4 h-4 text-red-500" />
+                        </button>
+                      </div>
+                    </TableCell>
+                  </TableRow>
+                ))
+              )}
+            </TableBody>
+          </Table>
+        </div>
+
+        {/* Pagination */}
+        {totalPages > 1 && (
+          <div className="flex items-center justify-between mt-4">
+            <span className="text-sm text-gray-600">
+              共 {orders.length} 条记录，第 {currentPage}/{totalPages} 页
+            </span>
+            <div className="flex items-center gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                disabled={currentPage === 1}
+              >
+                <ChevronLeft className="w-4 h-4" />
+                上一页
+              </Button>
+              <div className="flex items-center gap-1">
+                {Array.from({ length: Math.min(5, totalPages) }, (_, i) => {
+                  let pageNum;
+                  if (totalPages <= 5) {
+                    pageNum = i + 1;
+                  } else if (currentPage <= 3) {
+                    pageNum = i + 1;
+                  } else if (currentPage >= totalPages - 2) {
+                    pageNum = totalPages - 4 + i;
+                  } else {
+                    pageNum = currentPage - 2 + i;
+                  }
+                  return (
+                    <Button
+                      key={pageNum}
+                      variant={currentPage === pageNum ? "default" : "outline"}
+                      size="sm"
+                      onClick={() => setCurrentPage(pageNum)}
+                      className={currentPage === pageNum ? "bg-[#1E3A5F]" : ""}
+                    >
+                      {pageNum}
+                    </Button>
+                  );
+                })}
+              </div>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+                disabled={currentPage === totalPages}
+              >
+                下一页
+                <ChevronRight className="w-4 h-4" />
+              </Button>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Dialogs */}
+      <SmartInputDialog
+        open={smartInputOpen}
+        onOpenChange={setSmartInputOpen}
+        recorder={selectedRecorder}
+        onSuccess={() => {
+          fetchOrders();
+          setSmartInputOpen(false);
+        }}
+      />
+      <AddOrderDialog
+        open={addOrderOpen}
+        onOpenChange={setAddOrderOpen}
+        recorder={selectedRecorder}
+        onSuccess={() => {
+          fetchOrders();
+          setAddOrderOpen(false);
+        }}
+      />
+      <EditOrderDialog
+        order={editOrder}
+        onOpenChange={(open) => !open && setEditOrder(null)}
+        onSuccess={() => {
+          fetchOrders();
+          setEditOrder(null);
+        }}
+      />
+    </div>
+  );
+}
