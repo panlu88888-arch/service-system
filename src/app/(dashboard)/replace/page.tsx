@@ -3,7 +3,7 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Search, Trash2, Edit2, ChevronLeft, ChevronRight, Plus, Download, Upload } from "lucide-react";
+import { Search, Trash2, Edit2, ChevronLeft, ChevronRight, Plus, Download, Upload, ArrowDownFromLine } from "lucide-react";
 import {
   Table,
   TableBody,
@@ -18,6 +18,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import ImportFromAfterSalesDialog from "@/components/ui/import-from-after-sales-dialog";
 
 const PAGE_SIZE = 10;
 
@@ -55,6 +56,28 @@ export default function ReplacePage() {
   const [editOrder, setEditOrder] = useState<ReplaceOrder | null>(null);
   const [importing, setImporting] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const [importDialogOpen, setImportDialogOpen] = useState(false);
+  const [importData, setImportData] = useState<Partial<ReplaceOrder> | null>(null);
+
+  // 从售后订单导入
+  const handleImportFromAfterSales = (afterSalesOrder: any) => {
+    setImportData({
+      date: afterSalesOrder.date,
+      platform: afterSalesOrder.platform,
+      orderNo: afterSalesOrder.orderNo,
+      customerName: afterSalesOrder.customerName,
+      phone: afterSalesOrder.phone,
+      address: afterSalesOrder.address,
+      price: afterSalesOrder.price,
+      model: afterSalesOrder.model,
+      afterSalesReason: afterSalesOrder.afterSalesReason,
+      specialNote: afterSalesOrder.specialNote,
+      recorder: afterSalesOrder.recorder,
+      afterSalesType: afterSalesOrder.afterSalesType || "换货",
+    });
+    setImportDialogOpen(false);
+    setAddDialogOpen(true);
+  };
 
   const fetchOrders = useCallback(async () => {
     setLoading(true);
@@ -205,6 +228,13 @@ export default function ReplacePage() {
               onClick={handleExport}
             >
               <Download className="w-4 h-4 mr-1" /> 导出
+            </Button>
+            <Button
+              variant="outline"
+              className="bg-white text-[#1E3A5F] border-white hover:bg-gray-100"
+              onClick={() => setImportDialogOpen(true)}
+            >
+              <ArrowDownFromLine className="w-4 h-4 mr-1" /> 从售后导入
             </Button>
             <Button
               variant="outline"
@@ -385,8 +415,12 @@ export default function ReplacePage() {
       {/* Add/Edit Dialog */}
       <ReplaceOrderDialog
         open={addDialogOpen}
-        onOpenChange={setAddDialogOpen}
-        onSuccess={() => { fetchOrders(); setAddDialogOpen(false); }}
+        onOpenChange={(open) => {
+          setAddDialogOpen(open);
+          if (!open) setImportData(null);
+        }}
+        onSuccess={() => { fetchOrders(); setAddDialogOpen(false); setImportData(null); }}
+        initialData={importData || undefined}
       />
       <ReplaceOrderDialog
         open={editDialogOpen}
@@ -394,15 +428,22 @@ export default function ReplacePage() {
         order={editOrder}
         onSuccess={() => { fetchOrders(); setEditDialogOpen(false); setEditOrder(null); }}
       />
+      {/* 从售后订单导入对话框 */}
+      <ImportFromAfterSalesDialog
+        open={importDialogOpen}
+        onOpenChange={setImportDialogOpen}
+        onImport={handleImportFromAfterSales}
+      />
     </div>
   );
 }
 
-function ReplaceOrderDialog({ open, onOpenChange, order, onSuccess }: {
+function ReplaceOrderDialog({ open, onOpenChange, order, onSuccess, initialData }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   order?: ReplaceOrder | null;
   onSuccess: () => void;
+  initialData?: Partial<ReplaceOrder>;
 }) {
   const [formData, setFormData] = useState<Record<string, string>>({
     date: new Date().toISOString().split("T")[0],
@@ -428,10 +469,28 @@ function ReplaceOrderDialog({ open, onOpenChange, order, onSuccess }: {
         specialNote: order.specialNote,
         recorder: order.recorder,
       });
+    } else if (initialData) {
+      // 从售后订单导入模式
+      setFormData({
+        date: initialData.date || new Date().toISOString().split("T")[0],
+        platform: initialData.platform || "",
+        orderNo: initialData.orderNo || "",
+        customerName: initialData.customerName || "",
+        phone: initialData.phone || "",
+        address: initialData.address || "",
+        price: initialData.price || "",
+        model: initialData.model || "",
+        afterSalesType: initialData.afterSalesType || "换货",
+        afterSalesReason: initialData.afterSalesReason || "",
+        deliveryNo: "",
+        deliveryDate: "",
+        specialNote: initialData.specialNote || "",
+        recorder: initialData.recorder || "",
+      });
     } else {
       setFormData({ date: new Date().toISOString().split("T")[0], afterSalesType: "换货" });
     }
-  }, [order, open]);
+  }, [order, initialData, open]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();

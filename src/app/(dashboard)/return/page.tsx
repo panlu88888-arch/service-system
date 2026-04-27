@@ -3,7 +3,7 @@
 import { useState, useEffect, useCallback, useMemo } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Search, Trash2, Edit2, ChevronLeft, ChevronRight, Plus, Download, BarChart3, TableIcon } from "lucide-react";
+import { Search, Trash2, Edit2, ChevronLeft, ChevronRight, Plus, Download, BarChart3, TableIcon, ArrowDownFromLine } from "lucide-react";
 import {
   Table,
   TableBody,
@@ -19,6 +19,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import ImportFromAfterSalesDialog from "@/components/ui/import-from-after-sales-dialog";
 
 const PAGE_SIZE = 10;
 
@@ -86,6 +87,30 @@ export default function ReturnPage() {
   const [activeTab, setActiveTab] = useState("orders");
   const [timeRange, setTimeRange] = useState("yesterday");
   const [customRange, setCustomRange] = useState({ start: "", end: "" });
+  const [importDialogOpen, setImportDialogOpen] = useState(false);
+  const [importData, setImportData] = useState<Partial<ReturnOrder> | null>(null);
+
+  // 从售后订单导入
+  const handleImportFromAfterSales = (afterSalesOrder: any) => {
+    // 设置导入数据并打开新增对话框
+    setImportData({
+      date: afterSalesOrder.date,
+      platform: afterSalesOrder.platform,
+      orderNo: afterSalesOrder.orderNo,
+      customerName: afterSalesOrder.customerName,
+      phone: afterSalesOrder.phone,
+      address: afterSalesOrder.address,
+      price: afterSalesOrder.price,
+      afterSalesReason: afterSalesOrder.afterSalesReason,
+      specialNote: afterSalesOrder.specialNote,
+      model: afterSalesOrder.model,
+      defective: afterSalesOrder.defective,
+      recorder: afterSalesOrder.recorder,
+      afterSalesType: afterSalesOrder.afterSalesType,
+    });
+    setImportDialogOpen(false);
+    setAddDialogOpen(true);
+  };
 
   // 初始化默认时间范围
   useEffect(() => {
@@ -235,6 +260,13 @@ export default function ReturnPage() {
               onClick={handleExport}
             >
               <Download className="w-4 h-4 mr-1" /> 导出汇总
+            </Button>
+            <Button
+              variant="outline"
+              className="bg-white text-[#1E3A5F] border-white hover:bg-gray-100"
+              onClick={() => setImportDialogOpen(true)}
+            >
+              <ArrowDownFromLine className="w-4 h-4 mr-1" /> 从售后导入
             </Button>
             <Button
               variant="outline"
@@ -553,8 +585,12 @@ export default function ReturnPage() {
       {/* Dialogs */}
       <ReturnOrderDialog
         open={addDialogOpen}
-        onOpenChange={setAddDialogOpen}
-        onSuccess={() => { fetchOrders(); setAddDialogOpen(false); }}
+        onOpenChange={(open) => {
+          setAddDialogOpen(open);
+          if (!open) setImportData(null); // 关闭时清除导入数据
+        }}
+        onSuccess={() => { fetchOrders(); setAddDialogOpen(false); setImportData(null); }}
+        initialData={importData || undefined}
       />
       <ReturnOrderDialog
         open={editDialogOpen}
@@ -566,11 +602,12 @@ export default function ReturnPage() {
   );
 }
 
-function ReturnOrderDialog({ open, onOpenChange, order, onSuccess }: {
+function ReturnOrderDialog({ open, onOpenChange, order, onSuccess, initialData }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   order?: ReturnOrder | null;
   onSuccess: () => void;
+  initialData?: Partial<ReturnOrder>;
 }) {
   const [formData, setFormData] = useState<Record<string, string>>({
     date: new Date().toISOString().split("T")[0],
@@ -580,6 +617,7 @@ function ReturnOrderDialog({ open, onOpenChange, order, onSuccess }: {
 
   useEffect(() => {
     if (order) {
+      // 编辑模式
       setFormData({
         date: order.date,
         platform: order.platform,
@@ -600,10 +638,33 @@ function ReturnOrderDialog({ open, onOpenChange, order, onSuccess }: {
         snCode: order.snCode || "",
         afterSalesType: order.afterSalesType || "",
       });
+    } else if (initialData) {
+      // 从售后订单导入模式
+      setFormData({
+        date: initialData.date || new Date().toISOString().split("T")[0],
+        platform: initialData.platform || "",
+        orderNo: initialData.orderNo || "",
+        customerName: initialData.customerName || "",
+        phone: initialData.phone || "",
+        address: initialData.address || "",
+        price: initialData.price || "",
+        returnReason: initialData.afterSalesReason || "",
+        returnLogisticsNo: "",
+        refundAmount: initialData.price || "",
+        refundStatus: "待处理",
+        specialNote: initialData.specialNote || "",
+        model: initialData.model || "",
+        recorder: initialData.recorder || "",
+        refundDate: "",
+        arrivalDate: "",
+        snCode: "",
+        afterSalesType: initialData.afterSalesType || "",
+      });
     } else {
+      // 新增模式
       setFormData({ date: new Date().toISOString().split("T")[0], refundStatus: "待处理" });
     }
-  }, [order, open]);
+  }, [order, initialData, open]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -799,3 +860,148 @@ function ReturnOrderDialog({ open, onOpenChange, order, onSuccess }: {
     </Dialog>
   );
 }
+
+// 从售后订单导入对话框
+function AddReturnDialog({ open, onOpenChange, onSuccess, initialData }: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  onSuccess: () => void;
+  initialData?: ReturnOrder;
+}) {
+  const [formData, setFormData] = useState<Partial<ReturnOrder>>({});
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    if (open) {
+      if (initialData?.id) {
+        // 编辑模式
+        setFormData(initialData);
+      } else if (initialData) {
+        // 从售后订单导入模式
+        setFormData({
+          ...initialData,
+          returnReason: initialData.returnReason || "",
+          returnLogisticsNo: "",
+          refundAmount: initialData.price || "",
+          refundStatus: "待处理",
+          refundDate: "",
+          arrivalDate: "",
+          snCode: "",
+          afterSalesType: initialData.afterSalesType || "",
+        });
+      } else {
+        // 新增模式
+        setFormData({
+          date: new Date().toISOString().split("T")[0],
+          refundStatus: "待处理",
+        });
+      }
+    }
+  }, [open, initialData]);
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSaving(true);
+    try {
+      const res = await fetch("/api/return", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(formData),
+      });
+      if (res.ok) {
+        onSuccess();
+        onOpenChange(false);
+      }
+    } catch (error) {
+      console.error("Save failed:", error);
+    }
+    setSaving(false);
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle>{initialData?.id ? "编辑订单" : "新增退货订单"}</DialogTitle>
+        </DialogHeader>
+        <form onSubmit={handleSubmit} className="space-y-4">
+          <div className="grid grid-cols-3 gap-4">
+            <div>
+              <label className="text-sm font-medium text-gray-700">日期</label>
+              <Input type="date" value={formData.date || ""} onChange={(e) => setFormData({ ...formData, date: e.target.value })} required />
+            </div>
+            <div>
+              <label className="text-sm font-medium text-gray-700">购货平台</label>
+              <select value={formData.platform || ""} onChange={(e) => setFormData({ ...formData, platform: e.target.value })} className="w-full border border-gray-300 rounded px-3 py-2">
+                <option value="">请选择</option>
+                {platforms.map((p) => <option key={p} value={p}>{p}</option>)}
+              </select>
+            </div>
+            <div>
+              <label className="text-sm font-medium text-gray-700">订单编号</label>
+              <Input value={formData.orderNo || ""} onChange={(e) => setFormData({ ...formData, orderNo: e.target.value })} placeholder="订单编号" required />
+            </div>
+            <div>
+              <label className="text-sm font-medium text-gray-700">客户姓名</label>
+              <Input value={formData.customerName || ""} onChange={(e) => setFormData({ ...formData, customerName: e.target.value })} placeholder="客户姓名" required />
+            </div>
+            <div>
+              <label className="text-sm font-medium text-gray-700">电话</label>
+              <Input value={formData.phone || ""} onChange={(e) => setFormData({ ...formData, phone: e.target.value })} placeholder="电话" />
+            </div>
+            <div>
+              <label className="text-sm font-medium text-gray-700">价格</label>
+              <Input value={formData.price || ""} onChange={(e) => setFormData({ ...formData, price: e.target.value })} placeholder="价格" />
+            </div>
+            <div>
+              <label className="text-sm font-medium text-gray-700">退货原因</label>
+              <Input value={formData.returnReason || ""} onChange={(e) => setFormData({ ...formData, returnReason: e.target.value })} placeholder="退货原因" />
+            </div>
+            <div>
+              <label className="text-sm font-medium text-gray-700">退回物流单号</label>
+              <Input value={formData.returnLogisticsNo || ""} onChange={(e) => setFormData({ ...formData, returnLogisticsNo: e.target.value })} placeholder="退回物流单号" />
+            </div>
+            <div>
+              <label className="text-sm font-medium text-gray-700">退款金额</label>
+              <Input value={formData.refundAmount || ""} onChange={(e) => setFormData({ ...formData, refundAmount: e.target.value })} placeholder="退款金额" />
+            </div>
+            <div>
+              <label className="text-sm font-medium text-gray-700">退款状态</label>
+              <select value={formData.refundStatus || "待处理"} onChange={(e) => setFormData({ ...formData, refundStatus: e.target.value })} className="w-full border border-gray-300 rounded px-3 py-2">
+                {refundStatuses.map((s) => <option key={s} value={s}>{s}</option>)}
+              </select>
+            </div>
+            <div>
+              <label className="text-sm font-medium text-gray-700">产品型号</label>
+              <Input value={formData.model || ""} onChange={(e) => setFormData({ ...formData, model: e.target.value })} placeholder="产品型号" />
+            </div>
+            <div>
+              <label className="text-sm font-medium text-gray-700">录入员</label>
+              <Input value={formData.recorder || ""} onChange={(e) => setFormData({ ...formData, recorder: e.target.value })} placeholder="录入员" />
+            </div>
+          </div>
+          <div>
+            <label className="text-sm font-medium text-gray-700">地址</label>
+            <Input value={formData.address || ""} onChange={(e) => setFormData({ ...formData, address: e.target.value })} placeholder="地址" />
+          </div>
+          <div>
+            <label className="text-sm font-medium text-gray-700">特殊备注</label>
+            <Input value={formData.specialNote || ""} onChange={(e) => setFormData({ ...formData, specialNote: e.target.value })} placeholder="特殊备注" />
+          </div>
+          <div className="flex justify-end gap-3 pt-4">
+            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>取消</Button>
+            <Button type="submit" disabled={saving}>{saving ? "保存中..." : "保存"}</Button>
+          </div>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+// 从售后订单导入对话框
+<ImportFromAfterSalesDialog
+  open={importDialogOpen}
+  onOpenChange={setImportDialogOpen}
+  onImport={handleImportFromAfterSales}
+/>
+
