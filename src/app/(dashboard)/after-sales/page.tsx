@@ -140,6 +140,13 @@ export default function AfterSalesPage() {
     const file = e.target.files?.[0];
     if (!file) return;
 
+    // 检查文件大小
+    if (file.size > 10 * 1024 * 1024) {
+      alert("文件大小不能超过10MB");
+      if (fileInputRef.current) fileInputRef.current.value = "";
+      return;
+    }
+
     setImporting(true);
     const formData = new FormData();
     formData.append("file", file);
@@ -152,7 +159,7 @@ export default function AfterSalesPage() {
 
       const data = await res.json();
       if (data.success) {
-        alert(`成功导入 ${data.imported} 条订单`);
+        alert(data.message || `成功导入 ${data.imported} 条订单`);
         fetchOrders();
       } else {
         alert(data.error || "导入失败");
@@ -208,6 +215,14 @@ export default function AfterSalesPage() {
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
               </svg>
               导出
+            </Button>
+            <Button
+              variant="outline"
+              className="bg-green-500 text-white border-green-500 hover:bg-green-600"
+              onClick={() => window.open("/api/after-sales/import", "_blank")}
+            >
+              <Download className="w-4 h-4 mr-1" />
+              下载模板
             </Button>
             <Button
               variant="outline"

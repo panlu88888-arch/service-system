@@ -1,45 +1,31 @@
 import { NextRequest, NextResponse } from "next/server";
-import { insertRecord, queryTable } from "@/storage/database/supabase-client";
+import { insertRecord } from "@/storage/database/supabase-client";
 import { v4 as uuidv4 } from "uuid";
 
-// Parse CSV or Excel file
-async function parseFile(file: File): Promise<Record<string, unknown>[]> {
-  const text = await file.text();
+const MAX_IMPORT_COUNT = 5000;
+
+// CSV 解析
+function parseCSV(text: string): Record<string, string>[] {
   const lines = text.split("\n").filter((line) => line.trim());
   
   if (lines.length < 2) {
     return [];
   }
 
-  // Parse header
+  // 解析表头
   const headers = lines[0].split(",").map((h) => h.trim().replace(/"/g, ""));
   
-  // Parse data rows
-  const records: Record<string, unknown>[] = [];
+  // 解析数据行
+  const records: Record<string, string>[] = [];
   for (let i = 1; i < lines.length; i++) {
-    const values = lines[i].split(",").map((v) => v.trim().replace(/"/g, ""));
-    if (values.length === headers.length) {
-      const record: Record<string, unknown> = {};
+    // 处理带引号的CSV字段
+    const values = lines[i].match(/(".*?"|[^",\n]+)(?=\s*,|\s*$)/g) || [];
+    const cleanedValues = values.map(v => v.trim().replace(/^"|"$/g, ""));
+    
+    if (cleanedValues.length >= headers.length) {
+      const record: Record<string, string> = {};
       headers.forEach((header, index) => {
-        // Map Chinese headers to English fields
-        const fieldMap: Record<string, string> = {
-          "日期": "date",
-          "订单编号": "orderNo",
-          "客户姓名": "customerName",
-          "电话": "phone",
-          "地址": "address",
-          "价格": "price",
-          "平台": "platform",
-          "售后类型": "afterSalesType",
-          "售后原因": "afterSalesReason",
-          "退回物流单号": "returnLogisticsNo",
-          "特殊备注": "specialNote",
-          "型号": "model",
-          "发货时间": "deliveryTime",
-          "录入员": "recorder",
-        };
-        const field = fieldMap[header] || header;
-        record[field] = values[index];
+        record[header] = cleanedValues[index] || "";
       });
       records.push(record);
     }
@@ -57,32 +43,47 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ success: false, error: "请选择文件" }, { status: 400 });
     }
 
-    const records = await parseFile(file);
+    const text = await file.text();
+    const records = parseCSV(text);
     
     if (records.length === 0) {
       return NextResponse.json({ success: false, error: "文件为空或格式错误" }, { status: 400 });
     }
 
+    // 检查数量限制
+    if (records.length > MAX_IMPORT_COUNT) {
+      return NextResponse.json({ 
+        success: false, 
+        error: `导入数量不能超过${MAX_IMPORT_COUNT}条，当前文件有${records.length}条` 
+      }, { status: 400 });
+    }
+
     let imported = 0;
+    let skipped = 0;
     const now = new Date().toISOString();
 
     for (const record of records) {
+      // 验证必填字段
+      if (!record["售后类型"] || !record["售后原因"]) {
+        skipped++;
+        continue;
+      }
+
       const order = {
         id: uuidv4(),
-        date: record.date || now.split("T")[0],
-        platform: record.platform || "",
-        order_no: record.orderNo || "",
-        customer_name: record.customerName || "",
-        phone: record.phone || "",
-        address: record.address || "",
-        price: record.price || "",
-        after_sales_type: record.afterSalesType || "",
-        after_sales_reason: record.afterSalesReason || "",
-        return_logistics_no: record.returnLogisticsNo || "",
-        special_note: record.specialNote || "",
-        model: record.model || "",
-        delivery_time: record.deliveryTime || "",
-        recorder: record.recorder || "",
+        date: record["日期"] || now.split("T")[0],
+        platform: record["购货平台"] || record["平台"] || "",
+        order_no: record["订单编号"] || "",
+        customer_name: record["客户姓名"] || "",
+        phone: record["电话"] || "",
+        address: record["地址"] || "",
+        price: record["价格"] || "",
+        after_sales_type: record["售后类型"] || "",
+        after_sales_reason: record["售后原因"] || "",
+        return_logistics_no: record["退回物流单号"] || "",
+        special_note: record["特殊备注"] || "",
+        model: record["型号"] || "",
+        recorder: record["录入员"] || "",
         user_id: null,
         created_at: now,
         updated_at: now,
@@ -94,25 +95,30 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    return NextResponse.json({ success: true, imported });
+    return NextResponse.json({ 
+      success: true, 
+      imported,
+      skipped,
+      message: skipped > 0 ? `成功导入${imported}条，跳过${skipped}条（缺少必填字段）` : `成功导入${imported}条`
+    });
   } catch (error) {
     console.error("Import error:", error);
-    return NextResponse.json({ success: false, error: "导入失败" }, { status: 500 });
+    return NextResponse.json({ success: false, error: "导入失败，请检查文件格式" }, { status: 500 });
   }
 }
 
-// Generate template
+// 导出模板
 export async function GET() {
-  const template = [
-    "日期,订单编号,客户姓名,电话,地址,价格,平台,售后类型,售后原因,退回物流单号,特殊备注,型号,发货时间,录入员",
-    "2026-04-27,ORD001,张三,13800138000,北京市朝阳区,99.00,天猫,退款,质量问题,A001234567,无,ABC-001,2026-04-25,管理员",
-    "2026-04-27,ORD002,李四,13900139000,上海市浦东新区,199.00,京东POP,换货,尺寸不对,B001234568,有色差,XYZ-002,2026-04-26,管理员",
-  ].join("\n");
+  const template = `日期,购货平台,订单编号,客户姓名,电话,地址,价格,售后类型,售后原因,退回物流单号,特殊备注,型号,录入员
+2024-01-15,天猫,ORD001,张三,13800138000,北京市朝阳区XX路1号,299.00,退款,商品破损,SF123456789,客户要求,Model-X,管理员
+2024-01-15,京东POP,ORD002,李四,13900139000,上海市浦东新区XX路2号,399.00,换货,尺寸不对,,需要换大码,Model-Y,管理员
+2024-01-16,抖音,ORD003,王五,13700137000,广州市天河区XX路3号,199.00,维修,功能异常,YTO987654321,,Model-Z,管理员
+2024-01-16,拼多多视感店,ORD004,赵六,13600136000,深圳市南山区XX路4号,499.00,拒收退回,7天无理由,,已拆封,Model-W,管理员`;
 
   return new NextResponse(template, {
     headers: {
-      "Content-Type": "text/csv",
-      "Content-Disposition": "attachment; filename=order_template.csv",
+      "Content-Type": "text/csv;charset=utf-8",
+      "Content-Disposition": "attachment; filename=售后订单导入模板.csv",
     },
   });
 }
