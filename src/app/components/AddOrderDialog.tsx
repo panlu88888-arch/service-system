@@ -30,13 +30,12 @@ const fields = [
   { key: "afterSalesReason", label: "售后原因" },
   { key: "returnLogisticsNo", label: "退回物流单号" },
   { key: "specialNote", label: "特殊备注" },
-  { key: "platform2", label: "平台" },
   { key: "model", label: "型号" },
   { key: "deliveryTime", label: "发货时间" },
 ];
 
-const afterSalesTypes = ["退款", "换货", "维修"];
-const platforms = ["淘宝", "京东", "拼多多", "天猫", "抖音", "唯品会", "其他"];
+const afterSalesTypes = ["退款", "换货", "维修", "拒收退回"];
+const platforms = ["天猫", "京东POP", "京东自营", "抖音", "抖音企业店", "拼多多视感店", "拼多多旗舰店", "小红书", "快手", "得物格势", "得物视感", "B站", "视频号格势店", "视频号视感店", "闲鱼", "荣耀", "有品", "微信商店"];
 
 export default function AddOrderDialog({ open, onOpenChange, recorder, onSuccess }: AddOrderDialogProps) {
   const [formData, setFormData] = useState<Record<string, string>>({

@@ -11,7 +11,6 @@ export interface Order {
   afterSalesReason: string; // 售后原因
   returnLogisticsNo: string; // 退回物流单号
   specialNote: string; // 特殊备注
-  platform2: string; // 平台
   model: string; // 型号
   deliveryTime: string; // 发货时间
   recorder: string; // 录入员
@@ -31,7 +30,6 @@ export interface OrderFormData {
   afterSalesReason?: string;
   returnLogisticsNo?: string;
   specialNote?: string;
-  platform2?: string;
   model?: string;
   deliveryTime?: string;
   recorder?: string;

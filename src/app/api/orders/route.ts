@@ -90,7 +90,6 @@ export async function POST(request: NextRequest) {
       afterSalesReason: body.afterSalesReason || "",
       returnLogisticsNo: body.returnLogisticsNo || "",
       specialNote: body.specialNote || "",
-      platform2: body.platform2 || "",
       model: body.model || "",
       deliveryTime: body.deliveryTime || "",
       recorder: body.recorder || "",

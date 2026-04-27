@@ -230,12 +230,24 @@ export default function OrderTable() {
               className="border border-gray-300 rounded px-3 py-2 text-sm"
             >
               <option value="">全部平台</option>
-              <option value="淘宝">淘宝</option>
-              <option value="京东">京东</option>
-              <option value="拼多多">拼多多</option>
               <option value="天猫">天猫</option>
+              <option value="京东POP">京东POP</option>
+              <option value="京东自营">京东自营</option>
               <option value="抖音">抖音</option>
-              <option value="唯品会">唯品会</option>
+              <option value="抖音企业店">抖音企业店</option>
+              <option value="拼多多视感店">拼多多视感店</option>
+              <option value="拼多多旗舰店">拼多多旗舰店</option>
+              <option value="小红书">小红书</option>
+              <option value="快手">快手</option>
+              <option value="得物格势">得物格势</option>
+              <option value="得物视感">得物视感</option>
+              <option value="B站">B站</option>
+              <option value="视频号格势店">视频号格势店</option>
+              <option value="视频号视感店">视频号视感店</option>
+              <option value="闲鱼">闲鱼</option>
+              <option value="荣耀">荣耀</option>
+              <option value="有品">有品</option>
+              <option value="微信商店">微信商店</option>
             </select>
             <select
               value={filters.afterSalesType || ""}
@@ -249,6 +261,7 @@ export default function OrderTable() {
               <option value="退款">退款</option>
               <option value="换货">换货</option>
               <option value="维修">维修</option>
+              <option value="拒收退回">拒收退回</option>
             </select>
             <input
               type="date"
@@ -326,7 +339,6 @@ export default function OrderTable() {
                 <TableHead>售后原因</TableHead>
                 <TableHead>退回物流单号</TableHead>
                 <TableHead>特殊备注</TableHead>
-                <TableHead>平台</TableHead>
                 <TableHead>型号</TableHead>
                 <TableHead>发货时间</TableHead>
                 <TableHead>录入员</TableHead>
@@ -336,7 +348,7 @@ export default function OrderTable() {
             <TableBody>
               {paginatedOrders.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={18} className="text-center py-8 text-gray-500">
+                  <TableCell colSpan={17} className="text-center py-8 text-gray-500">
                     暂无数据
                   </TableCell>
                 </TableRow>
@@ -367,6 +379,8 @@ export default function OrderTable() {
                               ? "bg-red-100 text-red-700"
                               : order.afterSalesType === "换货"
                               ? "bg-blue-100 text-blue-700"
+                              : order.afterSalesType === "拒收退回"
+                              ? "bg-orange-100 text-orange-700"
                               : "bg-green-100 text-green-700"
                           }`}
                         >
@@ -377,7 +391,6 @@ export default function OrderTable() {
                     <TableCell className="max-w-[150px] truncate">{order.afterSalesReason}</TableCell>
                     <TableCell>{order.returnLogisticsNo}</TableCell>
                     <TableCell className="max-w-[150px] truncate">{order.specialNote}</TableCell>
-                    <TableCell>{order.platform2}</TableCell>
                     <TableCell>{order.model}</TableCell>
                     <TableCell>{order.deliveryTime}</TableCell>
                     <TableCell>{order.recorder}</TableCell>
