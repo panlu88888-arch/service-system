@@ -12,6 +12,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Loader2, Upload, Image as ImageIcon } from "lucide-react";
+import { platforms, afterSalesTypes, models } from "@/config/options";
 
 interface SmartInputDialogProps {
   open: boolean;
@@ -128,9 +129,6 @@ export default function SmartInputDialog({ open, onOpenChange, onSuccess }: Smar
     { key: "model", label: "型号" },
     { key: "deliveryTime", label: "发货时间" },
   ];
-
-  const platforms = ["天猫", "京东POP", "京东自营", "抖音", "抖音企业店", "拼多多视感店", "拼多多旗舰店", "小红书", "快手", "得物格势", "得物视感", "B站", "视频号格势店", "视频号视感店", "闲鱼", "荣耀", "有品", "微信商店"];
-  const afterSalesTypes = ["退款", "换货", "维修", "拒收退回"];
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>

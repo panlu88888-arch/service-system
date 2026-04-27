@@ -9,7 +9,8 @@ import {
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Loader2 } from "lucide-react";
+import { Loader2, X } from "lucide-react";
+import { platforms, afterSalesTypes, models } from "@/config/options";
 
 interface Order {
   id: string;
@@ -34,8 +35,170 @@ interface EditOrderDialogProps {
   onSuccess: () => void;
 }
 
-const platforms = ["天猫", "京东POP", "京东自营", "抖音", "抖音企业店", "拼多多视感店", "拼多多旗舰店", "小红书", "快手", "得物格势", "得物视感", "B站", "视频号格势店", "视频号视感店", "闲鱼", "荣耀", "有品", "微信商店"];
-const afterSalesTypes = ["退款", "换货", "维修", "拒收退回"];
+// 可搜索的型号选择器组件
+function ModelSelector({ 
+  value, 
+  onChange 
+}: { 
+  value: string; 
+  onChange: (val: string) => void;
+}) {
+  const [isOpen, setIsOpen] = useState(false);
+  const [search, setSearch] = useState("");
+  const [inputValue, setInputValue] = useState(value);
+
+  useEffect(() => {
+    setInputValue(value);
+  }, [value]);
+
+  const filteredModels = models.filter(m => 
+    m.toLowerCase().includes(search.toLowerCase())
+  );
+
+  const handleSelect = (val: string) => {
+    onChange(val);
+    setInputValue(val);
+    setIsOpen(false);
+    setSearch("");
+  };
+
+  const handleCustomInput = () => {
+    if (inputValue && !models.includes(inputValue)) {
+      onChange(inputValue);
+    }
+    setIsOpen(false);
+    setSearch("");
+  };
+
+  return (
+    <div className="relative">
+      <div className="flex gap-1">
+        <Input
+          type="text"
+          value={inputValue}
+          onChange={(e) => {
+            setInputValue(e.target.value);
+            setSearch(e.target.value);
+          }}
+          onFocus={() => setIsOpen(true)}
+          placeholder="搜索或输入型号"
+          className="w-full"
+        />
+        {inputValue && (
+          <button
+            type="button"
+            onClick={() => {
+              setInputValue("");
+              onChange("");
+            }}
+            className="px-2 text-gray-500 hover:text-gray-700"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        )}
+      </div>
+      
+      {isOpen && (
+        <>
+          <div 
+            className="fixed inset-0 z-10" 
+            onClick={() => setIsOpen(false)} 
+          />
+          <div className="absolute z-20 w-full mt-1 bg-white border rounded-md shadow-lg max-h-64 overflow-y-auto">
+            {/* 搜索结果 */}
+            {search && filteredModels.length > 0 && (
+              <div className="p-2 border-b bg-gray-50">
+                <div className="text-xs text-gray-500 mb-1">选择已有型号：</div>
+                {filteredModels.map((m) => (
+                  <button
+                    key={m}
+                    type="button"
+                    onClick={() => handleSelect(m)}
+                    className="block w-full text-left px-3 py-1.5 text-sm hover:bg-blue-50 rounded"
+                  >
+                    {m}
+                  </button>
+                ))}
+              </div>
+            )}
+            
+            {/* 自定义输入 */}
+            {search && !models.some(m => m.toLowerCase() === search.toLowerCase()) && (
+              <button
+                type="button"
+                onClick={handleCustomInput}
+                className="block w-full text-left px-3 py-2 text-sm text-blue-600 hover:bg-blue-50 border-b"
+              >
+                使用自定义型号："{search}"
+              </button>
+            )}
+            
+            {/* 快捷分类 */}
+            {!search && (
+              <>
+                <div className="p-2 text-xs text-gray-500 bg-gray-50">快捷分类</div>
+                <div className="p-2">
+                  <div className="text-xs font-medium text-gray-700 mb-1">单键盘类</div>
+                  <div className="flex flex-wrap gap-1 mb-2">
+                    {models.filter(m => m.includes("单键盘")).map((m) => (
+                      <button
+                        key={m}
+                        type="button"
+                        onClick={() => handleSelect(m)}
+                        className="px-2 py-1 text-xs bg-gray-100 hover:bg-gray-200 rounded"
+                      >
+                        {m}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="text-xs font-medium text-gray-700 mb-1">双键盘类</div>
+                  <div className="flex flex-wrap gap-1 mb-2">
+                    {models.filter(m => m.includes("双键盘")).map((m) => (
+                      <button
+                        key={m}
+                        type="button"
+                        onClick={() => handleSelect(m)}
+                        className="px-2 py-1 text-xs bg-gray-100 hover:bg-gray-200 rounded"
+                      >
+                        {m}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="text-xs font-medium text-gray-700 mb-1">一代系列</div>
+                  <div className="flex flex-wrap gap-1 mb-2">
+                    {models.filter(m => m.startsWith("一代")).map((m) => (
+                      <button
+                        key={m}
+                        type="button"
+                        onClick={() => handleSelect(m)}
+                        className="px-2 py-1 text-xs bg-gray-100 hover:bg-gray-200 rounded"
+                      >
+                        {m}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="text-xs font-medium text-gray-700 mb-1">M1系列</div>
+                  <div className="flex flex-wrap gap-1">
+                    {models.filter(m => m.startsWith("M1")).map((m) => (
+                      <button
+                        key={m}
+                        type="button"
+                        onClick={() => handleSelect(m)}
+                        className="px-2 py-1 text-xs bg-gray-100 hover:bg-gray-200 rounded"
+                      >
+                        {m}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </>
+            )}
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
 
 export default function EditOrderDialog({ order, onOpenChange, onSuccess }: EditOrderDialogProps) {
   const [formData, setFormData] = useState<Record<string, string>>({});
@@ -115,7 +278,7 @@ export default function EditOrderDialog({ order, onOpenChange, onSuccess }: Edit
     { key: "afterSalesReason", label: "售后原因 *", required: true },
     { key: "returnLogisticsNo", label: "退回物流单号" },
     { key: "specialNote", label: "特殊备注" },
-    { key: "model", label: "型号" },
+    { key: "model", label: "型号", type: "model" },
     { key: "recorder", label: "录入员" },
   ];
 
@@ -146,6 +309,11 @@ export default function EditOrderDialog({ order, onOpenChange, onSuccess }: Edit
                       <option key={opt} value={opt}>{opt}</option>
                     ))}
                   </select>
+                ) : field.key === "model" ? (
+                  <ModelSelector
+                    value={formData[field.key] || ""}
+                    onChange={(val) => setFormData((prev) => ({ ...prev, [field.key!]: val }))}
+                  />
                 ) : field.key === "recorder" ? (
                   <Input
                     type="text"
@@ -179,7 +347,7 @@ export default function EditOrderDialog({ order, onOpenChange, onSuccess }: Edit
                   更新中...
                 </>
               ) : (
-                "保存修改"
+                "更新"
               )}
             </Button>
           </div>
