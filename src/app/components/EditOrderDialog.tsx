@@ -10,7 +10,24 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Loader2 } from "lucide-react";
-import { Order } from "@/types/order";
+
+interface Order {
+  id: string;
+  date: string;
+  platform: string;
+  orderNo: string;
+  customerName: string;
+  phone: string;
+  address: string;
+  price: string;
+  afterSalesType: string;
+  afterSalesReason: string;
+  returnLogisticsNo: string;
+  specialNote: string;
+  model: string;
+  deliveryTime: string;
+  recorder: string;
+}
 
 interface EditOrderDialogProps {
   order: Order | null;
@@ -18,24 +35,8 @@ interface EditOrderDialogProps {
   onSuccess: () => void;
 }
 
-const fields = [
-  { key: "date", label: "日期", type: "date" },
-  { key: "platform", label: "购货平台" },
-  { key: "orderNo", label: "订单编号" },
-  { key: "customerName", label: "客户姓名" },
-  { key: "phone", label: "电话" },
-  { key: "address", label: "地址" },
-  { key: "price", label: "价格" },
-  { key: "afterSalesType", label: "售后类型" },
-  { key: "afterSalesReason", label: "售后原因" },
-  { key: "returnLogisticsNo", label: "退回物流单号" },
-  { key: "specialNote", label: "特殊备注" },
-  { key: "model", label: "型号" },
-  { key: "deliveryTime", label: "发货时间" },
-];
-
-const afterSalesTypes = ["退款", "换货", "维修", "拒收退回"];
 const platforms = ["天猫", "京东POP", "京东自营", "抖音", "抖音企业店", "拼多多视感店", "拼多多旗舰店", "小红书", "快手", "得物格势", "得物视感", "B站", "视频号格势店", "视频号视感店", "闲鱼", "荣耀", "有品", "微信商店"];
+const afterSalesTypes = ["退款", "换货", "维修", "拒收退回"];
 
 export default function EditOrderDialog({ order, onOpenChange, onSuccess }: EditOrderDialogProps) {
   const [formData, setFormData] = useState<Record<string, string>>({});
@@ -57,6 +58,7 @@ export default function EditOrderDialog({ order, onOpenChange, onSuccess }: Edit
         specialNote: order.specialNote,
         model: order.model,
         deliveryTime: order.deliveryTime,
+        recorder: order.recorder,
       });
     }
   }, [order]);
@@ -67,7 +69,7 @@ export default function EditOrderDialog({ order, onOpenChange, onSuccess }: Edit
 
     setLoading(true);
     try {
-      await fetch(`/api/orders/${order.id}`, {
+      await fetch(`/api/after-sales/${order.id}`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(formData),
@@ -80,6 +82,23 @@ export default function EditOrderDialog({ order, onOpenChange, onSuccess }: Edit
     setLoading(false);
   };
 
+  const fields = [
+    { key: "date", label: "日期", type: "date" },
+    { key: "platform", label: "购货平台", type: "select" },
+    { key: "orderNo", label: "订单编号" },
+    { key: "customerName", label: "客户姓名" },
+    { key: "phone", label: "电话" },
+    { key: "address", label: "地址" },
+    { key: "price", label: "价格" },
+    { key: "afterSalesType", label: "售后类型", type: "select" },
+    { key: "afterSalesReason", label: "售后原因" },
+    { key: "returnLogisticsNo", label: "退回物流单号" },
+    { key: "specialNote", label: "特殊备注" },
+    { key: "model", label: "型号" },
+    { key: "deliveryTime", label: "发货时间" },
+    { key: "recorder", label: "录入员" },
+  ];
+
   return (
     <Dialog open={!!order} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
@@ -89,55 +108,18 @@ export default function EditOrderDialog({ order, onOpenChange, onSuccess }: Edit
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="grid grid-cols-2 gap-4">
-            {fields.slice(0, 8).map((field) => (
+            {fields.map((field) => (
               <div key={field.key}>
                 <label className="text-sm font-medium mb-1 block">{field.label}</label>
-                {field.key === "afterSalesType" ? (
+                {field.type === "select" ? (
                   <select
                     value={formData[field.key] || ""}
                     onChange={(e) => setFormData((prev) => ({ ...prev, [field.key]: e.target.value }))}
                     className="w-full h-10 px-3 border border-gray-300 rounded-md"
                   >
                     <option value="">请选择</option>
-                    {afterSalesTypes.map((t) => (
-                      <option key={t} value={t}>{t}</option>
-                    ))}
-                  </select>
-                ) : field.key === "platform" ? (
-                  <select
-                    value={formData[field.key] || ""}
-                    onChange={(e) => setFormData((prev) => ({ ...prev, [field.key]: e.target.value }))}
-                    className="w-full h-10 px-3 border border-gray-300 rounded-md"
-                  >
-                    <option value="">请选择</option>
-                    {platforms.map((p) => (
-                      <option key={p} value={p}>{p}</option>
-                    ))}
-                  </select>
-                ) : (
-                  <Input
-                    type={field.type || "text"}
-                    value={formData[field.key] || ""}
-                    onChange={(e) => setFormData((prev) => ({ ...prev, [field.key]: e.target.value }))}
-                  />
-                )}
-              </div>
-            ))}
-          </div>
-
-          <div className="grid grid-cols-2 gap-4">
-            {fields.slice(8).map((field) => (
-              <div key={field.key}>
-                <label className="text-sm font-medium mb-1 block">{field.label}</label>
-                {field.key === "platform2" ? (
-                  <select
-                    value={formData[field.key] || ""}
-                    onChange={(e) => setFormData((prev) => ({ ...prev, [field.key]: e.target.value }))}
-                    className="w-full h-10 px-3 border border-gray-300 rounded-md"
-                  >
-                    <option value="">请选择</option>
-                    {platforms.map((p) => (
-                      <option key={p} value={p}>{p}</option>
+                    {(field.key === "platform" ? platforms : afterSalesTypes).map((opt) => (
+                      <option key={opt} value={opt}>{opt}</option>
                     ))}
                   </select>
                 ) : (

@@ -11,15 +11,35 @@ import {
 } from "@/components/ui/table";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { Order, FilterParams, Statistics } from "@/types/order";
-import { Search, Trash2, Edit2, X, Check, ChevronLeft, ChevronRight } from "lucide-react";
-import SmartInputDialog from "./SmartInputDialog";
-import AddOrderDialog from "./AddOrderDialog";
-import EditOrderDialog from "./EditOrderDialog";
+import { Statistics } from "@/types";
+import { Search, Trash2, Edit2, ChevronLeft, ChevronRight } from "lucide-react";
+import SmartInputDialog from "@/app/components/SmartInputDialog";
+import AddOrderDialog from "@/app/components/AddOrderDialog";
+import EditOrderDialog from "@/app/components/EditOrderDialog";
 
 const PAGE_SIZE = 10;
 
-export default function OrderTable() {
+interface Order {
+  id: string;
+  date: string;
+  platform: string;
+  orderNo: string;
+  customerName: string;
+  phone: string;
+  address: string;
+  price: string;
+  afterSalesType: string;
+  afterSalesReason: string;
+  returnLogisticsNo: string;
+  specialNote: string;
+  model: string;
+  deliveryTime: string;
+  recorder: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export default function AfterSalesPage() {
   const [orders, setOrders] = useState<Order[]>([]);
   const [statistics, setStatistics] = useState<Statistics>({
     totalOrders: 0,
@@ -28,10 +48,9 @@ export default function OrderTable() {
     exchange: 0,
     repair: 0,
   });
-  const [filters, setFilters] = useState<FilterParams>({});
+  const [filters, setFilters] = useState<Record<string, string>>({});
   const [searchInput, setSearchInput] = useState("");
   const [currentPage, setCurrentPage] = useState(1);
-  const [selectedRecorder, setSelectedRecorder] = useState("");
   const [recorders, setRecorders] = useState<string[]>([]);
   const [selectedRows, setSelectedRows] = useState<Set<string>>(new Set());
   const [smartInputOpen, setSmartInputOpen] = useState(false);
@@ -47,7 +66,7 @@ export default function OrderTable() {
     if (filters.startDate) params.set("startDate", filters.startDate);
     if (filters.endDate) params.set("endDate", filters.endDate);
 
-    const res = await fetch(`/api/orders?${params.toString()}`);
+    const res = await fetch(`/api/after-sales?${params.toString()}`);
     const data = await res.json();
     setOrders(data.orders || []);
     setStatistics(data.statistics || {});
@@ -65,7 +84,7 @@ export default function OrderTable() {
 
   const handleDelete = async (id: string) => {
     if (!confirm("确定要删除这条订单吗？")) return;
-    await fetch(`/api/orders/${id}`, { method: "DELETE" });
+    await fetch(`/api/after-sales/${id}`, { method: "DELETE" });
     fetchOrders();
   };
 
@@ -73,14 +92,14 @@ export default function OrderTable() {
     if (selectedRows.size === 0) return;
     if (!confirm(`确定要删除选中的 ${selectedRows.size} 条订单吗？`)) return;
     await Promise.all(
-      Array.from(selectedRows).map((id) => fetch(`/api/orders/${id}`, { method: "DELETE" }))
+      Array.from(selectedRows).map((id) => fetch(`/api/after-sales/${id}`, { method: "DELETE" }))
     );
     setSelectedRows(new Set());
     fetchOrders();
   };
 
   const handleExport = async () => {
-    const res = await fetch("/api/export", {
+    const res = await fetch("/api/after-sales/export", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -120,31 +139,15 @@ export default function OrderTable() {
   return (
     <div className="min-h-screen bg-white">
       {/* Header */}
-      <header className="bg-[#1E3A5F] text-white px-6 py-4">
+      <div className="bg-[#1E3A5F] text-white px-6 py-4">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
             <svg className="w-6 h-6 text-orange-400" fill="currentColor" viewBox="0 0 20 20">
               <path d="M4 4a2 2 0 012-2h8a2 2 0 012 2v12a2 2 0 01-2 2H6a2 2 0 01-2-2V4zm2 0v12h8V4H6z" />
             </svg>
-            <span className="text-xl font-semibold">售后订单管理系统</span>
+            <h1 className="text-xl font-semibold">售后订单管理</h1>
           </div>
-          <div className="flex items-center gap-4">
-            <div className="flex items-center gap-2">
-              <span className="text-sm">录入员:</span>
-              <select
-                value={selectedRecorder}
-                onChange={(e) => {
-                  setSelectedRecorder(e.target.value);
-                  setFilters((prev) => ({ ...prev, recorder: e.target.value }));
-                }}
-                className="bg-gray-100 text-gray-700 px-3 py-1.5 rounded text-sm border border-gray-200"
-              >
-                <option value="">请选择</option>
-                {recorders.map((r) => (
-                  <option key={r} value={r}>{r}</option>
-                ))}
-              </select>
-            </div>
+          <div className="flex items-center gap-3">
             <Button
               variant="outline"
               className="bg-white text-[#1E3A5F] border-white hover:bg-gray-100"
@@ -170,15 +173,15 @@ export default function OrderTable() {
               <svg className="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
               </svg>
-              导出CSV
+              导出
             </Button>
           </div>
         </div>
-      </header>
+      </div>
 
       {/* Statistics */}
       <div className="bg-white border-b border-gray-200 px-6 py-4">
-        <div className="flex gap-8">
+        <div className="flex gap-8 flex-wrap">
           <div className="flex items-center gap-2">
             <span className="text-gray-600">总订单:</span>
             <span className="text-[#1E3A5F] font-semibold text-lg">{statistics.totalOrders}</span>
@@ -199,12 +202,16 @@ export default function OrderTable() {
             <span className="text-gray-600">维修:</span>
             <span className="text-[#1E3A5F] font-semibold text-lg">{statistics.repair}</span>
           </div>
+          <div className="flex items-center gap-2">
+            <span className="text-gray-600">拒收退回:</span>
+            <span className="text-[#1E3A5F] font-semibold text-lg">{statistics.returnCount || 0}</span>
+          </div>
         </div>
       </div>
 
       {/* Filters */}
       <div className="bg-white border-b border-gray-200 px-6 py-4">
-        <div className="flex items-center justify-between gap-4">
+        <div className="flex items-center justify-between gap-4 flex-wrap">
           <div className="flex items-center gap-3 flex-1">
             <div className="relative flex-1 max-w-md">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
@@ -220,7 +227,7 @@ export default function OrderTable() {
               搜索
             </Button>
           </div>
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-3 flex-wrap">
             <select
               value={filters.platform || ""}
               onChange={(e) => {
@@ -287,7 +294,6 @@ export default function OrderTable() {
               onClick={() => {
                 setFilters({});
                 setSearchInput("");
-                setSelectedRecorder("");
                 setCurrentPage(1);
               }}
               className="text-gray-500 hover:text-gray-700"
@@ -476,7 +482,6 @@ export default function OrderTable() {
       <SmartInputDialog
         open={smartInputOpen}
         onOpenChange={setSmartInputOpen}
-        recorder={selectedRecorder}
         onSuccess={() => {
           fetchOrders();
           setSmartInputOpen(false);
@@ -485,7 +490,6 @@ export default function OrderTable() {
       <AddOrderDialog
         open={addOrderOpen}
         onOpenChange={setAddOrderOpen}
-        recorder={selectedRecorder}
         onSuccess={() => {
           fetchOrders();
           setAddOrderOpen(false);

@@ -16,11 +16,10 @@ import { Loader2, Upload, Image as ImageIcon } from "lucide-react";
 interface SmartInputDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  recorder: string;
   onSuccess: () => void;
 }
 
-export default function SmartInputDialog({ open, onOpenChange, recorder, onSuccess }: SmartInputDialogProps) {
+export default function SmartInputDialog({ open, onOpenChange, onSuccess }: SmartInputDialogProps) {
   const [activeTab, setActiveTab] = useState("text");
   const [textInput, setTextInput] = useState("");
   const [imageUrl, setImageUrl] = useState("");
@@ -94,12 +93,11 @@ export default function SmartInputDialog({ open, onOpenChange, recorder, onSucce
   const handleSave = async () => {
     setLoading(true);
     try {
-      await fetch("/api/orders", {
+      await fetch("/api/after-sales", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           ...extractedData,
-          recorder,
           date: extractedData.date || new Date().toISOString().split("T")[0],
         }),
       });
@@ -127,10 +125,12 @@ export default function SmartInputDialog({ open, onOpenChange, recorder, onSucce
     { key: "afterSalesReason", label: "售后原因" },
     { key: "returnLogisticsNo", label: "退回物流单号" },
     { key: "specialNote", label: "特殊备注" },
-    { key: "platform2", label: "平台" },
     { key: "model", label: "型号" },
     { key: "deliveryTime", label: "发货时间" },
   ];
+
+  const platforms = ["天猫", "京东POP", "京东自营", "抖音", "抖音企业店", "拼多多视感店", "拼多多旗舰店", "小红书", "快手", "得物格势", "得物视感", "B站", "视频号格势店", "视频号视感店", "闲鱼", "荣耀", "有品", "微信商店"];
+  const afterSalesTypes = ["退款", "换货", "维修", "拒收退回"];
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -246,13 +246,41 @@ export default function SmartInputDialog({ open, onOpenChange, recorder, onSucce
                 {fields.map((field) => (
                   <div key={field.key}>
                     <label className="text-xs text-gray-500">{field.label}</label>
-                    <Input
-                      value={extractedData[field.key] || ""}
-                      onChange={(e) =>
-                        setExtractedData((prev) => ({ ...prev, [field.key]: e.target.value }))
-                      }
-                      className="h-8 text-sm"
-                    />
+                    {field.key === "platform" ? (
+                      <select
+                        value={extractedData[field.key] || ""}
+                        onChange={(e) =>
+                          setExtractedData((prev) => ({ ...prev, [field.key]: e.target.value }))
+                        }
+                        className="w-full h-8 px-2 border border-gray-300 rounded text-sm"
+                      >
+                        <option value="">请选择</option>
+                        {platforms.map((p) => (
+                          <option key={p} value={p}>{p}</option>
+                        ))}
+                      </select>
+                    ) : field.key === "afterSalesType" ? (
+                      <select
+                        value={extractedData[field.key] || ""}
+                        onChange={(e) =>
+                          setExtractedData((prev) => ({ ...prev, [field.key]: e.target.value }))
+                        }
+                        className="w-full h-8 px-2 border border-gray-300 rounded text-sm"
+                      >
+                        <option value="">请选择</option>
+                        {afterSalesTypes.map((t) => (
+                          <option key={t} value={t}>{t}</option>
+                        ))}
+                      </select>
+                    ) : (
+                      <Input
+                        value={extractedData[field.key] || ""}
+                        onChange={(e) =>
+                          setExtractedData((prev) => ({ ...prev, [field.key]: e.target.value }))
+                        }
+                        className="h-8 text-sm"
+                      />
+                    )}
                   </div>
                 ))}
               </div>

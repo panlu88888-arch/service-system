@@ -1,5 +1,5 @@
-import OrderTable from "./components/OrderTable";
+import { redirect } from "next/navigation";
 
 export default function Home() {
-  return <OrderTable />;
+  redirect("/login");
 }
