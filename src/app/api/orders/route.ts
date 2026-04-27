@@ -55,7 +55,7 @@ export async function GET(request: NextRequest) {
   const statistics: Statistics = {
     totalOrders: orders.length,
     monthlyNew: orders.filter((o) => o.date.startsWith(currentMonth)).length,
-    refund: orders.filter((o) => o.afterSalesType === "退款").length,
+    refund: orders.filter((o) => o.afterSalesType === "退货").length,
     exchange: orders.filter((o) => o.afterSalesType === "换货").length,
     repair: orders.filter((o) => o.afterSalesType === "维修").length,
   };
@@ -91,6 +91,7 @@ export async function POST(request: NextRequest) {
       returnLogisticsNo: body.returnLogisticsNo || "",
       specialNote: body.specialNote || "",
       model: body.model || "",
+      defective: body.defective || "",
       deliveryTime: body.deliveryTime || "",
       recorder: body.recorder || "",
       createdAt: now,

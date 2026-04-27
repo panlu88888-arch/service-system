@@ -23,7 +23,10 @@ export const platforms = [
 ];
 
 // 售后类型选项
-export const afterSalesTypes = ["退款", "换货", "维修", "拒收退回"];
+export const afterSalesTypes = ["退货", "换货", "维修", "拒收退回"];
+
+// 是否副品选项
+export const defectiveOptions = ["否", "是"];
 
 // 型号选项
 export const models = [

@@ -10,15 +10,17 @@ interface SearchableSelectProps {
   options: string[];
   placeholder?: string;
   className?: string;
+  allowCustom?: boolean; // 是否允许自定义输入
 }
 
-// 可搜索的下拉选择器
+// 可搜索的下拉选择器（支持自定义输入）
 export function SearchableSelect({ 
   value, 
   onChange, 
   options, 
   placeholder = "搜索...",
-  className = ""
+  className = "",
+  allowCustom = true
 }: SearchableSelectProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [search, setSearch] = useState("");
@@ -46,15 +48,38 @@ export function SearchableSelect({
     opt.toLowerCase().includes(search.toLowerCase())
   );
 
+  // 检查是否已有精确匹配
+  const hasExactMatch = options.some(opt => opt.toLowerCase() === search.toLowerCase());
+  const hasPartialMatch = filteredOptions.length > 0;
+
   const handleSelect = (opt: string) => {
     onChange(opt);
     setIsOpen(false);
     setSearch("");
   };
 
+  const handleCustomInput = () => {
+    if (search.trim()) {
+      onChange(search.trim());
+      setIsOpen(false);
+      setSearch("");
+    }
+  };
+
   const handleClear = () => {
     onChange("");
     setSearch("");
+  };
+
+  const handleKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      if (hasPartialMatch && filteredOptions.length === 1) {
+        handleSelect(filteredOptions[0]);
+      } else if (search.trim()) {
+        handleCustomInput();
+      }
+    }
   };
 
   return (
@@ -70,6 +95,7 @@ export function SearchableSelect({
               setIsOpen(true);
             }}
             onFocus={() => setIsOpen(true)}
+            onKeyDown={handleKeyDown}
             placeholder={value || placeholder}
             className="pl-8 h-8 text-sm"
           />
@@ -87,23 +113,51 @@ export function SearchableSelect({
 
       {isOpen && (
         <div className="absolute z-50 w-full mt-1 bg-white border rounded-md shadow-lg max-h-48 overflow-y-auto">
-          {filteredOptions.length === 0 ? (
+          {filteredOptions.length === 0 && !allowCustom ? (
             <div className="px-3 py-2 text-sm text-gray-500 text-center">
               未找到匹配的选项
             </div>
           ) : (
-            filteredOptions.map((opt) => (
-              <button
-                key={opt}
-                type="button"
-                onClick={() => handleSelect(opt)}
-                className={`block w-full text-left px-3 py-2 text-sm hover:bg-blue-50 ${
-                  opt === value ? "bg-blue-100 text-blue-700" : ""
-                }`}
-              >
-                {opt}
-              </button>
-            ))
+            <>
+              {/* 匹配结果 */}
+              {hasPartialMatch && (
+                <div className="py-1">
+                  {filteredOptions.map((opt) => (
+                    <button
+                      key={opt}
+                      type="button"
+                      onClick={() => handleSelect(opt)}
+                      className={`block w-full text-left px-3 py-2 text-sm hover:bg-blue-50 ${
+                        opt === value ? "bg-blue-100 text-blue-700" : ""
+                      }`}
+                    >
+                      {opt}
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              {/* 自定义输入 */}
+              {allowCustom && search.trim() && !hasExactMatch && (
+                <div className="border-t">
+                  <button
+                    type="button"
+                    onClick={handleCustomInput}
+                    className="block w-full text-left px-3 py-2 text-sm text-blue-600 hover:bg-blue-50"
+                  >
+                    <span className="text-gray-500">使用自定义：</span>
+                    <span className="font-medium">"{search.trim()}"</span>
+                  </button>
+                </div>
+              )}
+
+              {/* 无匹配且没有输入 */}
+              {!hasPartialMatch && !search.trim() && (
+                <div className="px-3 py-2 text-sm text-gray-500 text-center">
+                  输入文字搜索或直接输入自定义内容
+                </div>
+              )}
+            </>
           )}
         </div>
       )}

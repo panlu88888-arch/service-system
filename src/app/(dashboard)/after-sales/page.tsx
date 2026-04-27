@@ -33,6 +33,7 @@ interface Order {
   returnLogisticsNo: string;
   specialNote: string;
   model: string;
+  defective: string;
   deliveryTime: string;
   recorder: string;
   createdAt: string;
@@ -419,6 +420,7 @@ export default function AfterSalesPage() {
                 <TableHead>退回物流单号</TableHead>
                 <TableHead>特殊备注</TableHead>
                 <TableHead>型号</TableHead>
+                <TableHead>副品</TableHead>
                 <TableHead>录入员</TableHead>
                 <TableHead className="w-24">操作</TableHead>
               </TableRow>
@@ -426,7 +428,7 @@ export default function AfterSalesPage() {
             <TableBody>
               {paginatedOrders.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={17} className="text-center py-8 text-gray-500">
+                  <TableCell colSpan={18} className="text-center py-8 text-gray-500">
                     暂无数据
                   </TableCell>
                 </TableRow>
@@ -470,6 +472,13 @@ export default function AfterSalesPage() {
                     <TableCell>{order.returnLogisticsNo}</TableCell>
                     <TableCell className="max-w-[150px] truncate">{order.specialNote}</TableCell>
                     <TableCell>{order.model}</TableCell>
+                    <TableCell>
+                      {order.defective === "是" ? (
+                        <span className="px-2 py-1 rounded text-xs bg-red-100 text-red-700">是</span>
+                      ) : (
+                        <span className="text-gray-400">否</span>
+                      )}
+                    </TableCell>
                     <TableCell>{order.recorder}</TableCell>
                     <TableCell>
                       <div className="flex items-center gap-2">

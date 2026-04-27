@@ -12,6 +12,7 @@ export interface Order {
   returnLogisticsNo: string; // 退回物流单号
   specialNote: string; // 特殊备注
   model: string; // 型号
+  defective: string; // 副品
   deliveryTime: string; // 发货时间
   recorder: string; // 录入员
   createdAt: string;
@@ -31,6 +32,7 @@ export interface OrderFormData {
   returnLogisticsNo?: string;
   specialNote?: string;
   model?: string;
+  defective?: string;
   deliveryTime?: string;
   recorder?: string;
 }

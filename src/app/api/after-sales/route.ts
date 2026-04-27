@@ -84,7 +84,7 @@ export async function GET(request: NextRequest) {
   const statistics = {
     totalOrders: orderList.length,
     monthlyNew: orderList.filter((o) => o.date?.startsWith(currentMonth)).length,
-    refund: orderList.filter((o) => o.after_sales_type === "退款").length,
+    refund: orderList.filter((o) => o.after_sales_type === "退货").length,
     exchange: orderList.filter((o) => o.after_sales_type === "换货").length,
     repair: orderList.filter((o) => o.after_sales_type === "维修").length,
     returnCount: orderList.filter((o) => o.after_sales_type === "拒收退回").length,

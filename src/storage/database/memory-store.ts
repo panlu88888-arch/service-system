@@ -51,6 +51,7 @@ export interface AfterSalesOrder {
   return_logistics_no: string | null;
   special_note: string | null;
   model: string | null;
+  defective: string | null; // 副品：是/否
   delivery_time: string | null;
   recorder: string | null;
   user_id: string | null;

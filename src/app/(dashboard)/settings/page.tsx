@@ -208,6 +208,23 @@ export default function SettingsPage() {
         user={editUser}
         onSuccess={() => { fetchUsers(); setEditDialogOpen(false); setEditUser(null); }}
       />
+
+      {/* System Version */}
+      <div className="mt-8 pt-6 border-t border-gray-200">
+        <div className="bg-gray-50 rounded-lg p-4 flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <Shield className="w-5 h-5 text-gray-400" />
+            <div>
+              <div className="text-sm font-medium text-gray-700">系统版本</div>
+              <div className="text-xs text-gray-500">视感科技客服数据中心系统</div>
+            </div>
+          </div>
+          <div className="text-right">
+            <div className="text-sm font-medium text-gray-900">v1.0.0</div>
+            <div className="text-xs text-gray-500">最新版本</div>
+          </div>
+        </div>
+      </div>
     </div>
   );
 }

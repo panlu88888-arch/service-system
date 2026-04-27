@@ -12,7 +12,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Loader2, Upload, Image as ImageIcon, Clipboard } from "lucide-react";
-import { platforms, afterSalesTypes, models } from "@/config/options";
+import { platforms, afterSalesTypes, models, defectiveOptions } from "@/config/options";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 
 interface SmartInputDialogProps {
@@ -191,7 +191,7 @@ export default function SmartInputDialog({ open, onOpenChange, onSuccess }: Smar
     { key: "returnLogisticsNo", label: "退回物流单号" },
     { key: "specialNote", label: "特殊备注" },
     { key: "model", label: "型号" },
-    { key: "deliveryTime", label: "发货时间" },
+    { key: "defective", label: "副品" },
   ];
 
   return (
@@ -350,6 +350,13 @@ export default function SmartInputDialog({ open, onOpenChange, onSuccess }: Smar
                         onChange={(val) => setExtractedData((prev) => ({ ...prev, [field.key]: val }))}
                         options={models}
                         placeholder="选择或搜索型号"
+                      />
+                    ) : field.key === "defective" ? (
+                      <SearchableSelect
+                        value={extractedData[field.key] || ""}
+                        onChange={(val) => setExtractedData((prev) => ({ ...prev, [field.key]: val }))}
+                        options={defectiveOptions}
+                        placeholder="选择是否副品"
                       />
                     ) : (
                       <Input

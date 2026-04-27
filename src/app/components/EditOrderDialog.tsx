@@ -10,7 +10,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Loader2, Search, X } from "lucide-react";
-import { platforms, afterSalesTypes, models } from "@/config/options";
+import { platforms, afterSalesTypes, models, defectiveOptions } from "@/config/options";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 
 interface Order {
@@ -303,6 +303,7 @@ export default function EditOrderDialog({ order, onOpenChange, onSuccess }: Edit
     { key: "returnLogisticsNo", label: "退回物流单号" },
     { key: "specialNote", label: "特殊备注" },
     { key: "model", label: "型号" },
+    { key: "defective", label: "副品" },
     { key: "recorder", label: "录入员" },
   ];
 
@@ -338,6 +339,13 @@ export default function EditOrderDialog({ order, onOpenChange, onSuccess }: Edit
                   <ModelSelector
                     value={formData[field.key] || ""}
                     onChange={(val) => setFormData((prev) => ({ ...prev, [field.key!]: val }))}
+                  />
+                ) : field.key === "defective" ? (
+                  <SearchableSelect
+                    value={formData[field.key] || ""}
+                    onChange={(val) => setFormData((prev) => ({ ...prev, [field.key!]: val }))}
+                    options={defectiveOptions}
+                    placeholder="选择是否副品"
                   />
                 ) : field.key === "recorder" ? (
                   <Input
