@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { insertRecord } from "@/storage/database/supabase-client";
 import { v4 as uuidv4 } from "uuid";
-import { readFile } from "xlsx";
+import { readFile, utils } from "xlsx";
 
 const MAX_IMPORT_COUNT = 5000;
 
@@ -59,10 +59,10 @@ function parseFile(buffer: Buffer, fileName: string): Record<string, string>[] {
       }
     } else {
       // Excel 解析
-      const workbook = readFile(buffer, { type: "buffer" });
+      const workbook = readFile(buffer, { type: "array" });
       const sheetName = workbook.SheetNames[0];
       const worksheet = workbook.Sheets[sheetName];
-      data = readFile.utils.sheet_to_json<Record<string, string>>(worksheet, { defval: "" });
+      data = utils.sheet_to_json<Record<string, string>>(worksheet, { defval: "" });
     }
   } catch (error) {
     console.error("Parse error:", error);
