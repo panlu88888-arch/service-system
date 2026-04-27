@@ -219,7 +219,7 @@ export default function AfterSalesPage() {
             <Button
               variant="outline"
               className="bg-green-500 text-white border-green-500 hover:bg-green-600"
-              onClick={() => window.open("/api/after-sales/import", "_blank")}
+              onClick={() => window.open("/api/after-sales/template", "_blank")}
             >
               <Download className="w-4 h-4 mr-1" />
               下载模板

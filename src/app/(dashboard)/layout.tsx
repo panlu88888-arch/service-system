@@ -83,6 +83,7 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
     { href: "/after-sales", label: "售后订单管理", icon: "📋" },
     { href: "/return", label: "退货订单管理", icon: "📦" },
     { href: "/replace", label: "补寄换货管理", icon: "🔄" },
+    ...(user?.role?.name === "admin" ? [{ href: "/settings", label: "系统设置", icon: "⚙️" }] : []),
   ];
 
   return (
