@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { insertRecord } from "@/storage/database/supabase-client";
 import { v4 as uuidv4 } from "uuid";
-import * as XLSX from "xlsx";
+import XLSX from "xlsx";
 
 const MAX_IMPORT_COUNT = 5000;
 
@@ -35,40 +35,60 @@ const fieldMapping: Record<string, string> = {
 // 解析文件
 function parseFile(buffer: Buffer, fileName: string): Record<string, string>[] {
   const ext = fileName.toLowerCase().split(".").pop();
-  
-  let workbook: XLSX.WorkBook;
-  
-  if (ext === "xls" || ext === "xlsx") {
-    // Excel 文件
-    workbook = XLSX.read(buffer, { type: "buffer" });
-  } else {
-    // CSV 文件
-    workbook = XLSX.read(buffer, { type: "buffer" });
+  let data: Record<string, string>[] = [];
+
+  try {
+    if (ext === "csv") {
+      // CSV 解析
+      const text = buffer.toString("utf-8");
+      const lines = text.split("\n").filter((line) => line.trim());
+      if (lines.length < 2) return [];
+
+      const delimiter = lines[0].includes("\t") ? "\t" : ",";
+      const headers = lines[0].split(delimiter).map((h) => h.trim().replace(/"/g, ""));
+
+      for (let i = 1; i < lines.length; i++) {
+        const values = lines[i].split(delimiter).map((v) => v.trim().replace(/"/g, ""));
+        if (values.length >= headers.length) {
+          const record: Record<string, string> = {};
+          headers.forEach((header, index) => {
+            record[header] = values[index] || "";
+          });
+          data.push(record);
+        }
+      }
+    } else {
+      // Excel 解析
+      const workbook = XLSX.read(buffer, { type: "buffer" });
+      const sheetName = workbook.SheetNames[0];
+      const worksheet = workbook.Sheets[sheetName];
+      data = XLSX.utils.sheet_to_json<Record<string, string>>(worksheet, { defval: "" });
+    }
+  } catch (error) {
+    console.error("Parse error:", error);
+    return [];
   }
-  
-  const sheetName = workbook.SheetNames[0];
-  const worksheet = workbook.Sheets[sheetName];
-  const data = XLSX.utils.sheet_to_json<Record<string, string>>(worksheet, { defval: "" });
-  
+
   return data;
 }
 
 // 映射字段
 function mapFields(record: Record<string, string>): Record<string, string> {
   const mapped: Record<string, string> = {};
-  
   for (const [key, value] of Object.entries(record)) {
-    // 尝试直接匹配
     const mappedKey = fieldMapping[key];
     if (mappedKey) {
-      mapped[mappedKey] = value;
+      mapped[mappedKey] = String(value || "");
     }
   }
-  
   return mapped;
 }
 
 export async function POST(request: NextRequest) {
+  let imported = 0;
+  let skipped = 0;
+  let total = 0;
+
   try {
     const formData = await request.formData();
     const file = formData.get("file") as File;
@@ -77,7 +97,6 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ success: false, error: "请选择文件" }, { status: 400 });
     }
 
-    // 检查文件类型
     const fileName = file.name.toLowerCase();
     if (!fileName.endsWith(".csv") && !fileName.endsWith(".xls") && !fileName.endsWith(".xlsx")) {
       return NextResponse.json({ success: false, error: "只支持 CSV、XLS、XLSX 格式" }, { status: 400 });
@@ -85,28 +104,28 @@ export async function POST(request: NextRequest) {
 
     const buffer = Buffer.from(await file.arrayBuffer());
     const records = parseFile(buffer, fileName);
-    
-    if (records.length === 0) {
+    total = records.length;
+
+    console.log(`[Import] Parsed ${total} records from ${fileName}`);
+
+    if (total === 0) {
       return NextResponse.json({ success: false, error: "文件为空或格式错误" }, { status: 400 });
     }
 
-    // 检查数量限制
-    if (records.length > MAX_IMPORT_COUNT) {
+    if (total > MAX_IMPORT_COUNT) {
       return NextResponse.json({ 
         success: false, 
-        error: `导入数量不能超过${MAX_IMPORT_COUNT}条，当前文件有${records.length}条` 
+        error: `导入数量不能超过${MAX_IMPORT_COUNT}条，当前文件有${total}条` 
       }, { status: 400 });
     }
 
-    let imported = 0;
-    let skipped = 0;
     const now = new Date().toISOString();
 
-    for (const rawRecord of records) {
-      // 映射字段
+    for (let i = 0; i < records.length; i++) {
+      const rawRecord = records[i];
       const record = mapFields(rawRecord);
       
-      // 验证必填字段：售后类型和售后原因
+      // 验证必填字段
       if (!record.after_sales_type || !record.after_sales_reason) {
         skipped++;
         continue;
@@ -132,21 +151,27 @@ export async function POST(request: NextRequest) {
         updated_at: now,
       };
 
-      const { error } = await insertRecord("after_sales_orders", order);
-      if (!error) {
+      const result = await insertRecord("after_sales_orders", order);
+      
+      if (result.error) {
+        console.error(`[Import] Error inserting record ${i}:`, result.error);
+        skipped++;
+      } else {
         imported++;
       }
     }
+
+    console.log(`[Import] Complete: ${imported} imported, ${skipped} skipped out of ${total}`);
 
     return NextResponse.json({ 
       success: true, 
       imported,
       skipped,
-      total: records.length,
-      message: skipped > 0 ? `成功导入${imported}条，跳过${skipped}条（缺少必填字段或数据格式错误）` : `成功导入${imported}条`
+      total,
+      message: skipped > 0 ? `成功导入${imported}条，跳过${skipped}条（格式错误或缺少必填字段）` : `成功导入${imported}条`
     });
   } catch (error) {
-    console.error("Import error:", error);
+    console.error("[Import] Error:", error);
     return NextResponse.json({ success: false, error: "导入失败，请检查文件格式" }, { status: 500 });
   }
 }
