@@ -4,7 +4,6 @@ import { useEffect, useState } from "react";
 import { useRouter, usePathname } from "next/navigation";
 import Link from "next/link";
 import { Loader2, LogOut, User, ChevronDown } from "lucide-react";
-import { Button } from "@/components/ui/button";
 import { UserWithRole } from "@/types";
 
 interface DashboardLayoutProps {
@@ -17,57 +16,47 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
   const [user, setUser] = useState<UserWithRole | null>(null);
   const [loading, setLoading] = useState(true);
   const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
-    // First check localStorage for cached user
+    setMounted(true);
+    
+    // 从 localStorage 读取用户信息
     const cachedUser = localStorage.getItem("user");
     if (cachedUser) {
       try {
-        setUser(JSON.parse(cachedUser));
-        setLoading(false);
-        return;
+        const parsed = JSON.parse(cachedUser);
+        if (parsed && parsed.id) {
+          setUser(parsed);
+          setLoading(false);
+          return;
+        }
       } catch {
         localStorage.removeItem("user");
       }
     }
+    
+    // 如果没有缓存用户，跳转到登录页
+    setLoading(false);
+  }, []);
 
-    // Fallback: verify with API
-    const checkAuth = async () => {
-      try {
-        const res = await fetch("/api/auth/session");
-        
-        if (!res.ok) {
-          router.push("/login");
-          return;
-        }
-
-        const data = await res.json();
-
-        if (!data.success || !data.authenticated) {
-          router.push("/login");
-          return;
-        }
-
-        // Cache user in localStorage
-        localStorage.setItem("user", JSON.stringify(data.user));
-        setUser(data.user);
-      } catch {
-        router.push("/login");
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    checkAuth();
-  }, [router, pathname]);
+  useEffect(() => {
+    if (!mounted) return;
+    
+    // 客户端挂载后，如果仍然没有用户，重定向到登录页
+    if (!loading && !user) {
+      router.push("/login");
+    }
+  }, [mounted, loading, user, router]);
 
   const handleLogout = async () => {
     localStorage.removeItem("user");
-    await fetch("/api/auth/logout", { method: "POST" });
+    await fetch("/api/auth/logout", { method: "POST" }).catch(() => {});
     router.push("/login");
   };
 
-  if (loading) {
+  // 客户端挂载前显示加载状态
+  if (!mounted || loading) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-gray-50">
         <Loader2 className="h-8 w-8 animate-spin text-blue-600" />
@@ -75,8 +64,16 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
     );
   }
 
+  // 如果没有用户，显示一个简单的提示而不是 null
   if (!user) {
-    return null;
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-gray-50">
+        <div className="text-center">
+          <Loader2 className="h-8 w-8 animate-spin text-blue-600 mx-auto mb-4" />
+          <p className="text-gray-500">正在跳转登录页...</p>
+        </div>
+      </div>
+    );
   }
 
   const navItems = [
@@ -148,32 +145,19 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
       </aside>
 
       {/* Main Content */}
-      <div className="flex-1 flex flex-col">
-        {/* Top Bar */}
-        <header className="h-16 bg-white border-b border-gray-200 flex items-center justify-between px-6">
-          <div className="flex items-center space-x-4">
-            <button
-              onClick={() => setSidebarOpen(!sidebarOpen)}
-              className="p-2 text-gray-400 hover:text-gray-600 lg:hidden"
-            >
-              <svg className="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" />
-              </svg>
-            </button>
-            <h2 className="text-lg font-semibold text-gray-800">
-              {navItems.find((item) => pathname === item.href)?.label || "数据管理"}
-            </h2>
-          </div>
-          <div className="flex items-center space-x-4">
-            <span className="text-sm text-gray-500">{new Date().toLocaleDateString("zh-CN")}</span>
-          </div>
+      <main className="flex-1 flex flex-col min-w-0">
+        {/* Page Header */}
+        <header className="h-16 bg-white border-b border-gray-200 flex items-center px-6">
+          <h2 className="text-lg font-semibold text-gray-800">
+            {navItems.find((item) => pathname === item.href)?.label || "数据管理"}
+          </h2>
         </header>
 
         {/* Page Content */}
-        <main className="flex-1 p-6 overflow-auto">
+        <div className="flex-1 overflow-auto">
           {children}
-        </main>
-      </div>
+        </div>
+      </main>
     </div>
   );
 }
