@@ -19,9 +19,28 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
   const [sidebarOpen, setSidebarOpen] = useState(true);
 
   useEffect(() => {
+    // First check localStorage for cached user
+    const cachedUser = localStorage.getItem("user");
+    if (cachedUser) {
+      try {
+        setUser(JSON.parse(cachedUser));
+        setLoading(false);
+        return;
+      } catch {
+        localStorage.removeItem("user");
+      }
+    }
+
+    // Fallback: verify with API
     const checkAuth = async () => {
       try {
-        const res = await fetch("/api/auth/logout");
+        const res = await fetch("/api/auth/session");
+        
+        if (!res.ok) {
+          router.push("/login");
+          return;
+        }
+
         const data = await res.json();
 
         if (!data.success || !data.authenticated) {
@@ -29,6 +48,8 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
           return;
         }
 
+        // Cache user in localStorage
+        localStorage.setItem("user", JSON.stringify(data.user));
         setUser(data.user);
       } catch {
         router.push("/login");
@@ -38,160 +59,118 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
     };
 
     checkAuth();
-  }, [router]);
+  }, [router, pathname]);
 
   const handleLogout = async () => {
+    localStorage.removeItem("user");
     await fetch("/api/auth/logout", { method: "POST" });
     router.push("/login");
-    router.refresh();
   };
 
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-gray-100">
-        <Loader2 className="w-8 h-8 animate-spin text-[#1E3A5F]" />
+      <div className="min-h-screen flex items-center justify-center bg-gray-50">
+        <Loader2 className="h-8 w-8 animate-spin text-blue-600" />
       </div>
     );
   }
 
-  if (!user) return null;
+  if (!user) {
+    return null;
+  }
 
   const navItems = [
-    {
-      title: "售后订单管理",
-      href: "/after-sales",
-      icon: (
-        <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
-        </svg>
-      ),
-    },
-    {
-      title: "退货订单管理",
-      href: "/return",
-      icon: (
-        <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 15v-1a4 4 0 00-4-4H8m0 0l3 3m-3-3l3-3m9 14V5a2 2 0 00-2-2H6a2 2 0 00-2 2v16l4-2 4 2 4-2 4 2z" />
-        </svg>
-      ),
-    },
-    {
-      title: "补寄换货订单管理",
-      href: "/replace",
-      icon: (
-        <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4" />
-        </svg>
-      ),
-    },
+    { href: "/after-sales", label: "售后订单管理", icon: "📋" },
+    { href: "/return", label: "退货订单管理", icon: "📦" },
+    { href: "/replace", label: "补寄换货管理", icon: "🔄" },
   ];
 
   return (
-    <div className="min-h-screen bg-gray-100 flex">
+    <div className="min-h-screen flex bg-gray-50">
       {/* Sidebar */}
-      <aside
-        className={`${
-          sidebarOpen ? "w-64" : "w-20"
-        } bg-[#1E3A5F] text-white transition-all duration-300 flex flex-col`}
-      >
+      <aside className={`${sidebarOpen ? "w-64" : "w-20"} bg-white border-r border-gray-200 transition-all duration-300 flex flex-col`}>
         {/* Logo */}
-        <div className="h-16 flex items-center px-4 border-b border-blue-800">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 bg-white rounded-lg flex items-center justify-center">
-              <svg className="w-6 h-6 text-[#1E3A5F]" fill="currentColor" viewBox="0 0 20 20">
-                <path d="M4 4a2 2 0 012-2h8a2 2 0 012 2v12a2 2 0 01-2 2H6a2 2 0 01-2-2V4zm2 0v12h8V4H6z" />
-              </svg>
-            </div>
-            {sidebarOpen && (
-              <div className="overflow-hidden">
-                <h1 className="font-bold text-sm leading-tight">视感科技</h1>
-                <p className="text-xs text-blue-200">客服数据中心</p>
-              </div>
-            )}
-          </div>
+        <div className="h-16 flex items-center justify-center border-b border-gray-200">
+          <h1 className={`font-bold text-[#1E3A5F] ${sidebarOpen ? "text-xl" : "text-2xl"}`}>
+            {sidebarOpen ? "视感科技" : "视"}
+          </h1>
         </div>
 
         {/* Navigation */}
         <nav className="flex-1 py-4">
-          <ul className="space-y-1 px-2">
-            {navItems.map((item) => {
-              const isActive = pathname === item.href;
-              return (
-                <li key={item.href}>
-                  <Link
-                    href={item.href}
-                    className={`flex items-center gap-3 px-3 py-2.5 rounded-lg transition-colors ${
-                      isActive
-                        ? "bg-blue-700 text-white"
-                        : "text-blue-200 hover:bg-blue-800 hover:text-white"
-                    }`}
-                  >
-                    {item.icon}
-                    {sidebarOpen && <span className="font-medium">{item.title}</span>}
-                  </Link>
-                </li>
-              );
-            })}
-          </ul>
+          {navItems.map((item) => (
+            <Link
+              key={item.href}
+              href={item.href}
+              className={`flex items-center px-6 py-3 text-gray-700 hover:bg-blue-50 hover:text-blue-600 transition-colors ${
+                pathname === item.href ? "bg-blue-50 text-blue-600 border-r-4 border-blue-600" : ""
+              }`}
+            >
+              <span className="text-xl mr-3">{item.icon}</span>
+              {sidebarOpen && <span className="font-medium">{item.label}</span>}
+            </Link>
+          ))}
         </nav>
+
+        {/* User Profile */}
+        <div className="border-t border-gray-200 p-4">
+          <div className={`flex items-center ${sidebarOpen ? "" : "justify-center"}`}>
+            <div className="w-10 h-10 rounded-full bg-blue-100 flex items-center justify-center">
+              <User className="h-5 w-5 text-blue-600" />
+            </div>
+            {sidebarOpen && (
+              <div className="ml-3 flex-1">
+                <p className="text-sm font-medium text-gray-900">{user.displayName}</p>
+                <p className="text-xs text-gray-500">{user.role?.name === "admin" ? "管理员" : user.role?.name}</p>
+              </div>
+            )}
+            {sidebarOpen && (
+              <button
+                onClick={handleLogout}
+                className="p-2 text-gray-400 hover:text-red-500 transition-colors"
+                title="退出登录"
+              >
+                <LogOut className="h-5 w-5" />
+              </button>
+            )}
+          </div>
+        </div>
 
         {/* Toggle Button */}
         <button
           onClick={() => setSidebarOpen(!sidebarOpen)}
-          className="px-4 py-3 border-t border-blue-800 text-blue-200 hover:text-white transition-colors flex items-center justify-center"
+          className="p-4 border-t border-gray-200 text-gray-400 hover:text-gray-600 transition-colors"
         >
-          <svg
-            className={`w-5 h-5 transition-transform ${sidebarOpen ? "" : "rotate-180"}`}
-            fill="none"
-            stroke="currentColor"
-            viewBox="0 0 24 24"
-          >
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 19l-7-7 7-7m8 14l-7-7 7-7" />
-          </svg>
+          <ChevronDown className={`h-5 w-5 mx-auto transition-transform ${sidebarOpen ? "" : "rotate-180"}`} />
         </button>
       </aside>
 
       {/* Main Content */}
-      <div className="flex-1 flex flex-col overflow-hidden">
-        {/* Header */}
-        <header className="h-16 bg-white border-b flex items-center justify-between px-6">
-          <div className="flex items-center gap-4">
+      <div className="flex-1 flex flex-col">
+        {/* Top Bar */}
+        <header className="h-16 bg-white border-b border-gray-200 flex items-center justify-between px-6">
+          <div className="flex items-center space-x-4">
             <button
               onClick={() => setSidebarOpen(!sidebarOpen)}
-              className="p-2 hover:bg-gray-100 rounded-lg lg:hidden"
+              className="p-2 text-gray-400 hover:text-gray-600 lg:hidden"
             >
-              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <svg className="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" />
               </svg>
             </button>
+            <h2 className="text-lg font-semibold text-gray-800">
+              {navItems.find((item) => pathname === item.href)?.label || "数据管理"}
+            </h2>
           </div>
-
-          <div className="flex items-center gap-4">
-            {/* User Info */}
-            <div className="flex items-center gap-3">
-              <div className="w-8 h-8 bg-[#1E3A5F] rounded-full flex items-center justify-center">
-                <User className="w-4 h-4 text-white" />
-              </div>
-              <div className="hidden sm:block">
-                <p className="text-sm font-medium">{user.displayName}</p>
-                <p className="text-xs text-gray-500">{user.role?.name === "admin" ? "超级管理员" : user.role?.name === "manager" ? "管理员" : "普通用户"}</p>
-              </div>
-            </div>
-
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={handleLogout}
-              className="text-gray-600 hover:text-red-600 hover:border-red-300"
-            >
-              <LogOut className="w-4 h-4 mr-1" />
-              退出
-            </Button>
+          <div className="flex items-center space-x-4">
+            <span className="text-sm text-gray-500">{new Date().toLocaleDateString("zh-CN")}</span>
           </div>
         </header>
 
         {/* Page Content */}
-        <main className="flex-1 overflow-auto">{children}</main>
+        <main className="flex-1 p-6 overflow-auto">
+          {children}
+        </main>
       </div>
     </div>
   );

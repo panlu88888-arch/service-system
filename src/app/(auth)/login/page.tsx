@@ -43,6 +43,9 @@ export default function LoginPage() {
         return;
       }
 
+      // Save user info to localStorage
+      localStorage.setItem("user", JSON.stringify(data.user));
+      
       // Redirect to dashboard
       router.push("/after-sales");
       router.refresh();
