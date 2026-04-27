@@ -59,7 +59,7 @@ function parseFile(buffer: Buffer, fileName: string): Record<string, string>[] {
       }
     } else {
       // Excel 解析
-      const workbook = readFile.read(buffer, { type: "buffer" });
+      const workbook = readFile(buffer, { type: "buffer" });
       const sheetName = workbook.SheetNames[0];
       const worksheet = workbook.Sheets[sheetName];
       data = readFile.utils.sheet_to_json<Record<string, string>>(worksheet, { defval: "" });
