@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useMemo } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Search, Trash2, Edit2, ChevronLeft, ChevronRight, Plus, Download, BarChart3, TableIcon } from "lucide-react";
@@ -49,6 +49,30 @@ const platforms = ["天猫", "京东POP", "京东自营", "抖音", "抖音企�
 const refundStatuses = ["待处理", "处理中", "已完成", "已拒绝"];
 const afterSalesTypes = ["退款", "换货", "维修", "拒收退回"];
 
+// 时间工具函数
+const getDateRange = (type: string) => {
+  const today = new Date();
+  const yesterday = new Date(today);
+  yesterday.setDate(yesterday.getDate() - 1);
+  
+  const formatDate = (d: Date) => d.toISOString().split("T")[0];
+  
+  switch (type) {
+    case "yesterday":
+      return { startDate: formatDate(yesterday), endDate: formatDate(yesterday) };
+    case "week":
+      const weekStart = new Date(today);
+      weekStart.setDate(weekStart.getDate() - 7);
+      return { startDate: formatDate(weekStart), endDate: formatDate(today) };
+    case "month":
+      const monthStart = new Date(today);
+      monthStart.setDate(monthStart.getDate() - 30);
+      return { startDate: formatDate(monthStart), endDate: formatDate(today) };
+    default:
+      return { startDate: "", endDate: "" };
+  }
+};
+
 export default function ReturnPage() {
   const [orders, setOrders] = useState<ReturnOrder[]>([]);
   const [loading, setLoading] = useState(true);
@@ -60,6 +84,14 @@ export default function ReturnPage() {
   const [addDialogOpen, setAddDialogOpen] = useState(false);
   const [editOrder, setEditOrder] = useState<ReturnOrder | null>(null);
   const [activeTab, setActiveTab] = useState("orders");
+  const [timeRange, setTimeRange] = useState("yesterday");
+  const [customRange, setCustomRange] = useState({ start: "", end: "" });
+
+  // 初始化默认时间范围
+  useEffect(() => {
+    const range = getDateRange("yesterday");
+    setFilters({ startDate: range.startDate, endDate: range.endDate });
+  }, []);
 
   const fetchOrders = useCallback(async () => {
     setLoading(true);
@@ -79,6 +111,24 @@ export default function ReturnPage() {
   useEffect(() => {
     fetchOrders();
   }, [fetchOrders]);
+
+  // 处理时间范围切换
+  const handleTimeRangeChange = (type: string) => {
+    setTimeRange(type);
+    if (type === "custom") {
+      setFilters((prev) => ({ ...prev, startDate: customRange.start, endDate: customRange.end }));
+    } else if (type !== "") {
+      const range = getDateRange(type);
+      setFilters((prev) => ({ ...prev, startDate: range.startDate, endDate: range.endDate }));
+    }
+  };
+
+  // 处理自定义日期变化
+  const handleCustomDateChange = () => {
+    if (customRange.start && customRange.end) {
+      setFilters((prev) => ({ ...prev, startDate: customRange.start, endDate: customRange.end }));
+    }
+  };
 
   const handleSearch = () => {
     setFilters((prev) => ({ ...prev, search: searchInput }));
@@ -151,6 +201,19 @@ export default function ReturnPage() {
     totalRefund: orders.reduce((sum, o) => sum + (parseFloat(o.refundAmount) || 0), 0),
   };
 
+  // 平台退款金额汇总
+  const platformRefundStats = useMemo(() => {
+    const statsMap: Record<string, number> = {};
+    orders.forEach(order => {
+      const platform = order.platform || "未知";
+      const amount = parseFloat(order.refundAmount) || 0;
+      statsMap[platform] = (statsMap[platform] || 0) + amount;
+    });
+    return Object.entries(statsMap)
+      .map(([platform, amount]) => ({ platform, amount }))
+      .sort((a, b) => b.amount - a.amount);
+  }, [orders]);
+
   const paginatedOrders = orders.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
   const totalPages = Math.ceil(orders.length / PAGE_SIZE);
 
@@ -184,24 +247,94 @@ export default function ReturnPage() {
         </div>
       </div>
 
+      {/* Time Range Filter */}
+      <div className="bg-white border-b border-gray-200 px-6 py-3">
+        <div className="flex items-center gap-4">
+          <span className="text-sm text-gray-600">时间范围:</span>
+          <div className="flex gap-2">
+            <Button
+              variant={timeRange === "yesterday" ? "default" : "outline"}
+              size="sm"
+              onClick={() => handleTimeRangeChange("yesterday")}
+              className={timeRange === "yesterday" ? "bg-[#1E3A5F]" : ""}
+            >
+              昨天
+            </Button>
+            <Button
+              variant={timeRange === "week" ? "default" : "outline"}
+              size="sm"
+              onClick={() => handleTimeRangeChange("week")}
+              className={timeRange === "week" ? "bg-[#1E3A5F]" : ""}
+            >
+              最近一周
+            </Button>
+            <Button
+              variant={timeRange === "month" ? "default" : "outline"}
+              size="sm"
+              onClick={() => handleTimeRangeChange("month")}
+              className={timeRange === "month" ? "bg-[#1E3A5F]" : ""}
+            >
+              最近一月
+            </Button>
+            <Button
+              variant={timeRange === "custom" ? "default" : "outline"}
+              size="sm"
+              onClick={() => handleTimeRangeChange("custom")}
+              className={timeRange === "custom" ? "bg-[#1E3A5F]" : ""}
+            >
+              自定义
+            </Button>
+            {timeRange === "custom" && (
+              <div className="flex items-center gap-2 ml-2">
+                <Input
+                  type="date"
+                  value={customRange.start}
+                  onChange={(e) => setCustomRange({ ...customRange, start: e.target.value })}
+                  className="w-36 text-sm"
+                />
+                <span className="text-gray-400">-</span>
+                <Input
+                  type="date"
+                  value={customRange.end}
+                  onChange={(e) => setCustomRange({ ...customRange, end: e.target.value })}
+                  className="w-36 text-sm"
+                />
+                <Button size="sm" onClick={handleCustomDateChange}>确定</Button>
+              </div>
+            )}
+          </div>
+          <span className="text-sm text-gray-500 ml-4">
+            {filters.startDate} 至 {filters.endDate}
+          </span>
+        </div>
+      </div>
+
       {/* Statistics */}
       <div className="bg-white border-b border-gray-200 px-6 py-4">
-        <div className="flex gap-8">
+        <div className="flex gap-8 items-start">
           <div className="flex items-center gap-2">
-            <span className="text-gray-600">总订单:</span>
-            <span className="text-[#1E3A5F] font-semibold text-lg">{stats.total}</span>
+            <span className="text-gray-600">退货总订单:</span>
+            <span className="text-[#1E3A5F] font-semibold text-xl">{stats.total}</span>
           </div>
           <div className="flex items-center gap-2">
-            <span className="text-gray-600">待处理:</span>
-            <span className="text-orange-500 font-semibold text-lg">{stats.pending}</span>
+            <span className="text-gray-600">退款总金额:</span>
+            <span className="text-red-500 font-bold text-xl">¥{stats.totalRefund.toFixed(2)}</span>
           </div>
-          <div className="flex items-center gap-2">
-            <span className="text-gray-600">已完成:</span>
-            <span className="text-green-500 font-semibold text-lg">{stats.completed}</span>
-          </div>
-          <div className="flex items-center gap-2">
-            <span className="text-gray-600">退款总额:</span>
-            <span className="text-[#1E3A5F] font-semibold text-lg">¥{stats.totalRefund.toFixed(2)}</span>
+          {/* 平台退款金额汇总 */}
+          <div className="flex-1">
+            <span className="text-gray-600 text-sm block mb-2">各平台退款金额:</span>
+            <div className="flex flex-wrap gap-2">
+              {platformRefundStats.length === 0 ? (
+                <span className="text-gray-400 text-sm">暂无数据</span>
+              ) : (
+                platformRefundStats.slice(0, 6).map((item) => (
+                  <span key={item.platform} className="inline-flex items-center gap-1 bg-gray-100 px-2 py-1 rounded text-sm">
+                    <span className="text-gray-600">{item.platform}:</span>
+                    <span className="text-red-500 font-medium">¥{item.amount.toFixed(2)}</span>
+                  </span>
+                ))
+              )}
+            </div>
           </div>
         </div>
       </div>
