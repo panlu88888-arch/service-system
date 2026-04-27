@@ -1,6 +1,18 @@
 // In-memory storage for development/testing
 // This will be replaced by actual Supabase integration in production
 
+// Use global to persist across module reloads in development
+const g = global as any;
+if (!g.__afterSalesOrdersStore) {
+  g.__afterSalesOrdersStore = undefined;
+}
+if (!g.__returnOrdersStore) {
+  g.__returnOrdersStore = undefined;
+}
+if (!g.__replaceOrdersStore) {
+  g.__replaceOrdersStore = undefined;
+}
+
 export interface User {
   id: string;
   username: string;
@@ -158,9 +170,19 @@ class SimpleStore {
 export const usersStore = new SimpleStore(defaultUsers as unknown as Record<string, unknown>[]);
 export const rolesStore = new SimpleStore(defaultRoles as unknown as Record<string, unknown>[]);
 export const userRolesStore = new SimpleStore(defaultUserRoles as unknown as Record<string, unknown>[]);
-export const afterSalesOrdersStore = new SimpleStore();
-export const returnOrdersStore = new SimpleStore();
-export const replaceOrdersStore = new SimpleStore();
+// Create stores - use global to persist across hot reloads
+if (!g.__afterSalesOrdersStore) {
+  g.__afterSalesOrdersStore = new SimpleStore();
+}
+if (!g.__returnOrdersStore) {
+  g.__returnOrdersStore = new SimpleStore();
+}
+if (!g.__replaceOrdersStore) {
+  g.__replaceOrdersStore = new SimpleStore();
+}
+export const afterSalesOrdersStore = g.__afterSalesOrdersStore;
+export const returnOrdersStore = g.__returnOrdersStore;
+export const replaceOrdersStore = g.__replaceOrdersStore;
 
 // Helper functions for querying
 export async function queryTable<T = Record<string, unknown>>(
@@ -199,6 +221,7 @@ export async function queryTable<T = Record<string, unknown>>(
     }
 
     let results = store.getAll() as T[];
+    console.log(`[QueryTable] Table: ${table}, Results count: ${results.length}`);
 
     // Apply eq filter
     if (options?.eq) {
@@ -253,6 +276,7 @@ export async function insertRecord(
     }
 
     store.create(record);
+    console.log(`[InsertRecord] Table: ${table}, ID: ${record.id}, Store size after: ${store.getAll().length}`);
     return { data: record, error: null };
   } catch (err) {
     return { data: record, error: err as Error };

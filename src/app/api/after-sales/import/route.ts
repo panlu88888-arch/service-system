@@ -153,6 +153,7 @@ export async function POST(request: NextRequest) {
       };
 
       const result = await insertRecord("after_sales_orders", order);
+      console.log(`[Import] Insert result for ${order.order_no}:`, result.error ? result.error.message : "success");
       
       if (result.error) {
         console.error(`[Import] Error inserting record ${i}:`, result.error);
