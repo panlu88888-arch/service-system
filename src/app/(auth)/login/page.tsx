@@ -47,7 +47,7 @@ export default function LoginPage() {
       localStorage.setItem("user", JSON.stringify(data.user));
       
       // Redirect to dashboard
-      router.push("/after-sales");
+      router.push("/");
       router.refresh();
     } catch {
       setError("网络错误，请重试");
