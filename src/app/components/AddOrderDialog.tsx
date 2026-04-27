@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import {
   Dialog,
   DialogContent,
@@ -25,9 +25,54 @@ export default function AddOrderDialog({ open, onOpenChange, onSuccess }: AddOrd
     date: new Date().toISOString().split("T")[0],
   });
   const [loading, setLoading] = useState(false);
+  const [errors, setErrors] = useState<Record<string, string>>({});
+
+  // 获取当前登录用户
+  useEffect(() => {
+    if (open) {
+      const userInfo = localStorage.getItem("user");
+      if (userInfo) {
+        try {
+          const user = JSON.parse(userInfo);
+          setFormData((prev) => ({ ...prev, recorder: user.username || user.name || "" }));
+        } catch {
+          setFormData((prev) => ({ ...prev, recorder: "" }));
+        }
+      }
+    }
+  }, [open]);
+
+  // 重置表单
+  useEffect(() => {
+    if (!open) {
+      setFormData({ date: new Date().toISOString().split("T")[0] });
+      setErrors({});
+    }
+  }, [open]);
+
+  const validateForm = () => {
+    const newErrors: Record<string, string> = {};
+    
+    if (!formData.afterSalesType || formData.afterSalesType.trim() === "") {
+      newErrors.afterSalesType = "请选择售后类型";
+    }
+    
+    if (!formData.afterSalesReason || formData.afterSalesReason.trim() === "") {
+      newErrors.afterSalesReason = "请输入售后原因";
+    }
+    
+    setErrors(newErrors);
+    return Object.keys(newErrors).length === 0;
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    
+    if (!validateForm()) {
+      alert("请填写必填项：售后类型和售后原因");
+      return;
+    }
+    
     setLoading(true);
     try {
       await fetch("/api/after-sales", {
@@ -37,6 +82,7 @@ export default function AddOrderDialog({ open, onOpenChange, onSuccess }: AddOrd
       });
       onSuccess();
       setFormData({ date: new Date().toISOString().split("T")[0] });
+      setErrors({});
     } catch (error) {
       console.error("Save failed:", error);
       alert("保存失败");
@@ -44,6 +90,7 @@ export default function AddOrderDialog({ open, onOpenChange, onSuccess }: AddOrd
     setLoading(false);
   };
 
+  // 移除发货时间字段，录入员自动填充
   const fields = [
     { key: "date", label: "日期", type: "date" },
     { key: "platform", label: "购货平台", type: "select" },
@@ -52,12 +99,11 @@ export default function AddOrderDialog({ open, onOpenChange, onSuccess }: AddOrd
     { key: "phone", label: "电话" },
     { key: "address", label: "地址" },
     { key: "price", label: "价格" },
-    { key: "afterSalesType", label: "售后类型", type: "select" },
-    { key: "afterSalesReason", label: "售后原因" },
+    { key: "afterSalesType", label: "售后类型 *", type: "select", required: true },
+    { key: "afterSalesReason", label: "售后原因 *", required: true },
     { key: "returnLogisticsNo", label: "退回物流单号" },
     { key: "specialNote", label: "特殊备注" },
     { key: "model", label: "型号" },
-    { key: "deliveryTime", label: "发货时间" },
     { key: "recorder", label: "录入员" },
   ];
 
@@ -72,24 +118,40 @@ export default function AddOrderDialog({ open, onOpenChange, onSuccess }: AddOrd
           <div className="grid grid-cols-2 gap-4">
             {fields.map((field) => (
               <div key={field.key}>
-                <label className="text-sm font-medium mb-1 block">{field.label}</label>
+                <label className="text-sm font-medium mb-1 block">
+                  {field.label}
+                </label>
                 {field.type === "select" ? (
                   <select
                     value={formData[field.key] || ""}
                     onChange={(e) => setFormData((prev) => ({ ...prev, [field.key]: e.target.value }))}
-                    className="w-full h-10 px-3 border border-gray-300 rounded-md"
+                    className={`w-full h-10 px-3 border rounded-md ${
+                      errors[field.key || ""] ? "border-red-500" : "border-gray-300"
+                    }`}
                   >
                     <option value="">请选择</option>
                     {(field.key === "platform" ? platforms : afterSalesTypes).map((opt) => (
                       <option key={opt} value={opt}>{opt}</option>
                     ))}
                   </select>
+                ) : field.key === "recorder" ? (
+                  <Input
+                    type="text"
+                    value={formData[field.key] || ""}
+                    readOnly
+                    placeholder="自动获取"
+                    className="bg-gray-100"
+                  />
                 ) : (
                   <Input
                     type={field.type || "text"}
                     value={formData[field.key] || ""}
                     onChange={(e) => setFormData((prev) => ({ ...prev, [field.key]: e.target.value }))}
+                    className={errors[field.key || ""] ? "border-red-500" : ""}
                   />
+                )}
+                {errors[field.key || ""] && (
+                  <span className="text-red-500 text-xs">{errors[field.key || ""]}</span>
                 )}
               </div>
             ))}

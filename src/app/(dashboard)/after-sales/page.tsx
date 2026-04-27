@@ -404,7 +404,6 @@ export default function AfterSalesPage() {
                 <TableHead>退回物流单号</TableHead>
                 <TableHead>特殊备注</TableHead>
                 <TableHead>型号</TableHead>
-                <TableHead>发货时间</TableHead>
                 <TableHead>录入员</TableHead>
                 <TableHead className="w-24">操作</TableHead>
               </TableRow>
@@ -456,7 +455,6 @@ export default function AfterSalesPage() {
                     <TableCell>{order.returnLogisticsNo}</TableCell>
                     <TableCell className="max-w-[150px] truncate">{order.specialNote}</TableCell>
                     <TableCell>{order.model}</TableCell>
-                    <TableCell>{order.deliveryTime}</TableCell>
                     <TableCell>{order.recorder}</TableCell>
                     <TableCell>
                       <div className="flex items-center gap-2">
