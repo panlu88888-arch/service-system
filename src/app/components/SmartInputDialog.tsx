@@ -14,6 +14,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Loader2, Upload, Image as ImageIcon, Clipboard } from "lucide-react";
 import { platforms, afterSalesTypes, models, defectiveOptions } from "@/config/options";
 import { SearchableSelect } from "@/components/ui/searchable-select";
+import { DefectiveSelect } from "@/components/ui/defective-select";
 
 interface SmartInputDialogProps {
   open: boolean;
@@ -360,11 +361,11 @@ export default function SmartInputDialog({ open, onOpenChange, onSuccess }: Smar
                         placeholder="选择或搜索型号"
                       />
                     ) : field.key === "defective" ? (
-                      <SearchableSelect
+                      <DefectiveSelect
                         value={extractedData[field.key] || ""}
                         onChange={(val) => setExtractedData((prev) => ({ ...prev, [field.key]: val }))}
                         options={defectiveOptions}
-                        placeholder="选择是否副品"
+                        placeholder="选择副品"
                       />
                     ) : (
                       <Input

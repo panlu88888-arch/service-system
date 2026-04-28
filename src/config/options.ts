@@ -25,8 +25,45 @@ export const platforms = [
 // 售后类型选项
 export const afterSalesTypes = ["退货", "换货", "维修", "拒收退回"];
 
-// 是否副品选项
-export const defectiveOptions = ["否", "是"];
+// 副品选项 - 支持二级分类
+export const defectiveOptions = [
+  { label: "无", value: "无" },
+  { label: "麦克风", value: "麦克风" },
+  { label: "踏板", value: "踏板" },
+  { label: "氛围灯", value: "氛围灯" },
+  { label: "钢手机支架", value: "钢手机支架" },
+  { 
+    label: "M1", 
+    value: "M1",
+    children: [
+      { label: "M1白色", value: "M1白色" },
+      { label: "M1粉色", value: "M1粉色" },
+      { label: "M1黑色加振", value: "M1黑色加振" },
+    ]
+  },
+  { 
+    label: "鼓棒", 
+    value: "鼓棒",
+    children: [
+      { label: "黑色鼓棒", value: "黑色鼓棒" },
+      { label: "白色鼓棒", value: "白色鼓棒" },
+    ]
+  },
+];
+
+// 副品选项平铺列表（用于搜索）
+export const defectiveValues = [
+  "无",
+  "麦克风",
+  "踏板",
+  "氛围灯",
+  "钢手机支架",
+  "M1白色",
+  "M1粉色",
+  "M1黑色加振",
+  "黑色鼓棒",
+  "白色鼓棒",
+];
 
 // 型号选项
 export const models = [

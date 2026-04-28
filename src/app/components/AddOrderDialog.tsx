@@ -12,6 +12,7 @@ import { Input } from "@/components/ui/input";
 import { Loader2, Search, X } from "lucide-react";
 import { platforms, afterSalesTypes, models, defectiveOptions } from "@/config/options";
 import { SearchableSelect } from "@/components/ui/searchable-select";
+import { DefectiveSelect } from "@/components/ui/defective-select";
 
 interface AddOrderDialogProps {
   open: boolean;
@@ -326,11 +327,11 @@ export default function AddOrderDialog({ open, onOpenChange, onSuccess }: AddOrd
                     onChange={(val) => setFormData((prev) => ({ ...prev, [field.key!]: val }))}
                   />
                 ) : field.key === "defective" ? (
-                  <SearchableSelect
+                  <DefectiveSelect
                     value={formData[field.key] || ""}
                     onChange={(val) => setFormData((prev) => ({ ...prev, [field.key!]: val }))}
                     options={defectiveOptions}
-                    placeholder="选择是否副品"
+                    placeholder="选择副品"
                   />
                 ) : field.key === "recorder" ? (
                   <Input
