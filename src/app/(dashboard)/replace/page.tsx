@@ -3,7 +3,7 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Search, Trash2, Edit2, ChevronLeft, ChevronRight, Plus, Download, Upload, ArrowDownFromLine } from "lucide-react";
+import { Search, Trash2, Edit2, ChevronLeft, ChevronRight, Plus, Download, Upload, ArrowDownFromLine, Sparkles } from "lucide-react";
 import {
   Table,
   TableBody,
@@ -19,6 +19,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import ImportFromAfterSalesDialog from "@/components/ui/import-from-after-sales-dialog";
+import SmartInputDialog from "@/components/ui/smart-input-dialog";
 
 const PAGE_SIZE = 10;
 
@@ -58,6 +59,7 @@ export default function ReplacePage() {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [importDialogOpen, setImportDialogOpen] = useState(false);
   const [importData, setImportData] = useState<Partial<ReplaceOrder> | null>(null);
+  const [smartInputOpen, setSmartInputOpen] = useState(false);
 
   // 从售后订单导入
   const handleImportFromAfterSales = (afterSalesOrder: any) => {
@@ -76,6 +78,26 @@ export default function ReplacePage() {
       afterSalesType: afterSalesOrder.afterSalesType || "换货",
     });
     setImportDialogOpen(false);
+    setAddDialogOpen(true);
+  };
+
+  // 智能录入成功回调
+  const handleSmartInputSuccess = (data: Record<string, string>) => {
+    setImportData({
+      date: data.date || new Date().toISOString().split("T")[0],
+      platform: data.platform || "",
+      orderNo: data.orderNo || "",
+      customerName: data.customerName || "",
+      phone: data.phone || "",
+      address: data.address || "",
+      price: data.price || "",
+      model: data.model || "",
+      afterSalesType: data.afterSalesType || "换货",
+      afterSalesReason: data.afterSalesReason || "",
+      deliveryNo: "",
+      deliveryDate: "",
+      specialNote: data.specialNote || "",
+    });
     setAddDialogOpen(true);
   };
 
@@ -235,6 +257,13 @@ export default function ReplacePage() {
               onClick={() => setImportDialogOpen(true)}
             >
               <ArrowDownFromLine className="w-4 h-4 mr-1" /> 从售后导入
+            </Button>
+            <Button
+              variant="outline"
+              className="bg-white text-[#1E3A5F] border-white hover:bg-gray-100"
+              onClick={() => setSmartInputOpen(true)}
+            >
+              <Sparkles className="w-4 h-4 mr-1" /> 智能录入
             </Button>
             <Button
               variant="outline"
@@ -649,3 +678,13 @@ function ReplaceOrderDialog({ open, onOpenChange, order, onSuccess, initialData 
     </Dialog>
   );
 }
+
+// 智能录入对话框
+<SmartInputDialog
+  open={smartInputOpen}
+  onOpenChange={setSmartInputOpen}
+  onSuccess={handleSmartInputSuccess}
+  apiEndpoint="/api/replace/smart-input"
+  title="补寄换货订单智能录入"
+  successButtonText="保存订单"
+/>

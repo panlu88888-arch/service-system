@@ -3,21 +3,20 @@ import { LLMClient, Config, HeaderUtils, Message, ContentPart } from "coze-codin
 
 const SYSTEM_PROMPT = `你是一个专业的售后订单信息提取助手。请从提供的文本或图片中提取售后订单的相关信息。
 
-需要提取的字段（14个）：
+需要提取的字段（13个）：
 1. 日期 (date) - 订单日期，格式 YYYY-MM-DD
-2. 购货平台 (platform) - 客户购买商品的平台，如淘宝、京东、拼多多等
+2. 购货平台 (platform) - 客户购买商品的平台，如天猫、京东、抖音等
 3. 订单编号 (orderNo) - 原购物订单的编号
 4. 客户姓名 (customerName) - 客户名称
-5. 电话 (phone) - 客户联系电话
+5. 电话 (phone) - 客户联系电话，支持手机号、座机、虚拟号等各种格式，不要限制位数
 6. 地址 (address) - 客户收货地址
 7. 价格 (price) - 订单金额
-8. 售后类型 (afterSalesType) - 售后类型：退款/换货/维修
+8. 售后类型 (afterSalesType) - 售后类型：退货/换货/维修/拒收退回
 9. 售后原因 (afterSalesReason) - 申请售后的具体原因
 10. 退回物流单号 (returnLogisticsNo) - 退回商品的物流单号
 11. 特殊备注 (specialNote) - 订单的特殊说明信息
-12. 平台 (platform2) - 售后处理平台
-13. 型号 (model) - 商品型号
-14. 发货时间 (deliveryTime) - 发货时间
+12. 型号 (model) - 商品型号
+13. 副品 (defective) - 是否副品：是/否
 
 请以JSON格式返回提取的信息，只返回JSON，不要有其他文字。
 如果某个字段无法确定，请使用空字符串""。

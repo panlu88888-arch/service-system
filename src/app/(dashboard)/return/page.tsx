@@ -3,7 +3,7 @@
 import { useState, useEffect, useCallback, useMemo } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Search, Trash2, Edit2, ChevronLeft, ChevronRight, Plus, Download, BarChart3, TableIcon, ArrowDownFromLine } from "lucide-react";
+import { Search, Trash2, Edit2, ChevronLeft, ChevronRight, Plus, Download, BarChart3, TableIcon, ArrowDownFromLine, Sparkles } from "lucide-react";
 import {
   Table,
   TableBody,
@@ -20,6 +20,7 @@ import {
 } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import ImportFromAfterSalesDialog from "@/components/ui/import-from-after-sales-dialog";
+import SmartInputDialog from "@/components/ui/smart-input-dialog";
 
 const PAGE_SIZE = 10;
 
@@ -89,6 +90,7 @@ export default function ReturnPage() {
   const [customRange, setCustomRange] = useState({ start: "", end: "" });
   const [importDialogOpen, setImportDialogOpen] = useState(false);
   const [importData, setImportData] = useState<Partial<ReturnOrder> | null>(null);
+  const [smartInputOpen, setSmartInputOpen] = useState(false);
 
   // 从售后订单导入
   const handleImportFromAfterSales = (afterSalesOrder: any) => {
@@ -109,6 +111,28 @@ export default function ReturnPage() {
       afterSalesType: afterSalesOrder.afterSalesType,
     });
     setImportDialogOpen(false);
+    setAddDialogOpen(true);
+  };
+
+  // 智能录入成功回调
+  const handleSmartInputSuccess = (data: Record<string, string>) => {
+    setImportData({
+      date: data.date || new Date().toISOString().split("T")[0],
+      platform: data.platform || "",
+      orderNo: data.orderNo || "",
+      customerName: data.customerName || "",
+      phone: data.phone || "",
+      address: data.address || "",
+      price: data.price || "",
+      returnReason: data.afterSalesReason || data.returnReason || "",
+      returnLogisticsNo: data.returnLogisticsNo || "",
+      refundAmount: data.refundAmount || data.price || "",
+      refundStatus: data.refundStatus || "待处理",
+      specialNote: data.specialNote || "",
+      model: data.model || "",
+      defective: data.defective || "",
+      afterSalesType: data.afterSalesType || "",
+    });
     setAddDialogOpen(true);
   };
 
@@ -267,6 +291,13 @@ export default function ReturnPage() {
               onClick={() => setImportDialogOpen(true)}
             >
               <ArrowDownFromLine className="w-4 h-4 mr-1" /> 从售后导入
+            </Button>
+            <Button
+              variant="outline"
+              className="bg-white text-[#1E3A5F] border-white hover:bg-gray-100"
+              onClick={() => setSmartInputOpen(true)}
+            >
+              <Sparkles className="w-4 h-4 mr-1" /> 智能录入
             </Button>
             <Button
               variant="outline"
@@ -1003,5 +1034,15 @@ function AddReturnDialog({ open, onOpenChange, onSuccess, initialData }: {
   open={importDialogOpen}
   onOpenChange={setImportDialogOpen}
   onImport={handleImportFromAfterSales}
+/>
+
+{/* 智能录入对话框 */}
+<SmartInputDialog
+  open={smartInputOpen}
+  onOpenChange={setSmartInputOpen}
+  onSuccess={handleSmartInputSuccess}
+  apiEndpoint="/api/return/smart-input"
+  title="退货订单智能录入"
+  successButtonText="保存订单"
 />
 

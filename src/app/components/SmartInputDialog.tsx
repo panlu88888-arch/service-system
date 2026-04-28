@@ -33,7 +33,7 @@ export default function SmartInputDialog({ open, onOpenChange, onSuccess }: Smar
   const fileInputRef = useRef<HTMLInputElement>(null);
   const pasteAreaRef = useRef<HTMLDivElement>(null);
 
-  // 系统当前日期（只读）
+  // 系统当前日期（可选择）
   const systemDate = new Date().toISOString().split("T")[0];
 
   // 监听粘贴事件
@@ -323,12 +323,20 @@ export default function SmartInputDialog({ open, onOpenChange, onSuccess }: Smar
                   <div key={field.key}>
                     <label className="text-xs text-gray-500">{field.label}</label>
                     {field.key === "date" ? (
-                      // 日期字段只读，使用系统日期
+                      // 日期字段可选择，默认为系统日期
                       <Input
-                        value={systemDate}
-                        readOnly
-                        className="h-8 text-sm bg-gray-100 cursor-not-allowed"
-                        title="日期由系统自动生成"
+                        type="date"
+                        value={extractedData[field.key] || systemDate}
+                        onChange={(e) => setExtractedData((prev) => ({ ...prev, [field.key]: e.target.value }))}
+                        className="h-8 text-sm"
+                      />
+                    ) : field.key === "phone" ? (
+                      // 电话字段不限制长度，直接显示为可编辑文本
+                      <Input
+                        value={extractedData[field.key] || ""}
+                        onChange={(e) => setExtractedData((prev) => ({ ...prev, [field.key]: e.target.value }))}
+                        className="h-8 text-sm"
+                        placeholder="输入电话号码"
                       />
                     ) : field.key === "platform" ? (
                       <SearchableSelect
