@@ -19,7 +19,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import ImportFromAfterSalesDialog from "@/components/ui/import-from-after-sales-dialog";
+import { ImportFromAfterSalesDialog } from "@/components/ui/import-from-after-sales-dialog";
 import SmartInputDialog from "@/components/ui/smart-input-dialog";
 
 const PAGE_SIZE = 10;
