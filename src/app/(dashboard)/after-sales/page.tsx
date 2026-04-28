@@ -393,27 +393,23 @@ export default function AfterSalesPage() {
             >
               清除筛选
             </Button>
+            {selectedRows.size > 0 && (
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={handleBatchDelete}
+                className="text-red-600 hover:text-red-700 hover:bg-red-50 ml-2"
+              >
+                <Trash2 className="w-4 h-4 mr-1" />
+                批量删除({selectedRows.size})
+              </Button>
+            )}
           </div>
         </div>
       </div>
 
       {/* Table */}
       <div className="p-6">
-        {selectedRows.size > 0 && (
-          <div className="mb-4 flex items-center justify-between bg-blue-50 px-4 py-2 rounded">
-            <span className="text-blue-700">已选择 {selectedRows.size} 项</span>
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={handleBatchDelete}
-              className="text-red-600 hover:text-red-700 hover:bg-red-50"
-            >
-              <Trash2 className="w-4 h-4 mr-1" />
-              批量删除
-            </Button>
-          </div>
-        )}
-
         <div className="border border-gray-200 rounded-lg overflow-hidden">
           <Table>
             <TableHeader>

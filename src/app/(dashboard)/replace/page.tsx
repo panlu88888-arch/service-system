@@ -280,6 +280,16 @@ export default function ReplacePage() {
     fetchOrders();
   };
 
+  const handleBatchDelete = async () => {
+    if (selectedRows.size === 0) return;
+    if (!confirm(`确定要删除选中的 ${selectedRows.size} 条订单吗？`)) return;
+    await Promise.all(
+      Array.from(selectedRows).map((id) => fetch(`/api/replace/${id}`, { method: "DELETE" }))
+    );
+    setSelectedRows(new Set());
+    fetchOrders();
+  };
+
   const handleSelectAll = () => {
     if (selectedRows.size === paginatedOrders.length) {
       setSelectedRows(new Set());
@@ -546,6 +556,17 @@ export default function ReplacePage() {
             >
               清除筛选
             </Button>
+            {selectedRows.size > 0 && (
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={handleBatchDelete}
+                className="text-red-600 hover:text-red-700 hover:bg-red-50 ml-2"
+              >
+                <Trash2 className="w-4 h-4 mr-1" />
+                批量删除({selectedRows.size})
+              </Button>
+            )}
           </div>
         </div>
       </div>
