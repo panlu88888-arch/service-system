@@ -3,7 +3,7 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Search, Trash2, Edit2, ChevronLeft, ChevronRight, Plus, Download, BarChart3, TableIcon, ArrowDownFromLine, Sparkles, Upload } from "lucide-react";
+import { Search, Trash2, Edit2, ChevronLeft, ChevronRight, Plus, Download, BarChart3, TableIcon, ArrowDownFromLine, Sparkles, Upload, FileText } from "lucide-react";
 import {
   Table,
   TableBody,
@@ -449,6 +449,14 @@ export default function ReturnPage() {
                   <Upload className="w-4 h-4 mr-1" /> 批量导入
                 </>
               )}
+            </Button>
+            <Button
+              variant="outline"
+              className="bg-white/20 border-white/30 text-white hover:bg-white/30"
+              onClick={() => window.open('/退货订单导入模板.xlsx', '_blank')}
+              title="下载导入模板"
+            >
+              <FileText className="w-4 h-4 mr-1" /> 模板
             </Button>
             <input
               type="file"
