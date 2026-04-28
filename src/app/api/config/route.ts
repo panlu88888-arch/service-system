@@ -194,26 +194,36 @@ export async function POST(request: NextRequest) {
     });
 
     // 合并配置：优先使用传入的值，否则使用现有值
+    // 只有当传入的是非空数组时才使用，否则保留现有值
     for (const key of simpleKeys) {
-      if (config[key] !== undefined) {
-        configToSave[key] = config[key];
-      } else {
+      const incoming = config[key];
+      if (Array.isArray(incoming) && incoming.length > 0) {
+        configToSave[key] = incoming;
+      } else if (existingConfig[key].length > 0) {
         configToSave[key] = existingConfig[key];
+      } else {
+        configToSave[key] = [];
       }
     }
     
     // models 特殊处理
-    if (config.models !== undefined) {
-      configToSave.models = config.models;
+    const incomingModels = config.models;
+    if (Array.isArray(incomingModels) && incomingModels.length > 0) {
+      configToSave.models = incomingModels;
     } else if (existingModels !== null) {
       configToSave.models = existingModels;
+    } else {
+      configToSave.models = [];
     }
 
     // afterSalesReasons 特殊处理
-    if (config.afterSalesReasons !== undefined) {
-      configToSave.afterSalesReasons = config.afterSalesReasons;
+    const incomingReasons = config.afterSalesReasons;
+    if (Array.isArray(incomingReasons) && incomingReasons.length > 0) {
+      configToSave.afterSalesReasons = incomingReasons;
     } else if (existingAfterSalesReasons !== null) {
       configToSave.afterSalesReasons = existingAfterSalesReasons;
+    } else {
+      configToSave.afterSalesReasons = [];
     }
 
     // 先删除所有现有配置
