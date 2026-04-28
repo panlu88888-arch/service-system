@@ -24,6 +24,7 @@ import SmartInputDialog from "@/components/ui/smart-input-dialog";
 import { CopyableCell } from "@/components/ui/copyable-cell";
 import { CategorySelect } from "@/components/ui/category-select";
 import { afterSalesReasonOptions } from "@/config/options";
+import { AfterSalesOrder } from "@/types";
 
 const PAGE_SIZE = 10;
 
@@ -112,7 +113,7 @@ export default function ReturnPage() {
   const [smartInputDefaultData, setSmartInputDefaultData] = useState<Record<string, string>>({});
 
   // 从售后订单导入
-  const handleImportFromAfterSales = (afterSalesOrder: any) => {
+  const handleImportFromAfterSales = (afterSalesOrder: AfterSalesOrder) => {
     // 提取价格数字（去除 ¥ 符号）
     const extractPrice = (priceStr: string | null | undefined): string => {
       if (!priceStr) return "";
@@ -336,9 +337,9 @@ export default function ReturnPage() {
   }, [activePlatformTab, activeStatusTab]);
 
   return (
-    <div className="min-h-screen bg-white">
+    <div className="min-h-screen bg-gradient-to-br from-purple-50 via-pink-50 to-orange-50">
       {/* Header */}
-      <div className="bg-[#1E3A5F] text-white px-6 py-4">
+      <div className="bg-gradient-to-r from-purple-600 via-pink-600 to-orange-500 text-white px-6 py-4 shadow-xl shadow-purple-500/20">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
             <svg className="w-6 h-6 text-orange-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -349,28 +350,28 @@ export default function ReturnPage() {
           <div className="flex items-center gap-3">
             <Button
               variant="outline"
-              className="bg-white text-[#1E3A5F] border-white hover:bg-gray-100"
+              className="bg-white/20 backdrop-blur-sm text-white border-white/50 hover:bg-white/30"
               onClick={handleExport}
             >
               <Download className="w-4 h-4 mr-1" /> 导出汇总
             </Button>
             <Button
               variant="outline"
-              className="bg-white text-[#1E3A5F] border-white hover:bg-gray-100"
+              className="bg-white/20 backdrop-blur-sm text-white border-white/50 hover:bg-white/30"
               onClick={() => setImportDialogOpen(true)}
             >
               <ArrowDownFromLine className="w-4 h-4 mr-1" /> 从售后导入
             </Button>
             <Button
               variant="outline"
-              className="bg-white text-[#1E3A5F] border-white hover:bg-gray-100"
+              className="bg-white/20 backdrop-blur-sm text-white border-white/50 hover:bg-white/30"
               onClick={() => setSmartInputOpen(true)}
             >
               <Sparkles className="w-4 h-4 mr-1" /> 智能录入
             </Button>
             <Button
               variant="outline"
-              className="bg-white text-[#1E3A5F] border-white hover:bg-gray-100"
+              className="bg-white/20 backdrop-blur-sm text-white border-white/50 hover:bg-white/30"
               onClick={() => setAddDialogOpen(true)}
             >
               <Plus className="w-4 h-4 mr-1" /> 新增订单
@@ -388,7 +389,7 @@ export default function ReturnPage() {
               variant={timeRange === "today" ? "default" : "outline"}
               size="sm"
               onClick={() => handleTimeRangeChange("today")}
-              className={timeRange === "today" ? "bg-[#1E3A5F]" : ""}
+              className={timeRange === "today" ? "bg-gradient-to-r from-pink-500 to-purple-500" : ""}
             >
               今日
             </Button>
@@ -396,7 +397,7 @@ export default function ReturnPage() {
               variant={timeRange === "yesterday" ? "default" : "outline"}
               size="sm"
               onClick={() => handleTimeRangeChange("yesterday")}
-              className={timeRange === "yesterday" ? "bg-[#1E3A5F]" : ""}
+              className={timeRange === "yesterday" ? "bg-gradient-to-r from-pink-500 to-purple-500" : ""}
             >
               昨天
             </Button>
@@ -404,7 +405,7 @@ export default function ReturnPage() {
               variant={timeRange === "week" ? "default" : "outline"}
               size="sm"
               onClick={() => handleTimeRangeChange("week")}
-              className={timeRange === "week" ? "bg-[#1E3A5F]" : ""}
+              className={timeRange === "week" ? "bg-gradient-to-r from-pink-500 to-purple-500" : ""}
             >
               最近一周
             </Button>
@@ -412,7 +413,7 @@ export default function ReturnPage() {
               variant={timeRange === "month" ? "default" : "outline"}
               size="sm"
               onClick={() => handleTimeRangeChange("month")}
-              className={timeRange === "month" ? "bg-[#1E3A5F]" : ""}
+              className={timeRange === "month" ? "bg-gradient-to-r from-pink-500 to-purple-500" : ""}
             >
               最近一月
             </Button>
@@ -420,7 +421,7 @@ export default function ReturnPage() {
               variant={timeRange === "thisMonth" ? "default" : "outline"}
               size="sm"
               onClick={() => handleTimeRangeChange("thisMonth")}
-              className={timeRange === "thisMonth" ? "bg-[#1E3A5F]" : ""}
+              className={timeRange === "thisMonth" ? "bg-gradient-to-r from-pink-500 to-purple-500" : ""}
             >
               本月
             </Button>
@@ -428,7 +429,7 @@ export default function ReturnPage() {
               variant={timeRange === "lastMonth" ? "default" : "outline"}
               size="sm"
               onClick={() => handleTimeRangeChange("lastMonth")}
-              className={timeRange === "lastMonth" ? "bg-[#1E3A5F]" : ""}
+              className={timeRange === "lastMonth" ? "bg-gradient-to-r from-pink-500 to-purple-500" : ""}
             >
               上月
             </Button>
@@ -436,7 +437,7 @@ export default function ReturnPage() {
               variant={timeRange === "custom" ? "default" : "outline"}
               size="sm"
               onClick={() => handleTimeRangeChange("custom")}
-              className={timeRange === "custom" ? "bg-[#1E3A5F]" : ""}
+              className={timeRange === "custom" ? "bg-gradient-to-r from-pink-500 to-purple-500" : ""}
             >
               自定义
             </Button>
@@ -483,7 +484,7 @@ export default function ReturnPage() {
                   variant={activeStatusTab === "all" ? "default" : "outline"}
                   size="sm"
                   onClick={() => setActiveStatusTab("all")}
-                  className={activeStatusTab === "all" ? "bg-[#1E3A5F]" : ""}
+                  className={activeStatusTab === "all" ? "bg-gradient-to-r from-pink-500 to-purple-500" : ""}
                 >
                   全部
                 </Button>
@@ -495,7 +496,7 @@ export default function ReturnPage() {
                       variant={activeStatusTab === status ? "default" : "outline"}
                       size="sm"
                       onClick={() => setActiveStatusTab(status)}
-                      className={activeStatusTab === status ? "bg-[#1E3A5F]" : ""}
+                      className={activeStatusTab === status ? "bg-gradient-to-r from-pink-500 to-purple-500" : ""}
                     >
                       {status} ({count})
                     </Button>
@@ -513,7 +514,7 @@ export default function ReturnPage() {
                 variant={activePlatformTab === "all" ? "default" : "outline"}
                 size="sm"
                 onClick={() => setActivePlatformTab("all")}
-                className={activePlatformTab === "all" ? "bg-[#1E3A5F]" : ""}
+                className={activePlatformTab === "all" ? "bg-gradient-to-r from-pink-500 to-purple-500" : ""}
               >
                 全部 ({orders.length})
               </Button>
@@ -523,7 +524,7 @@ export default function ReturnPage() {
                   variant={activePlatformTab === s.platform ? "default" : "outline"}
                   size="sm"
                   onClick={() => setActivePlatformTab(s.platform)}
-                  className={activePlatformTab === s.platform ? "bg-[#1E3A5F]" : ""}
+                  className={activePlatformTab === s.platform ? "bg-gradient-to-r from-pink-500 to-purple-500" : ""}
                 >
                   {s.platform} ({s.count})
                 </Button>

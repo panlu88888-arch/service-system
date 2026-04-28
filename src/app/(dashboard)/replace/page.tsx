@@ -23,6 +23,7 @@ import SmartInputDialog from "@/components/ui/smart-input-dialog";
 import { CopyableCell } from "@/components/ui/copyable-cell";
 import { CategorySelect } from "@/components/ui/category-select";
 import { afterSalesReasonOptions } from "@/config/options";
+import { AfterSalesOrder } from "@/types";
 
 // 时间工具函数
 const getDateRange = (type: string) => {
@@ -147,7 +148,7 @@ export default function ReplacePage() {
   }, [activePlatformTab]);
 
   // 从售后订单导入
-  const handleImportFromAfterSales = (afterSalesOrder: any) => {
+  const handleImportFromAfterSales = (afterSalesOrder: AfterSalesOrder) => {
     // 提取价格数字（去除 ¥ 符号）
     const extractPrice = (priceStr: string | null | undefined): string => {
       if (!priceStr) return "";
@@ -319,9 +320,9 @@ export default function ReplacePage() {
   }, [currentPage]);
 
   return (
-    <div className="min-h-screen bg-white">
+    <div className="min-h-screen bg-gradient-to-br from-purple-50 via-pink-50 to-orange-50">
       {/* Header */}
-      <div className="bg-[#1E3A5F] text-white px-6 py-4">
+      <div className="bg-gradient-to-r from-purple-600 via-pink-600 to-orange-500 text-white px-6 py-4 shadow-xl shadow-purple-500/20">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
             <svg className="w-6 h-6 text-yellow-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -332,7 +333,7 @@ export default function ReplacePage() {
           <div className="flex items-center gap-3">
             <Button
               variant="outline"
-              className="bg-white text-[#1E3A5F] border-white hover:bg-gray-100"
+              className="bg-white/20 backdrop-blur-sm text-white border-white/50 hover:bg-white/30"
               onClick={() => fileInputRef.current?.click()}
               disabled={importing}
             >
@@ -428,7 +429,7 @@ export default function ReplacePage() {
                 variant={timeRange === "today" ? "default" : "outline"}
                 size="sm"
                 onClick={() => handleTimeRangeChange("today")}
-                className={timeRange === "today" ? "bg-[#1E3A5F]" : ""}
+                className={timeRange === "today" ? "bg-gradient-to-r from-pink-500 to-purple-500" : ""}
               >
                 今日
               </Button>
@@ -436,7 +437,7 @@ export default function ReplacePage() {
                 variant={timeRange === "yesterday" ? "default" : "outline"}
                 size="sm"
                 onClick={() => handleTimeRangeChange("yesterday")}
-                className={timeRange === "yesterday" ? "bg-[#1E3A5F]" : ""}
+                className={timeRange === "yesterday" ? "bg-gradient-to-r from-pink-500 to-purple-500" : ""}
               >
                 昨天
               </Button>
@@ -444,7 +445,7 @@ export default function ReplacePage() {
                 variant={timeRange === "week" ? "default" : "outline"}
                 size="sm"
                 onClick={() => handleTimeRangeChange("week")}
-                className={timeRange === "week" ? "bg-[#1E3A5F]" : ""}
+                className={timeRange === "week" ? "bg-gradient-to-r from-pink-500 to-purple-500" : ""}
               >
                 最近一周
               </Button>
@@ -452,7 +453,7 @@ export default function ReplacePage() {
                 variant={timeRange === "month" ? "default" : "outline"}
                 size="sm"
                 onClick={() => handleTimeRangeChange("month")}
-                className={timeRange === "month" ? "bg-[#1E3A5F]" : ""}
+                className={timeRange === "month" ? "bg-gradient-to-r from-pink-500 to-purple-500" : ""}
               >
                 最近一月
               </Button>
@@ -460,7 +461,7 @@ export default function ReplacePage() {
                 variant={timeRange === "thisMonth" ? "default" : "outline"}
                 size="sm"
                 onClick={() => handleTimeRangeChange("thisMonth")}
-                className={timeRange === "thisMonth" ? "bg-[#1E3A5F]" : ""}
+                className={timeRange === "thisMonth" ? "bg-gradient-to-r from-pink-500 to-purple-500" : ""}
               >
                 本月
               </Button>
@@ -468,7 +469,7 @@ export default function ReplacePage() {
                 variant={timeRange === "lastMonth" ? "default" : "outline"}
                 size="sm"
                 onClick={() => handleTimeRangeChange("lastMonth")}
-                className={timeRange === "lastMonth" ? "bg-[#1E3A5F]" : ""}
+                className={timeRange === "lastMonth" ? "bg-gradient-to-r from-pink-500 to-purple-500" : ""}
               >
                 上月
               </Button>
@@ -476,7 +477,7 @@ export default function ReplacePage() {
                 variant={timeRange === "custom" ? "default" : "outline"}
                 size="sm"
                 onClick={() => handleTimeRangeChange("custom")}
-                className={timeRange === "custom" ? "bg-[#1E3A5F]" : ""}
+                className={timeRange === "custom" ? "bg-gradient-to-r from-pink-500 to-purple-500" : ""}
               >
                 自定义
               </Button>
@@ -537,7 +538,7 @@ export default function ReplacePage() {
               variant={activePlatformTab === "all" ? "default" : "outline"}
               size="sm"
               onClick={() => setActivePlatformTab("all")}
-              className={activePlatformTab === "all" ? "bg-[#1E3A5F]" : ""}
+              className={activePlatformTab === "all" ? "bg-gradient-to-r from-pink-500 to-purple-500" : ""}
             >
               全部 ({orders.length})
             </Button>
@@ -547,7 +548,7 @@ export default function ReplacePage() {
                 variant={activePlatformTab === s.platform ? "default" : "outline"}
                 size="sm"
                 onClick={() => setActivePlatformTab(s.platform)}
-                className={activePlatformTab === s.platform ? "bg-[#1E3A5F]" : ""}
+                className={activePlatformTab === s.platform ? "bg-gradient-to-r from-pink-500 to-purple-500" : ""}
               >
                 {s.platform} ({s.count})
               </Button>
