@@ -97,6 +97,7 @@ export default function ReturnPage() {
   // 从售后订单导入
   const handleImportFromAfterSales = (afterSalesOrder: any) => {
     // 设置导入数据并打开新增对话框
+    // 退款金额默认原订单价格，售后类型和售后原因默认原订单数据（可手动修改）
     setImportData({
       date: afterSalesOrder.date,
       platform: afterSalesOrder.platform,
@@ -105,12 +106,14 @@ export default function ReturnPage() {
       phone: afterSalesOrder.phone,
       address: afterSalesOrder.address,
       price: afterSalesOrder.price,
-      afterSalesReason: afterSalesOrder.afterSalesReason,
+      refundAmount: afterSalesOrder.price, // 退款金额默认原订单价格
+      afterSalesReason: afterSalesOrder.afterSalesReason, // 售后原因默认原订单数据
+      afterSalesType: afterSalesOrder.afterSalesType || "退货", // 售后类型默认原订单数据
+      returnLogisticsNo: afterSalesOrder.returnLogisticsNo,
       specialNote: afterSalesOrder.specialNote,
       model: afterSalesOrder.model,
       defective: afterSalesOrder.defective,
       recorder: afterSalesOrder.recorder,
-      afterSalesType: afterSalesOrder.afterSalesType,
     });
     setImportDialogOpen(false);
     setAddDialogOpen(true);
