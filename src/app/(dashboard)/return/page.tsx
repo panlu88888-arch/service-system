@@ -232,9 +232,16 @@ export default function ReturnPage() {
         body: formData,
       });
       const data = await res.json();
+      
+      // 清空文件输入
+      if (fileInputRef.current) {
+        fileInputRef.current.value = "";
+      }
+      
       if (data.success) {
+        // 导入成功后重新获取数据
+        await fetchOrders();
         alert(data.message || `成功导入 ${data.imported} 条订单`);
-        fetchOrders();
       } else {
         alert(data.error || "导入失败");
       }
@@ -242,9 +249,6 @@ export default function ReturnPage() {
       alert("导入失败，请检查文件格式");
     } finally {
       setImporting(false);
-      if (fileInputRef.current) {
-        fileInputRef.current.value = "";
-      }
     }
   };
 
@@ -256,17 +260,20 @@ export default function ReturnPage() {
 
   const fetchOrders = useCallback(async () => {
     setLoading(true);
-    const params = new URLSearchParams();
-    if (filters.search) params.set("search", filters.search);
-    if (filters.platform) params.set("platform", filters.platform);
-    if (filters.refundStatus) params.set("refundStatus", filters.refundStatus);
-    if (filters.startDate) params.set("startDate", filters.startDate);
-    if (filters.endDate) params.set("endDate", filters.endDate);
+    try {
+      const params = new URLSearchParams();
+      if (filters.search) params.set("search", filters.search);
+      if (filters.platform) params.set("platform", filters.platform);
+      if (filters.refundStatus) params.set("refundStatus", filters.refundStatus);
+      if (filters.startDate) params.set("startDate", filters.startDate);
+      if (filters.endDate) params.set("endDate", filters.endDate);
 
-    const res = await fetch(`/api/return?${params.toString()}`);
-    const data = await res.json();
-    setOrders(data.orders || []);
-    setLoading(false);
+      const res = await fetch(`/api/return?${params.toString()}`);
+      const data = await res.json();
+      setOrders(data.orders || []);
+    } finally {
+      setLoading(false);
+    }
   }, [filters]);
 
   useEffect(() => {
