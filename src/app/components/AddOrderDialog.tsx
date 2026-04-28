@@ -10,11 +10,12 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Loader2, Search, X } from "lucide-react";
-import { platforms, afterSalesTypes, modelOptions, defectiveOptions, afterSalesReasonOptions, formatPrice } from "@/config/options";
+import { platforms, afterSalesTypes, defectiveOptions, afterSalesReasonOptions, formatPrice } from "@/config/options";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { DefectiveSelect } from "@/components/ui/defective-select";
 import { ModelSelect } from "@/components/ui/model-select";
 import { CategorySelect } from "@/components/ui/category-select";
+import { useConfig } from "@/contexts/config-context";
 
 interface AddOrderDialogProps {
   open: boolean;
@@ -23,25 +24,20 @@ interface AddOrderDialogProps {
 }
 
 export default function AddOrderDialog({ open, onOpenChange, onSuccess }: AddOrderDialogProps) {
+  const { config } = useConfig();
   const [formData, setFormData] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
-  const [dynamicOptions, setDynamicOptions] = useState<{
-    platforms: string[];
-    afterSalesTypes: string[];
-    models: string[];
-    defectives: string[];
-    afterSalesReasons: string[];
-  } | null>(null);
 
-  // 加载动态配置
-  useEffect(() => {
-    async function loadOptions() {
-      const opts = await getOptions();
-      setDynamicOptions(opts);
-    }
-    loadOptions();
-  }, []);
+  // 将 config.models 转换为 ModelSelect 需要的格式
+  const modelOptions = config?.models?.map(item => ({
+    label: item.name,
+    value: item.name,
+    children: item.children?.map(child => ({
+      label: child,
+      value: child
+    }))
+  })) || [];
 
   useEffect(() => {
     if (open) {

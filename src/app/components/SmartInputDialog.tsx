@@ -12,11 +12,12 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Loader2, Upload, Image as ImageIcon, Clipboard } from "lucide-react";
-import { platforms, afterSalesTypes, modelOptions, defectiveOptions, afterSalesReasonOptions, formatPrice } from "@/config/options";
+import { platforms, afterSalesTypes, defectiveOptions, afterSalesReasonOptions, formatPrice } from "@/config/options";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { DefectiveSelect } from "@/components/ui/defective-select";
 import { ModelSelect } from "@/components/ui/model-select";
 import { CategorySelect } from "@/components/ui/category-select";
+import { useConfig } from "@/contexts/config-context";
 
 interface SmartInputDialogProps {
   open: boolean;
@@ -25,6 +26,7 @@ interface SmartInputDialogProps {
 }
 
 export default function SmartInputDialog({ open, onOpenChange, onSuccess }: SmartInputDialogProps) {
+  const { config } = useConfig();
   const [activeTab, setActiveTab] = useState("text");
   const [textInput, setTextInput] = useState("");
   const [imageUrl, setImageUrl] = useState("");
@@ -35,6 +37,16 @@ export default function SmartInputDialog({ open, onOpenChange, onSuccess }: Smar
   const [isDragging, setIsDragging] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const pasteAreaRef = useRef<HTMLDivElement>(null);
+
+  // 将 config.models 转换为 ModelSelect 需要的格式
+  const modelOptions = config?.models?.map(item => ({
+    label: item.name,
+    value: item.name,
+    children: item.children?.map(child => ({
+      label: child,
+      value: child
+    }))
+  })) || [];
 
   // 系统当前日期（可选择）
   const systemDate = new Date().toISOString().split("T")[0];

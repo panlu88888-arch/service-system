@@ -14,10 +14,11 @@ const defaultConfig = {
     "七天无理由", "质量问题", "发错货", "损坏", "不想要了",
     "未收到货", "功能异常", "其他"
   ],
+  // models 使用二级结构
   models: [
-    "单键盘-黑色", "单键盘-白色", "单键盘+音箱-黑色", "单键盘+音箱-白色",
-    "双键盘-黑色", "双键盘-白色", "双键盘+音箱-黑色", "双键盘+音箱-白色",
-    "一代基础款", "一代全家福", "M1系列"
+    { name: "单键盘", children: ["黑色", "白色"] },
+    { name: "双键盘", children: ["黑色", "白色"] },
+    { name: "M1系列", children: [] }
   ],
   defectives: ["是", "否"]
 };
@@ -27,8 +28,8 @@ export async function GET() {
   try {
     const { data: configs, error } = await queryTable("system_config", {});
     
-    if (error) {
-      // 如果表不存在或出错，返回默认配置
+    if (error || !configs || configs.length === 0) {
+      // 如果表不存在或为空，返回默认配置
       return NextResponse.json({
         success: true,
         data: {
@@ -42,7 +43,7 @@ export async function GET() {
     }
 
     // 将数据库记录转换为对象
-    const result: Record<string, string[]> = {
+    const result: Record<string, unknown> = {
       platforms: [],
       afterSalesTypes: [],
       afterSalesReasons: [],
@@ -50,13 +51,30 @@ export async function GET() {
       defectives: []
     };
 
+    // 用于存储 models 的 JSON 字符串
+    let modelsJson: string | null = null;
+
     configs?.forEach((item: Record<string, unknown>) => {
       const key = item.key as string;
       const value = item.value as string;
-      if (result[key] !== undefined) {
-        result[key].push(value);
+      
+      if (key === "models_json") {
+        // models 特殊处理，存储为 JSON
+        modelsJson = value;
+      } else if (result[key] !== undefined && Array.isArray(result[key])) {
+        (result[key] as string[]).push(value);
       }
     });
+
+    // 解析 models JSON
+    if (modelsJson) {
+      try {
+        result.models = JSON.parse(modelsJson);
+      } catch {
+        // 解析失败，使用默认
+        result.models = defaultConfig.models;
+      }
+    }
 
     // 如果数据库为空，使用默认值并初始化
     if (configs?.length === 0) {
@@ -78,7 +96,10 @@ export async function GET() {
 async function initDefaultConfig() {
   const now = new Date().toISOString();
   
-  for (const [key, values] of Object.entries(defaultConfig)) {
+  // 存储普通配置
+  const simpleKeys = ["platforms", "afterSalesTypes", "afterSalesReasons", "defectives"];
+  for (const key of simpleKeys) {
+    const values = defaultConfig[key as keyof typeof defaultConfig] as string[];
     for (const value of values) {
       await insertRecord("system_config", {
         id: uuidv4(),
@@ -88,6 +109,14 @@ async function initDefaultConfig() {
       });
     }
   }
+  
+  // 单独存储 models 为 JSON
+  await insertRecord("system_config", {
+    id: uuidv4(),
+    key: "models_json",
+    value: JSON.stringify(defaultConfig.models),
+    created_at: now
+  });
 }
 
 // 保存配置
@@ -106,8 +135,10 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    // 插入新配置
-    for (const [key, values] of Object.entries(config)) {
+    // 存储普通配置
+    const simpleKeys = ["platforms", "afterSalesTypes", "afterSalesReasons", "defectives"];
+    for (const key of simpleKeys) {
+      const values = config[key];
       if (Array.isArray(values)) {
         for (const value of values) {
           if (value && value.trim()) {
@@ -120,6 +151,16 @@ export async function POST(request: NextRequest) {
           }
         }
       }
+    }
+
+    // 单独存储 models 为 JSON（支持二级结构）
+    if (config.models && Array.isArray(config.models)) {
+      await insertRecord("system_config", {
+        id: uuidv4(),
+        key: "models_json",
+        value: JSON.stringify(config.models),
+        created_at: now
+      });
     }
 
     return NextResponse.json({ success: true });

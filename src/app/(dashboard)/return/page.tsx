@@ -23,7 +23,8 @@ import { ImportFromAfterSalesDialog } from "@/components/ui/import-from-after-sa
 import SmartInputDialog from "@/components/ui/smart-input-dialog";
 import { CopyableCell } from "@/components/ui/copyable-cell";
 import { CategorySelect } from "@/components/ui/category-select";
-import { afterSalesReasonOptions, modelOptions } from "@/config/options";
+import { afterSalesReasonOptions } from "@/config/options";
+import { useConfig } from "@/contexts/config-context";
 import { AfterSalesOrder } from "@/types";
 
 const PAGE_SIZE = 10;
@@ -93,6 +94,7 @@ const getDateRange = (type: string) => {
 };
 
 export default function ReturnPage() {
+  const { config } = useConfig();
   const [orders, setOrders] = useState<ReturnOrder[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchInput, setSearchInput] = useState("");
@@ -113,6 +115,16 @@ export default function ReturnPage() {
   const [smartInputDefaultData, setSmartInputDefaultData] = useState<Record<string, string>>({});
   const [importing, setImporting] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  // 将 config.models 转换为 ModelSelect 需要的格式
+  const modelOptions = config?.models?.map(item => ({
+    label: item.name,
+    value: item.name,
+    children: item.children?.map(child => ({
+      label: child,
+      value: child
+    }))
+  })) || [];
 
   // 从售后订单导入
   // eslint-disable-next-line @typescript-eslint/no-explicit-any

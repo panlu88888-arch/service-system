@@ -5,23 +5,20 @@ import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { ArrowLeft, Plus, Trash2, Save, Package, BarChart3 } from "lucide-react";
+import { ArrowLeft, Plus, Trash2, Save, Package, ChevronDown, ChevronRight } from "lucide-react";
 
-interface ModelUsage {
-  model: string;
-  afterSalesCount: number;
-  returnCount: number;
-  replaceCount: number;
-  total: number;
+interface ModelItem {
+  name: string;
+  children: string[];
 }
 
 export default function ModelsPage() {
   const router = useRouter();
-  const [models, setModels] = useState<string[]>([]);
-  const [usage, setUsage] = useState<ModelUsage[]>([]);
+  const [models, setModels] = useState<ModelItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<{ type: "success" | "error"; text: string } | null>(null);
+  const [expandedItems, setExpandedItems] = useState<Set<number>>(new Set([0]));
 
   useEffect(() => {
     fetchData();
@@ -29,73 +26,24 @@ export default function ModelsPage() {
 
   const fetchData = async () => {
     try {
-      // 获取配置的型号列表
       const configRes = await fetch("/api/config");
       const configData = await configRes.json();
-      if (configData.success) {
-        setModels(configData.data.models || []);
+      if (configRes.ok && configData.data?.models) {
+        // 兼容旧数据格式
+        const rawModels = configData.data.models;
+        if (rawModels.length > 0 && typeof rawModels[0] === 'string') {
+          // 旧格式：直接是字符串数组，转为新格式
+          const newModels: ModelItem[] = (rawModels as string[]).map(name => ({ name, children: [] }));
+          setModels(newModels.length > 0 ? newModels : [{ name: "", children: [] }]);
+        } else {
+          setModels(rawModels as ModelItem[]);
+        }
+      } else {
+        setModels([{ name: "", children: [] }]);
       }
-
-      // 获取各订单表中型号的使用情况
-      const [afterSalesRes, returnRes, replaceRes] = await Promise.all([
-        fetch("/api/after-sales?pageSize=1000"),
-        fetch("/api/return?pageSize=1000"),
-        fetch("/api/replace?pageSize=1000")
-      ]);
-
-      const afterSalesData = await afterSalesRes.json();
-      const returnData = await returnRes.json();
-      const replaceData = await replaceRes.json();
-
-      // 统计各型号的使用次数
-      const usageMap: Record<string, { afterSales: number; return: number; replace: number }> = {};
-
-      // 售后订单
-      (afterSalesData.data || []).forEach((item: Record<string, string>) => {
-        const model = item.model || "";
-        if (model) {
-          if (!usageMap[model]) {
-            usageMap[model] = { afterSales: 0, return: 0, replace: 0 };
-          }
-          usageMap[model].afterSales++;
-        }
-      });
-
-      // 退货订单
-      (returnData.data || []).forEach((item: Record<string, string>) => {
-        const model = item.model || "";
-        if (model) {
-          if (!usageMap[model]) {
-            usageMap[model] = { afterSales: 0, return: 0, replace: 0 };
-          }
-          usageMap[model].return++;
-        }
-      });
-
-      // 换货订单
-      (replaceData.data || []).forEach((item: Record<string, string>) => {
-        const model = item.model || "";
-        if (model) {
-          if (!usageMap[model]) {
-            usageMap[model] = { afterSales: 0, return: 0, replace: 0 };
-          }
-          usageMap[model].replace++;
-        }
-      });
-
-      // 转换为数组并排序
-      const usageList: ModelUsage[] = Object.entries(usageMap).map(([model, counts]) => ({
-        model,
-        afterSalesCount: counts.afterSales,
-        returnCount: counts.return,
-        replaceCount: counts.replace,
-        total: counts.afterSales + counts.return + counts.replace
-      })).sort((a, b) => b.total - a.total);
-
-      setUsage(usageList);
-
     } catch (error) {
       console.error("Failed to fetch data:", error);
+      setModels([{ name: "", children: [] }]);
     } finally {
       setLoading(false);
     }
@@ -105,12 +53,14 @@ export default function ModelsPage() {
     setSaving(true);
     setMessage(null);
     try {
+      // 过滤掉空名称的项
+      const filteredModels = models.filter(m => m.name.trim() !== "");
       const res = await fetch("/api/config", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           config: {
-            models: models
+            models: filteredModels
           }
         })
       });
@@ -128,18 +78,57 @@ export default function ModelsPage() {
     }
   };
 
-  const addItem = () => {
-    setModels([...models, ""]);
+  // 添加新型号（主分类）
+  const addModel = () => {
+    const newIndex = models.length;
+    setModels([...models, { name: "", children: [] }]);
+    setExpandedItems(new Set([...expandedItems, newIndex]));
   };
 
-  const updateItem = (index: number, value: string) => {
+  // 更新型号名称
+  const updateModelName = (index: number, value: string) => {
     const newItems = [...models];
-    newItems[index] = value;
+    newItems[index].name = value;
     setModels(newItems);
   };
 
-  const removeItem = (index: number) => {
+  // 删除型号（包含所有子选项）
+  const removeModel = (index: number) => {
     setModels(models.filter((_, i) => i !== index));
+  };
+
+  // 展开/折叠
+  const toggleExpand = (index: number) => {
+    const newExpanded = new Set(expandedItems);
+    if (newExpanded.has(index)) {
+      newExpanded.delete(index);
+    } else {
+      newExpanded.add(index);
+    }
+    setExpandedItems(newExpanded);
+  };
+
+  // 添加子选项（如颜色）
+  const addChild = (parentIndex: number) => {
+    const newItems = [...models];
+    newItems[parentIndex].children.push("");
+    setModels(newItems);
+    // 自动展开父级
+    setExpandedItems(new Set([...expandedItems, parentIndex]));
+  };
+
+  // 更新子选项
+  const updateChild = (parentIndex: number, childIndex: number, value: string) => {
+    const newItems = [...models];
+    newItems[parentIndex].children[childIndex] = value;
+    setModels(newItems);
+  };
+
+  // 删除子选项
+  const removeChild = (parentIndex: number, childIndex: number) => {
+    const newItems = [...models];
+    newItems[parentIndex].children = newItems[parentIndex].children.filter((_, i) => i !== childIndex);
+    setModels(newItems);
   };
 
   if (loading) {
@@ -178,87 +167,111 @@ export default function ModelsPage() {
         </div>
       </div>
 
-      <div className="p-6 max-w-6xl mx-auto">
+      <div className="p-6 max-w-3xl mx-auto">
         {message && (
           <div className={`mb-4 p-4 rounded-lg ${message.type === "success" ? "bg-green-100 text-green-800" : "bg-red-100 text-red-800"}`}>
             {message.text}
           </div>
         )}
 
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          {/* 型号配置 */}
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-base font-medium">产品型号列表</CardTitle>
-              <p className="text-sm text-gray-500">商品的产品型号选项</p>
-            </CardHeader>
-            <CardContent>
-              <div className="space-y-2">
-                {models.map((item, index) => (
-                  <div key={index} className="flex items-center gap-2">
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base font-medium">产品型号列表</CardTitle>
+            <p className="text-sm text-gray-500">支持多级分类，如：单键盘 &gt; 黑色、白色</p>
+          </CardHeader>
+          <CardContent>
+            <div className="space-y-4">
+              {models.map((model, modelIndex) => (
+                <div key={modelIndex} className="border border-gray-200 rounded-lg p-4 bg-gray-50">
+                  {/* 型号行（主分类） */}
+                  <div className="flex items-center gap-2 mb-2">
+                    <button
+                      onClick={() => toggleExpand(modelIndex)}
+                      className="p-1 hover:bg-gray-200 rounded transition-colors"
+                    >
+                      {expandedItems.has(modelIndex) ? (
+                        <ChevronDown className="w-4 h-4 text-gray-500" />
+                      ) : (
+                        <ChevronRight className="w-4 h-4 text-gray-500" />
+                      )}
+                    </button>
                     <Input
-                      value={item}
-                      onChange={(e) => updateItem(index, e.target.value)}
-                      placeholder="产品型号"
+                      value={model.name}
+                      onChange={(e) => updateModelName(modelIndex, e.target.value)}
+                      placeholder="型号名称，如：单键盘、双键盘"
+                      className="flex-1"
                     />
                     <Button
                       variant="ghost"
                       size="sm"
-                      onClick={() => removeItem(index)}
+                      onClick={() => addChild(modelIndex)}
+                      className="text-blue-600 hover:text-blue-700 hover:bg-blue-50"
+                      title="添加子选项"
+                    >
+                      <Plus className="w-4 h-4" />
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => removeModel(modelIndex)}
                       className="text-red-500 hover:text-red-700 hover:bg-red-50"
+                      title="删除型号"
                     >
                       <Trash2 className="w-4 h-4" />
                     </Button>
                   </div>
-                ))}
-              </div>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={addItem}
-                className="mt-3"
-              >
-                <Plus className="w-4 h-4 mr-1" /> 添加型号
-              </Button>
-            </CardContent>
-          </Card>
 
-          {/* 使用统计 */}
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-base font-medium flex items-center gap-2">
-                <BarChart3 className="w-5 h-5" />
-                系统已有数据统计
-              </CardTitle>
-              <p className="text-sm text-gray-500">当前系统中各型号的使用次数</p>
-            </CardHeader>
-            <CardContent>
-              {usage.length === 0 ? (
-                <div className="text-center py-8 text-gray-500">
-                  暂无数据
-                </div>
-              ) : (
-                <div className="space-y-3">
-                  {usage.map((item, index) => (
-                    <div key={index} className="border-b border-gray-100 pb-2">
-                      <div className="flex items-center justify-between mb-1">
-                        <span className="font-medium text-gray-800">{item.model}</span>
-                        <span className="text-sm bg-blue-100 text-blue-600 px-2 py-0.5 rounded">
-                          共 {item.total} 次
-                        </span>
-                      </div>
-                      <div className="flex gap-4 text-xs text-gray-500">
-                        <span>售后订单: {item.afterSalesCount}</span>
-                        <span>退货订单: {item.returnCount}</span>
-                        <span>换货订单: {item.replaceCount}</span>
-                      </div>
+                  {/* 子选项（如颜色） */}
+                  {expandedItems.has(modelIndex) && model.children.length > 0 && (
+                    <div className="ml-6 mt-3 space-y-2 border-l-2 border-blue-200 pl-4">
+                      {model.children.map((child, childIndex) => (
+                        <div key={childIndex} className="flex items-center gap-2">
+                          <div className="w-2 h-2 rounded-full bg-blue-300"></div>
+                          <Input
+                            value={child}
+                            onChange={(e) => updateChild(modelIndex, childIndex, e.target.value)}
+                            placeholder="子选项，如：黑色、白色"
+                            className="flex-1"
+                          />
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => removeChild(modelIndex, childIndex)}
+                            className="text-red-500 hover:text-red-700 hover:bg-red-50"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </Button>
+                        </div>
+                      ))}
                     </div>
-                  ))}
+                  )}
+
+                  {/* 添加子选项提示 */}
+                  {expandedItems.has(modelIndex) && model.children.length === 0 && (
+                    <div className="ml-6 mt-2">
+                      <button
+                        onClick={() => addChild(modelIndex)}
+                        className="text-sm text-gray-400 hover:text-blue-600 flex items-center gap-1"
+                      >
+                        <Plus className="w-3 h-3" />
+                        添加子选项（如颜色）
+                      </button>
+                    </div>
+                  )}
                 </div>
-              )}
-            </CardContent>
-          </Card>
-        </div>
+              ))}
+            </div>
+
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={addModel}
+              className="mt-4"
+            >
+              <Plus className="w-4 h-4 mr-1" /> 添加型号
+            </Button>
+          </CardContent>
+        </Card>
       </div>
     </div>
   );

@@ -2,11 +2,16 @@
 
 import { createContext, useContext, useState, useEffect, ReactNode } from "react";
 
+interface ModelItem {
+  name: string;
+  children: string[];
+}
+
 interface ConfigData {
   platforms: string[];
   afterSalesTypes: string[];
   afterSalesReasons: string[];
-  models: string[];
+  models: ModelItem[];
   defectives: string[];
 }
 
@@ -35,9 +40,9 @@ const defaultConfig: ConfigData = {
     "未收到货", "功能异常", "其他"
   ],
   models: [
-    "单键盘-黑色", "单键盘-白色", "单键盘+音箱-黑色", "单键盘+音箱-白色",
-    "双键盘-黑色", "双键盘-白色", "双键盘+音箱-黑色", "双键盘+音箱-白色",
-    "一代基础款", "一代全家福", "M1系列"
+    { name: "单键盘", children: ["黑色", "白色"] },
+    { name: "双键盘", children: ["黑色", "白色"] },
+    { name: "M1系列", children: [] }
   ],
   defectives: ["是", "否"]
 };
