@@ -103,6 +103,7 @@ export default function ReturnPage() {
   const [editOrder, setEditOrder] = useState<ReturnOrder | null>(null);
   const [activeTab, setActiveTab] = useState("orders");
   const [activePlatformTab, setActivePlatformTab] = useState("all");
+  const [activeStatusTab, setActiveStatusTab] = useState("all");
   const [timeRange, setTimeRange] = useState("today");
   const [customRange, setCustomRange] = useState({ start: "", end: "" });
   const [importDialogOpen, setImportDialogOpen] = useState(false);
@@ -309,21 +310,30 @@ export default function ReturnPage() {
       .sort((a, b) => b.amount - a.amount);
   }, [orders]);
 
-  // 根据选中平台过滤订单
+  // 根据选中平台和状态过滤订单
   const filteredOrders = useMemo(() => {
-    if (activePlatformTab === "all") {
-      return orders;
+    let result = orders;
+    
+    // 按平台过滤
+    if (activePlatformTab !== "all") {
+      result = result.filter(order => order.platform === activePlatformTab);
     }
-    return orders.filter(order => order.platform === activePlatformTab);
-  }, [orders, activePlatformTab]);
+    
+    // 按状态过滤
+    if (activeStatusTab !== "all") {
+      result = result.filter(order => order.refundStatus === activeStatusTab);
+    }
+    
+    return result;
+  }, [orders, activePlatformTab, activeStatusTab]);
 
   const paginatedOrders = filteredOrders.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
   const totalPages = Math.ceil(filteredOrders.length / PAGE_SIZE);
 
-  // 当平台切换时重置页码
+  // 当平台或状态切换时重置页码
   useEffect(() => {
     setCurrentPage(1);
-  }, [activePlatformTab]);
+  }, [activePlatformTab, activeStatusTab]);
 
   return (
     <div className="min-h-screen bg-white">
@@ -488,42 +498,68 @@ export default function ReturnPage() {
       {/* Tabs */}
       <Tabs value={activeTab} onValueChange={setActiveTab} defaultValue="orders" className="px-6 pt-4">
         <div className="flex items-center justify-between">
-          <TabsList>
-            <TabsTrigger value="orders" className="flex items-center gap-2">
-              <TableIcon className="w-4 h-4" /> 订单列表
-            </TabsTrigger>
-            <TabsTrigger value="summary" className="flex items-center gap-2">
-              <BarChart3 className="w-4 h-4" /> 数据透视
-            </TabsTrigger>
-          </TabsList>
-          
-          {/* 平台快速切换 */}
-          {activeTab === "orders" && (
-            <div className="flex items-center gap-2 flex-wrap">
-              <span className="text-sm text-gray-500">平台:</span>
-              <div className="flex gap-1 flex-wrap">
+          <div className="flex items-center gap-4">
+            <TabsList>
+              <TabsTrigger value="orders" className="flex items-center gap-2">
+                <TableIcon className="w-4 h-4" /> 订单列表
+              </TabsTrigger>
+            </TabsList>
+            
+            {/* 状态筛选 */}
+            <div className="flex items-center gap-2">
+              <span className="text-sm text-gray-500">状态:</span>
+              <div className="flex gap-1">
                 <Button
-                  variant={activePlatformTab === "all" ? "default" : "outline"}
+                  variant={activeStatusTab === "all" ? "default" : "outline"}
                   size="sm"
-                  onClick={() => setActivePlatformTab("all")}
-                  className={activePlatformTab === "all" ? "bg-[#1E3A5F]" : ""}
+                  onClick={() => setActiveStatusTab("all")}
+                  className={activeStatusTab === "all" ? "bg-[#1E3A5F]" : ""}
                 >
-                  全部 ({orders.length})
+                  全部
                 </Button>
-                {stats.platformStats.map((s) => (
-                  <Button
-                    key={s.platform}
-                    variant={activePlatformTab === s.platform ? "default" : "outline"}
-                    size="sm"
-                    onClick={() => setActivePlatformTab(s.platform)}
-                    className={activePlatformTab === s.platform ? "bg-[#1E3A5F]" : ""}
-                  >
-                    {s.platform} ({s.count})
-                  </Button>
-                ))}
+                {refundStatuses.map((status) => {
+                  const count = orders.filter(o => o.refundStatus === status).length;
+                  return (
+                    <Button
+                      key={status}
+                      variant={activeStatusTab === status ? "default" : "outline"}
+                      size="sm"
+                      onClick={() => setActiveStatusTab(status)}
+                      className={activeStatusTab === status ? "bg-[#1E3A5F]" : ""}
+                    >
+                      {status} ({count})
+                    </Button>
+                  );
+                })}
               </div>
             </div>
-          )}
+          </div>
+          
+          {/* 平台快速切换 */}
+          <div className="flex items-center gap-2 flex-wrap">
+            <span className="text-sm text-gray-500">平台:</span>
+            <div className="flex gap-1 flex-wrap">
+              <Button
+                variant={activePlatformTab === "all" ? "default" : "outline"}
+                size="sm"
+                onClick={() => setActivePlatformTab("all")}
+                className={activePlatformTab === "all" ? "bg-[#1E3A5F]" : ""}
+              >
+                全部 ({orders.length})
+              </Button>
+              {stats.platformStats.map((s) => (
+                <Button
+                  key={s.platform}
+                  variant={activePlatformTab === s.platform ? "default" : "outline"}
+                  size="sm"
+                  onClick={() => setActivePlatformTab(s.platform)}
+                  className={activePlatformTab === s.platform ? "bg-[#1E3A5F]" : ""}
+                >
+                  {s.platform} ({s.count})
+                </Button>
+              ))}
+            </div>
+          </div>
         </div>
 
         <TabsContent value="orders" className="mt-4">
@@ -676,59 +712,6 @@ export default function ReturnPage() {
           </div>
         </TabsContent>
 
-        <TabsContent value="summary" className="mt-4">
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            {/* 平台退货统计 */}
-            <div className="bg-white border border-gray-200 rounded-lg p-6">
-              <h3 className="text-lg font-semibold text-gray-800 mb-4">不同平台退货数量</h3>
-              <div className="space-y-3">
-                {stats.platformStats.length === 0 ? (
-                  <p className="text-gray-500 text-center py-4">暂无数据</p>
-                ) : (
-                  stats.platformStats.map((item) => (
-                    <div key={item.platform} className="flex items-center gap-4">
-                      <span className="w-24 text-sm text-gray-600 truncate">{item.platform}</span>
-                      <div className="flex-1 bg-gray-100 rounded-full h-6 overflow-hidden">
-                        <div
-                          className="bg-blue-500 h-full rounded-full flex items-center justify-end pr-2 transition-all"
-                          style={{ width: `${Math.max((item.count / Math.max(...stats.platformStats.map(s => s.count))) * 100, 5)}%` }}
-                        >
-                          <span className="text-xs text-white font-medium">{item.count}</span>
-                        </div>
-                      </div>
-                    </div>
-                  ))
-                )}
-              </div>
-            </div>
-
-            {/* 退货原因统计 */}
-            <div className="bg-white border border-gray-200 rounded-lg p-6">
-              <h3 className="text-lg font-semibold text-gray-800 mb-4">退货原因汇总分析</h3>
-              <div className="space-y-3">
-                {Object.keys(stats.reasonStats).length === 0 ? (
-                  <p className="text-gray-500 text-center py-4">暂无数据</p>
-                ) : (
-                  Object.entries(stats.reasonStats)
-                    .sort((a, b) => b[1] - a[1])
-                    .map(([reason, count]) => (
-                      <div key={reason} className="flex items-center gap-4">
-                        <span className="flex-1 text-sm text-gray-600 truncate">{reason}</span>
-                        <div className="flex-1 bg-gray-100 rounded-full h-6 overflow-hidden">
-                          <div
-                            className="bg-orange-500 h-full rounded-full flex items-center justify-end pr-2 transition-all"
-                            style={{ width: `${Math.max((count / Math.max(...Object.values(stats.reasonStats))) * 100, 5)}%` }}
-                          >
-                            <span className="text-xs text-white font-medium">{count}</span>
-                          </div>
-                        </div>
-                      </div>
-                    ))
-                )}
-              </div>
-            </div>
-          </div>
-        </TabsContent>
       </Tabs>
 
       {/* Dialogs */}
