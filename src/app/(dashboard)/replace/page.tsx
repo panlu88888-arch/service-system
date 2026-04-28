@@ -487,6 +487,7 @@ export default function ReplacePage() {
         apiEndpoint="/api/replace/smart-input"
         title="补寄换货订单智能录入"
         successButtonText="保存订单"
+        excludeFields={["returnReason", "snCode"]}
       />
     </div>
   );
