@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useCallback, useMemo } from "react";
+import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Search, Trash2, Edit2, ChevronLeft, ChevronRight, Plus, Download, BarChart3, TableIcon, ArrowDownFromLine, Sparkles, Upload } from "lucide-react";
@@ -108,14 +108,15 @@ export default function ReturnPage() {
   const [timeRange, setTimeRange] = useState("today");
   const [customRange, setCustomRange] = useState({ start: "", end: "" });
   const [importDialogOpen, setImportDialogOpen] = useState(false);
-  const [importData, setImportData] = useState<ReturnOrderFormData | null>(null);
+  const [importData, setImportData] = useState<Record<string, string> | null>(null);
   const [smartInputOpen, setSmartInputOpen] = useState(false);
   const [smartInputDefaultData, setSmartInputDefaultData] = useState<Record<string, string>>({});
   const [importing, setImporting] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   // 从售后订单导入
-  const handleImportFromAfterSales = (afterSalesOrder: AfterSalesOrder) => {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const handleImportFromAfterSales = (afterSalesOrder: any) => {
     // 提取价格数字（去除 ¥ 符号）
     const extractPrice = (priceStr: string | null | undefined): string => {
       if (!priceStr) return "";
@@ -125,23 +126,24 @@ export default function ReturnPage() {
 
     // 设置导入数据并打开新增对话框
     // 退款金额默认原订单价格，售后类型和售后原因默认原订单数据（可手动修改）
-    setImportData({
-      date: afterSalesOrder.date,
-      platform: afterSalesOrder.platform,
-      orderNo: afterSalesOrder.orderNo,
-      customerName: afterSalesOrder.customerName,
-      phone: afterSalesOrder.phone,
-      address: afterSalesOrder.address,
-      price: afterSalesOrder.price,
-      refundAmount: extractPrice(afterSalesOrder.price), // 退款金额默认原订单价格（去除¥符号）
-      afterSalesReason: afterSalesOrder.afterSalesReason, // 售后原因默认原订单数据
-      afterSalesType: afterSalesOrder.afterSalesType || "退货", // 售后类型默认原订单数据
-      returnLogisticsNo: afterSalesOrder.returnLogisticsNo,
-      specialNote: afterSalesOrder.specialNote,
-      model: afterSalesOrder.model,
-      defective: afterSalesOrder.defective,
-      recorder: afterSalesOrder.recorder,
-    });
+    const importDataObj: Record<string, string> = {
+      date: afterSalesOrder.date || "",
+      platform: afterSalesOrder.platform || "",
+      orderNo: afterSalesOrder.orderNo || "",
+      customerName: afterSalesOrder.customerName || "",
+      phone: afterSalesOrder.phone || "",
+      address: afterSalesOrder.address || "",
+      price: afterSalesOrder.price || "",
+      refundAmount: extractPrice(afterSalesOrder.price),
+      afterSalesReason: afterSalesOrder.afterSalesReason || "",
+      afterSalesType: afterSalesOrder.afterSalesType || "退货",
+      returnLogisticsNo: afterSalesOrder.returnLogisticsNo || "",
+      specialNote: afterSalesOrder.specialNote || "",
+      model: afterSalesOrder.model || "",
+      defective: afterSalesOrder.defective || "",
+      recorder: afterSalesOrder.recorder || "",
+    };
+    setImportData(importDataObj);
     setImportDialogOpen(false);
     setAddDialogOpen(true);
   };
@@ -782,7 +784,7 @@ export default function ReturnPage() {
   );
 }
 
-type ReturnOrderFormData = ReturnOrder;
+type ReturnOrderFormData = Record<string, string>;
 
 function ReturnOrderDialog({ open, onOpenChange, order, onSuccess, initialData }: {
   open: boolean;
@@ -1057,8 +1059,27 @@ function AddReturnDialog({ open, onOpenChange, onSuccess, initialData }: {
   useEffect(() => {
     if (open) {
       if (initialData?.id) {
-        // 编辑模式
-        setFormData(initialData);
+        // 编辑模式 - 将 ReturnOrder 转换为 Record<string, string>
+        const orderRecord: Record<string, string> = {
+          refundDate: (initialData as unknown as ReturnOrder).refundDate || "",
+          platform: (initialData as unknown as ReturnOrder).platform || "",
+          orderNo: (initialData as unknown as ReturnOrder).orderNo || "",
+          customerName: (initialData as unknown as ReturnOrder).customerName || "",
+          phone: (initialData as unknown as ReturnOrder).phone || "",
+          address: (initialData as unknown as ReturnOrder).address || "",
+          price: (initialData as unknown as ReturnOrder).price || "",
+          refundAmount: (initialData as unknown as ReturnOrder).refundAmount || "",
+          model: (initialData as unknown as ReturnOrder).model || "",
+          snCode: (initialData as unknown as ReturnOrder).snCode || "",
+          afterSalesType: (initialData as unknown as ReturnOrder).afterSalesType || "",
+          returnReason: (initialData as unknown as ReturnOrder).returnReason || "",
+          returnLogisticsNo: (initialData as unknown as ReturnOrder).returnLogisticsNo || "",
+          arrivalDate: (initialData as unknown as ReturnOrder).arrivalDate || "",
+          specialNote: (initialData as unknown as ReturnOrder).specialNote || "",
+          defective: (initialData as unknown as ReturnOrder).defective || "",
+          refundStatus: (initialData as unknown as ReturnOrder).refundStatus || "",
+        };
+        setFormData(orderRecord);
       } else if (initialData) {
         // 从售后订单导入模式
         setFormData({

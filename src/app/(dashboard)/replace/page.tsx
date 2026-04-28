@@ -97,10 +97,8 @@ export default function ReplacePage() {
   const [importing, setImporting] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [importDialogOpen, setImportDialogOpen] = useState(false);
-  const [importData, setImportData] = useState<ReplaceOrderFormData | null>(null);
+  const [importData, setImportData] = useState<Record<string, string> | null>(null);
   const [smartInputOpen, setSmartInputOpen] = useState(false);
-  const [importing, setImporting] = useState(false);
-  const fileInputRef = useRef<HTMLInputElement>(null);
   const [activeTab, setActiveTab] = useState("orders");
   const [activePlatformTab, setActivePlatformTab] = useState("all");
   const [timeRange, setTimeRange] = useState("today");
@@ -187,7 +185,8 @@ export default function ReplacePage() {
   }, [activePlatformTab]);
 
   // 从售后订单导入
-  const handleImportFromAfterSales = (afterSalesOrder: AfterSalesOrder) => {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const handleImportFromAfterSales = (afterSalesOrder: any) => {
     // 提取价格数字（去除 ¥ 符号）
     const extractPrice = (priceStr: string | null | undefined): string => {
       if (!priceStr) return "";
@@ -195,22 +194,26 @@ export default function ReplacePage() {
       return match ? match[0] : "";
     };
 
-    setImportData({
-      date: afterSalesOrder.date,
-      platform: afterSalesOrder.platform,
-      orderNo: afterSalesOrder.orderNo,
-      customerName: afterSalesOrder.customerName,
-      phone: afterSalesOrder.phone,
-      address: afterSalesOrder.address,
-      price: afterSalesOrder.price,
-      refundAmount: extractPrice(afterSalesOrder.price), // 退款金额默认原订单价格（去除¥符号）
-      model: afterSalesOrder.model,
-      afterSalesReason: afterSalesOrder.afterSalesReason,
-      specialNote: afterSalesOrder.specialNote,
-      defective: afterSalesOrder.defective,
-      recorder: afterSalesOrder.recorder,
-      afterSalesType: afterSalesOrder.afterSalesType || "换货", // 售后类型默认原订单数据
-    });
+    // 构建导入数据
+    const importDataObj: Record<string, string> = {
+      date: afterSalesOrder.date || "",
+      platform: afterSalesOrder.platform || "",
+      orderNo: afterSalesOrder.orderNo || "",
+      customerName: afterSalesOrder.customerName || "",
+      phone: afterSalesOrder.phone || "",
+      address: afterSalesOrder.address || "",
+      price: extractPrice(afterSalesOrder.price),
+      model: afterSalesOrder.model || "",
+      afterSalesReason: afterSalesOrder.afterSalesReason || "",
+      specialNote: afterSalesOrder.specialNote || "",
+      afterSalesType: "换货",
+      deliveryNo: "",
+      deliveryDate: "",
+      refundAmount: "",
+      defective: "",
+      recorder: afterSalesOrder.recorder || "",
+    };
+    setImportData(importDataObj);
     setImportDialogOpen(false);
     setAddDialogOpen(true);
   };
@@ -307,37 +310,6 @@ export default function ReplacePage() {
     link.download = `补寄换货订单_${new Date().toISOString().split("T")[0]}.csv`;
     link.click();
     URL.revokeObjectURL(url);
-  };
-
-  const handleImport = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-
-    setImporting(true);
-    const formData = new FormData();
-    formData.append("file", file);
-
-    try {
-      const res = await fetch("/api/replace/import", {
-        method: "POST",
-        body: formData,
-      });
-
-      const data = await res.json();
-      if (data.success) {
-        alert(`成功导入 ${data.imported} 条订单`);
-        fetchOrders();
-      } else {
-        alert(data.error || "导入失败");
-      }
-    } catch (error) {
-      alert("导入失败，请检查文件格式");
-    } finally {
-      setImporting(false);
-      if (fileInputRef.current) {
-        fileInputRef.current.value = "";
-      }
-    }
   };
 
   // 统计数据
@@ -723,7 +695,7 @@ export default function ReplacePage() {
   );
 }
 
-type ReplaceOrderFormData = ReplaceOrder;
+type ReplaceOrderFormData = Record<string, string>;
 
 function ReplaceOrderDialog({ open, onOpenChange, order, onSuccess, initialData }: {
   open: boolean;
