@@ -38,6 +38,80 @@ function parseExcel(buffer: Buffer): Record<string, string>[] {
   }
 }
 
+// 兼容多种表头格式
+function normalizeRecord(record: Record<string, string>): Record<string, string> {
+  const normalized: Record<string, string> = {};
+  
+  // 遍历原始记录，尝试匹配各种可能的表头
+  for (const [key, value] of Object.entries(record)) {
+    const k = key.trim();
+    const v = (value || "").toString().trim();
+    
+    // 退款日期 (退款, 日期, 退款日期, 申请日期)
+    if (k === "退款" || k === "日期" || k === "退款日期" || k === "申请日期") {
+      normalized["退款日期"] = v;
+    }
+    // 购货平台 (购货平台, 平台)
+    if (k === "购货平台" || k === "平台") {
+      normalized["购货平台"] = v;
+    }
+    // 订单号/订单编号
+    if (k === "订单号" || k === "订单编号") {
+      normalized["订单编号"] = v;
+    }
+    // 客户姓名 (客户姓名, 姓名)
+    if (k === "客户姓名" || k === "姓名") {
+      normalized["客户姓名"] = v;
+    }
+    // 电话 (电话, 手机, 手机号)
+    if (k === "电话" || k === "手机" || k === "手机号") {
+      normalized["电话"] = v;
+    }
+    // 地址 (地址, 收货地址)
+    if (k === "地址" || k === "收货地址") {
+      normalized["地址"] = v;
+    }
+    // 退款金额/金额/价格
+    if (k === "退款金额" || k === "金额" || k === "价格") {
+      normalized["退款金额"] = v;
+    }
+    // 售后类型 (售后类型, 类型)
+    if (k === "售后类型" || k === "类型") {
+      normalized["售后类型"] = v;
+    }
+    // 售后原因/退货原因/原因
+    if (k === "售后原因" || k === "退货原因" || k === "原因") {
+      normalized["售后原因"] = v;
+    }
+    // 备注
+    if (k === "备注") {
+      normalized["备注"] = v;
+    }
+    // 退回物流单号 (退回物流单号, 物流单号, 快递单号)
+    if (k === "退回物流单号" || k === "物流单号" || k === "快递单号") {
+      normalized["退回物流单号"] = v;
+    }
+    // 到仓日期 (到仓日期, 到仓时间)
+    if (k === "到仓日期" || k === "到仓时间") {
+      normalized["到仓日期"] = v;
+    }
+    // 型号 (型号, 产品型号)
+    if (k === "型号" || k === "产品型号") {
+      normalized["型号"] = v;
+    }
+    // SN码 (SN码, SN, 序列号)
+    if (k === "SN码" || k === "SN" || k === "序列号") {
+      normalized["SN码"] = v;
+    }
+    // 退款状态
+    if (k === "退款状态" || k === "状态") {
+      normalized["退款状态"] = v;
+    }
+  }
+  
+  return normalized;
+}
+
 export async function POST(request: NextRequest) {
   try {
     const formData = await request.formData();
@@ -64,44 +138,71 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ success: false, error: "文件内容为空或格式错误" }, { status: 400 });
     }
 
+    // 规范化所有记录
+    const normalizedRecords = records.map(normalizeRecord);
+
     const now = new Date().toISOString();
     let imported = 0;
+    let skipped = 0;
+    const errors: string[] = [];
 
-    for (const record of records) {
+    for (let i = 0; i < normalizedRecords.length; i++) {
+      const record = normalizedRecords[i];
+      
       // 验证必填字段
-      if (!record["订单编号"]) continue;
+      if (!record["订单编号"]) {
+        skipped++;
+        continue;
+      }
 
-      const order: Record<string, unknown> = {
-        id: uuidv4(),
-        date: record["退款日期"] || now.split("T")[0],
-        refundDate: record["退款日期"] || null,
-        platform: record["购货平台"] || "",
-        orderNo: record["订单编号"] || "",
-        customerName: record["客户姓名"] || "",
-        phone: record["电话"] || "",
-        address: record["地址"] || "",
-        price: record["价格"] || "",
-        refundAmount: record["退款金额"] || "",
-        model: record["型号"] || "",
-        snCode: record["SN码"] || null,
-        afterSalesType: record["售后类型"] || "",
-        returnReason: record["售后原因"] || "",
-        remark: record["备注"] || null,
-        returnLogisticsNo: record["退回物流单号"] || "",
-        arrivalDate: record["到仓日期"] || null,
-        specialNote: record["特殊备注"] || "",
-        defective: record["不良"] || null,
-        refundStatus: "待处理",
-        recorder: "",
-        created_at: now,
-        updated_at: now,
-      };
+      try {
+        const order: Record<string, unknown> = {
+          id: uuidv4(),
+          date: record["退款日期"] || now.split("T")[0],
+          refundDate: record["退款日期"] || null,
+          platform: record["购货平台"] || "",
+          orderNo: record["订单编号"] || "",
+          customerName: record["客户姓名"] || "",
+          phone: record["电话"] || "",
+          address: record["地址"] || "",
+          price: record["退款金额"] || "",
+          refundAmount: record["退款金额"] || "",
+          model: record["型号"] || "",
+          snCode: record["SN码"] || null,
+          afterSalesType: record["售后类型"] || "退货",
+          returnReason: record["售后原因"] || "",
+          remark: record["备注"] || null,
+          returnLogisticsNo: record["退回物流单号"] || "",
+          arrivalDate: record["到仓日期"] || null,
+          specialNote: "",
+          refundStatus: record["退款状态"] || "待处理",
+          defective: null,
+          recorder: "",
+          created_at: now,
+          updated_at: now,
+        };
 
-      const { error } = await insertRecord("return_orders", order);
-      if (!error) imported++;
+        const { error } = await insertRecord("return_orders", order);
+        if (error) {
+          if (errors.length < 5) {
+            errors.push(`第${i + 2}行: ${error}`);
+          }
+        } else {
+          imported++;
+        }
+      } catch (err) {
+        if (errors.length < 5) {
+          errors.push(`第${i + 2}行: ${err instanceof Error ? err.message : "未知错误"}`);
+        }
+      }
     }
 
-    return NextResponse.json({ success: true, imported });
+    return NextResponse.json({ 
+      success: true, 
+      imported,
+      skipped: skipped > 0 ? skipped : undefined,
+      errors: errors.length > 0 ? errors : undefined
+    });
   } catch (error) {
     console.error("Import error:", error);
     return NextResponse.json({ success: false, error: "导入失败" }, { status: 500 });
