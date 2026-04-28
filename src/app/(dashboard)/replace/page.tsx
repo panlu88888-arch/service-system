@@ -463,6 +463,14 @@ export default function ReplacePage() {
         onOpenChange={setImportDialogOpen}
         onImport={handleImportFromAfterSales}
       />
+      <SmartInputDialog
+        open={smartInputOpen}
+        onOpenChange={setSmartInputOpen}
+        onSuccess={handleSmartInputSuccess}
+        apiEndpoint="/api/replace/smart-input"
+        title="补寄换货订单智能录入"
+        successButtonText="保存订单"
+      />
     </div>
   );
 }
@@ -678,13 +686,3 @@ function ReplaceOrderDialog({ open, onOpenChange, order, onSuccess, initialData 
     </Dialog>
   );
 }
-
-// 智能录入对话框
-<SmartInputDialog
-  open={smartInputOpen}
-  onOpenChange={setSmartInputOpen}
-  onSuccess={handleSmartInputSuccess}
-  apiEndpoint="/api/replace/smart-input"
-  title="补寄换货订单智能录入"
-  successButtonText="保存订单"
-/>

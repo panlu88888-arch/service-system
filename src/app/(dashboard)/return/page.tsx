@@ -1029,20 +1029,5 @@ function AddReturnDialog({ open, onOpenChange, onSuccess, initialData }: {
   );
 }
 
-// 从售后订单导入对话框
-<ImportFromAfterSalesDialog
-  open={importDialogOpen}
-  onOpenChange={setImportDialogOpen}
-  onImport={handleImportFromAfterSales}
-/>
-
-{/* 智能录入对话框 */}
-<SmartInputDialog
-  open={smartInputOpen}
-  onOpenChange={setSmartInputOpen}
-  onSuccess={handleSmartInputSuccess}
-  apiEndpoint="/api/return/smart-input"
-  title="退货订单智能录入"
-  successButtonText="保存订单"
-/>
+// 子组件
 
