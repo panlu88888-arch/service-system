@@ -18,6 +18,7 @@ interface AfterSalesOrder {
   model: string | null;
   delivery_time: string | null;
   recorder: string | null;
+  defective: string | null;
   user_id: string | null;
   created_at: string;
   updated_at: string;
@@ -122,6 +123,7 @@ export async function POST(request: NextRequest) {
       model: body.model || "",
       delivery_time: body.deliveryTime || "",
       recorder: body.recorder || "",
+      defective: body.defective || "无",
       user_id: body.userId || null,
       created_at: now,
       updated_at: now,

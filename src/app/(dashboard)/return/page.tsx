@@ -34,11 +34,13 @@ interface ReturnOrder {
   address: string;
   price: string;
   returnReason: string;
+  afterSalesReason: string;
   returnLogisticsNo: string;
   refundAmount: string;
   refundStatus: string;
   specialNote: string;
   model: string;
+  defective: string;
   recorder: string;
   refundDate: string;
   arrivalDate: string;
@@ -628,6 +630,21 @@ export default function ReturnPage() {
         onOpenChange={setEditDialogOpen}
         order={editOrder}
         onSuccess={() => { fetchOrders(); setEditDialogOpen(false); setEditOrder(null); }}
+      />
+      {/* 从售后订单导入对话框 */}
+      <ImportFromAfterSalesDialog
+        open={importDialogOpen}
+        onOpenChange={setImportDialogOpen}
+        onImport={handleImportFromAfterSales}
+      />
+      {/* 智能录入对话框 */}
+      <SmartInputDialog
+        open={smartInputOpen}
+        onOpenChange={setSmartInputOpen}
+        onSuccess={handleSmartInputSuccess}
+        apiEndpoint="/api/return/smart-input"
+        title="退货订单智能录入"
+        successButtonText="保存订单"
       />
     </div>
   );

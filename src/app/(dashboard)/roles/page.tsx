@@ -44,10 +44,6 @@ export default function RolesPage() {
     permissions: [] as string[],
   });
 
-  useEffect(() => {
-    fetchRoles();
-  }, []);
-
   const fetchRoles = async () => {
     try {
       const res = await fetch("/api/roles");
@@ -60,6 +56,10 @@ export default function RolesPage() {
     }
     setLoading(false);
   };
+
+  useEffect(() => {
+    fetchRoles();
+  }, [fetchRoles]);
 
   const handleOpenDialog = (role?: Role) => {
     if (role) {

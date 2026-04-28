@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import {
   Dialog,
   DialogContent,
@@ -55,6 +55,36 @@ export default function SmartInputDialog({
   // 系统当前日期
   const systemDate = new Date().toISOString().split("T")[0];
 
+  // 处理图片文件
+  const handleImageFile = useCallback(async (file: File) => {
+    setUploadingImage(true);
+    const formData = new FormData();
+    formData.append("file", file);
+
+    try {
+      const res = await fetch("/api/upload", {
+        method: "POST",
+        body: formData,
+      });
+      const data = await res.json();
+      if (data.success) {
+        const fullUrl = `${window.location.origin}${data.url}`;
+        setLocalImageUrl(fullUrl);
+        setImageUrl(fullUrl);
+      }
+    } catch (error) {
+      console.error("Upload failed:", error);
+    }
+    setUploadingImage(false);
+  }, []);
+
+  // 文件上传处理
+  const handleFileUpload = useCallback(async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    await handleImageFile(file);
+  }, [handleImageFile]);
+
   // 监听粘贴事件
   useEffect(() => {
     const handlePaste = async (e: ClipboardEvent) => {
@@ -76,7 +106,7 @@ export default function SmartInputDialog({
 
     document.addEventListener("paste", handlePaste);
     return () => document.removeEventListener("paste", handlePaste);
-  }, []);
+  }, [handleImageFile]);
 
   // 重置状态
   useEffect(() => {
@@ -88,36 +118,6 @@ export default function SmartInputDialog({
       setActiveTab("text");
     }
   }, [open]);
-
-  // 处理图片文件
-  const handleImageFile = async (file: File) => {
-    setUploadingImage(true);
-    const formData = new FormData();
-    formData.append("file", file);
-
-    try {
-      const res = await fetch("/api/upload", {
-        method: "POST",
-        body: formData,
-      });
-      const data = await res.json();
-      if (data.success) {
-        const fullUrl = `${window.location.origin}${data.url}`;
-        setLocalImageUrl(fullUrl);
-        setImageUrl(fullUrl);
-      }
-    } catch (error) {
-      console.error("Upload failed:", error);
-    }
-    setUploadingImage(false);
-  };
-
-  // 文件上传处理
-  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    await handleImageFile(file);
-  };
 
   // 拖拽处理
   const handleDragOver = (e: React.DragEvent) => {

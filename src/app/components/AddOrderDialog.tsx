@@ -230,6 +230,7 @@ export default function AddOrderDialog({ open, onOpenChange, onSuccess }: AddOrd
         returnLogisticsNo: "",
         specialNote: "",
         model: "",
+        defective: "无",
         recorder: "",
       });
       setErrors({});

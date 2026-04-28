@@ -28,6 +28,7 @@ interface Order {
   returnLogisticsNo: string;
   specialNote: string;
   model: string;
+  defective: string;
   recorder: string;
 }
 
@@ -245,6 +246,7 @@ export default function EditOrderDialog({ order, onOpenChange, onSuccess }: Edit
         returnLogisticsNo: order.returnLogisticsNo,
         specialNote: order.specialNote,
         model: order.model,
+        defective: order.defective || "无",
         recorder: order.recorder,
       });
       setErrors({});
