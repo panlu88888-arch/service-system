@@ -147,6 +147,7 @@ export function ImportFromAfterSalesDialog({
                   <th className="px-3 py-2 text-left font-medium text-gray-500">订单编号</th>
                   <th className="px-3 py-2 text-left font-medium text-gray-500">客户姓名</th>
                   <th className="px-3 py-2 text-left font-medium text-gray-500">型号</th>
+                  <th className="px-3 py-2 text-left font-medium text-gray-500">副品</th>
                   <th className="px-3 py-2 text-left font-medium text-gray-500">售后类型</th>
                 </tr>
               </thead>
@@ -170,6 +171,7 @@ export function ImportFromAfterSalesDialog({
                     <td className="px-3 py-2 font-medium">{order.orderNo || "-"}</td>
                     <td className="px-3 py-2">{order.customerName || "-"}</td>
                     <td className="px-3 py-2">{order.model || "-"}</td>
+                    <td className="px-3 py-2">{order.defective || "-"}</td>
                     <td className="px-3 py-2">
                       <span className={`px-2 py-0.5 rounded text-xs ${
                         order.afterSalesType === "退货" ? "bg-orange-100 text-orange-700" :
