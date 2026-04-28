@@ -62,6 +62,7 @@ export default function AfterSalesPage() {
   const [addOrderOpen, setAddOrderOpen] = useState(false);
   const [editOrder, setEditOrder] = useState<Order | null>(null);
   const [importing, setImporting] = useState(false);
+  const [batchDeleting, setBatchDeleting] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const importProgress = useRef({ current: 0, total: 1 });
 
@@ -106,16 +107,26 @@ export default function AfterSalesPage() {
     if (selectedRows.size === 0) return;
     if (!confirm(`确定要删除选中的 ${selectedRows.size} 条订单吗？`)) return;
     
-    // 顺序执行删除，确保每个请求完成后再执行下一个
-    const ids = Array.from(selectedRows);
-    for (const id of ids) {
-      await fetch(`/api/after-sales/${id}`, { method: "DELETE" });
+    setBatchDeleting(true);
+    try {
+      const ids = Array.from(selectedRows);
+      const res = await fetch("/api/after-sales/batch-delete", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ids }),
+      });
+      const data = await res.json();
+      
+      if (data.success) {
+        setSelectedRows(new Set());
+        setOrders([]);
+        await fetchOrders();
+      } else {
+        alert(data.error || "删除失败");
+      }
+    } finally {
+      setBatchDeleting(false);
     }
-    
-    setSelectedRows(new Set());
-    // 删除完成后重新获取数据
-    setOrders([]); // 先清空当前数据
-    await fetchOrders(); // 再重新获取
   };
 
   const handleExport = async () => {
@@ -404,10 +415,11 @@ export default function AfterSalesPage() {
                 variant="ghost"
                 size="sm"
                 onClick={handleBatchDelete}
+                disabled={batchDeleting}
                 className="text-red-600 hover:text-red-700 hover:bg-red-50 ml-2"
               >
                 <Trash2 className="w-4 h-4 mr-1" />
-                批量删除({selectedRows.size})
+                {batchDeleting ? "删除中..." : `批量删除(${selectedRows.size})`}
               </Button>
             )}
           </div>
