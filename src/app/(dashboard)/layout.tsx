@@ -82,10 +82,25 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
     { href: "/return", label: "退货订单管理", icon: "📦" },
     { href: "/replace", label: "补寄换货管理", icon: "🔄" },
     ...(user?.role?.name === "admin" ? [
-      { href: "/settings", label: "系统设置", icon: "⚙️" },
+      { 
+        href: "/settings", 
+        label: "系统设置", 
+        icon: "⚙️",
+        children: [
+          { href: "/settings", label: "基础配置", icon: "📝" },
+          { href: "/settings/reasons", label: "售后原因", icon: "📋" },
+          { href: "/settings/models", label: "产品型号", icon: "📱" },
+        ]
+      },
       { href: "/roles", label: "角色管理", icon: "👥" },
     ] : []),
   ];
+
+  // 检查是否在子菜单激活
+  const isInSubMenu = (item: typeof navItems[0]) => {
+    if (!item.children) return pathname === item.href;
+    return item.children.some(child => pathname === child.href);
+  };
 
   return (
     <div className="min-h-screen flex bg-gray-50">
@@ -104,16 +119,54 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
         </div>
 
         {/* Navigation */}
-        <nav className="flex-1 py-3">
+        <nav className="flex-1 py-3 overflow-y-auto">
           {navItems.map((item) => {
             const isActive = pathname === item.href;
+            const hasChildren = item.children && item.children.length > 0;
+            const isSubActive = hasChildren && isInSubMenu(item);
+
+            if (hasChildren && sidebarOpen) {
+              return (
+                <div key={item.href}>
+                  <Link
+                    href={item.href}
+                    className={`flex items-center mx-2 my-0.5 px-3 py-2.5 rounded-lg transition-colors ${
+                      isSubActive
+                        ? "bg-blue-50 text-blue-600 font-medium"
+                        : "text-gray-600 hover:bg-gray-50 hover:text-gray-900"
+                    }`}
+                  >
+                    <span className="text-lg">{item.icon}</span>
+                    <span className="ml-3 text-sm">{item.label}</span>
+                  </Link>
+                  {/* 子菜单 */}
+                  <div className="ml-4">
+                    {item.children!.map((child) => (
+                      <Link
+                        key={child.href}
+                        href={child.href}
+                        className={`flex items-center mx-2 my-0.5 px-3 py-2 rounded-lg transition-colors text-sm ${
+                          pathname === child.href
+                            ? "bg-blue-50 text-blue-600 font-medium"
+                            : "text-gray-500 hover:bg-gray-50 hover:text-gray-900"
+                        }`}
+                      >
+                        <span className="text-base mr-2">{child.icon}</span>
+                        {child.label}
+                      </Link>
+                    ))}
+                  </div>
+                </div>
+              );
+            }
+
             return (
               <Link
                 key={item.href}
                 href={item.href}
                 className={`flex items-center mx-2 my-0.5 px-3 py-2.5 rounded-lg transition-colors ${
-                  isActive 
-                    ? "bg-blue-50 text-blue-600 font-medium" 
+                  isActive
+                    ? "bg-blue-50 text-blue-600 font-medium"
                     : "text-gray-600 hover:bg-gray-50 hover:text-gray-900"
                 }`}
               >

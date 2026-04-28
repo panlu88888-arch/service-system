@@ -1,30 +1,27 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Plus, Trash2, Save, Settings } from "lucide-react";
+import { Plus, Trash2, Save, Settings, ChevronRight, List, Tag, Package } from "lucide-react";
 
 interface ConfigData {
   platforms: string[];
   afterSalesTypes: string[];
-  afterSalesReasons: string[];
-  models: string[];
-  defectives: string[];
 }
 
 export default function SettingsPage() {
   const [config, setConfig] = useState<ConfigData>({
     platforms: [],
     afterSalesTypes: [],
-    afterSalesReasons: [],
-    models: [],
-    defectives: []
   });
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<{ type: "success" | "error"; text: string } | null>(null);
+  const pathname = usePathname();
 
   useEffect(() => {
     fetchConfig();
@@ -35,7 +32,10 @@ export default function SettingsPage() {
       const res = await fetch("/api/config");
       const data = await res.json();
       if (data.success) {
-        setConfig(data.data);
+        setConfig({
+          platforms: data.data.platforms || [],
+          afterSalesTypes: data.data.afterSalesTypes || [],
+        });
       }
     } catch (error) {
       console.error("Failed to fetch config:", error);
@@ -56,7 +56,6 @@ export default function SettingsPage() {
       const data = await res.json();
       if (data.success) {
         setMessage({ type: "success", text: "配置保存成功！" });
-        // 刷新页面以应用新配置
         setTimeout(() => window.location.reload(), 1000);
       } else {
         setMessage({ type: "error", text: data.error || "保存失败" });
@@ -198,115 +197,36 @@ export default function SettingsPage() {
             </CardContent>
           </Card>
 
-          {/* 售后原因 */}
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-base font-medium">售后原因</CardTitle>
-              <p className="text-sm text-gray-500">客户申请售后的原因</p>
-            </CardHeader>
-            <CardContent>
-              <div className="space-y-2">
-                {config.afterSalesReasons.map((item, index) => (
-                  <div key={index} className="flex items-center gap-2">
-                    <Input
-                      value={item}
-                      onChange={(e) => updateItem("afterSalesReasons", index, e.target.value)}
-                      placeholder="售后原因"
-                    />
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => removeItem("afterSalesReasons", index)}
-                      className="text-red-500 hover:text-red-700 hover:bg-red-50"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </Button>
-                  </div>
-                ))}
-              </div>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => addItem("afterSalesReasons")}
-                className="mt-3"
-              >
-                <Plus className="w-4 h-4 mr-1" /> 添加原因
-              </Button>
-            </CardContent>
+          {/* 售后原因 - 跳转到二级页面 */}
+          <Card className="cursor-pointer hover:shadow-lg transition-shadow">
+            <Link href="/settings/reasons">
+              <CardHeader className="flex flex-row items-center justify-between">
+                <div>
+                  <CardTitle className="text-base font-medium">售后原因</CardTitle>
+                  <p className="text-sm text-gray-500">客户申请售后的原因</p>
+                </div>
+                <div className="flex items-center gap-2 text-blue-600">
+                  <span className="text-sm">管理</span>
+                  <ChevronRight className="w-5 h-5" />
+                </div>
+              </CardHeader>
+            </Link>
           </Card>
 
-          {/* 产品型号 */}
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-base font-medium">产品型号</CardTitle>
-              <p className="text-sm text-gray-500">商品的产品型号选项</p>
-            </CardHeader>
-            <CardContent>
-              <div className="space-y-2">
-                {config.models.map((item, index) => (
-                  <div key={index} className="flex items-center gap-2">
-                    <Input
-                      value={item}
-                      onChange={(e) => updateItem("models", index, e.target.value)}
-                      placeholder="产品型号"
-                    />
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => removeItem("models", index)}
-                      className="text-red-500 hover:text-red-700 hover:bg-red-50"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </Button>
-                  </div>
-                ))}
-              </div>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => addItem("models")}
-                className="mt-3"
-              >
-                <Plus className="w-4 h-4 mr-1" /> 添加型号
-              </Button>
-            </CardContent>
-          </Card>
-
-          {/* 不良选项 */}
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-base font-medium">不良选项</CardTitle>
-              <p className="text-sm text-gray-500">退货产品是否为不良品的选项</p>
-            </CardHeader>
-            <CardContent>
-              <div className="space-y-2">
-                {config.defectives.map((item, index) => (
-                  <div key={index} className="flex items-center gap-2">
-                    <Input
-                      value={item}
-                      onChange={(e) => updateItem("defectives", index, e.target.value)}
-                      placeholder="不良选项"
-                    />
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => removeItem("defectives", index)}
-                      className="text-red-500 hover:text-red-700 hover:bg-red-50"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </Button>
-                  </div>
-                ))}
-              </div>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => addItem("defectives")}
-                className="mt-3"
-              >
-                <Plus className="w-4 h-4 mr-1" /> 添加选项
-              </Button>
-            </CardContent>
+          {/* 产品型号 - 跳转到二级页面 */}
+          <Card className="cursor-pointer hover:shadow-lg transition-shadow">
+            <Link href="/settings/models">
+              <CardHeader className="flex flex-row items-center justify-between">
+                <div>
+                  <CardTitle className="text-base font-medium">产品型号</CardTitle>
+                  <p className="text-sm text-gray-500">商品的产品型号选项</p>
+                </div>
+                <div className="flex items-center gap-2 text-blue-600">
+                  <span className="text-sm">管理</span>
+                  <ChevronRight className="w-5 h-5" />
+                </div>
+              </CardHeader>
+            </Link>
           </Card>
         </div>
 

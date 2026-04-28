@@ -10,7 +10,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Loader2, Search, X } from "lucide-react";
-import { platforms, afterSalesTypes, modelOptions, defectiveOptions, afterSalesReasonOptions, formatPrice, getOptions } from "@/config/options";
+import { platforms, afterSalesTypes, modelOptions, defectiveOptions, afterSalesReasonOptions, formatPrice } from "@/config/options";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { DefectiveSelect } from "@/components/ui/defective-select";
 import { ModelSelect } from "@/components/ui/model-select";
