@@ -163,7 +163,9 @@ export async function POST(request: NextRequest) {
         // 使用小写下划线格式与数据库 schema 匹配
         const order: Record<string, unknown> = {
           id: uuidv4(),
+          // 退款日期保存到 date 和 refund_date 两个字段
           date: record["退款日期"] || now.split("T")[0],
+          refund_date: record["退款日期"] || null,
           platform: record["购货平台"] || "",
           order_no: record["订单编号"] || "",
           customer_name: record["客户姓名"] || "",
