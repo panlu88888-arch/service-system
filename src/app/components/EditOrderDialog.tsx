@@ -10,11 +10,11 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Loader2, Search, X } from "lucide-react";
-import { platforms, afterSalesTypes, defectiveOptions, afterSalesReasonOptions, formatPrice } from "@/config/options";
+import { platforms, afterSalesTypes, defectiveOptions, formatPrice } from "@/config/options";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { DefectiveSelect } from "@/components/ui/defective-select";
 import { ModelSelect } from "@/components/ui/model-select";
-import { CategorySelect } from "@/components/ui/category-select";
+import { ReasonSelect } from "@/components/ui/reason-select";
 import { useConfig } from "@/contexts/config-context";
 
 interface Order {
@@ -49,6 +49,16 @@ export default function EditOrderDialog({ order, onOpenChange, onSuccess }: Edit
 
   // 将 config.models 转换为 ModelSelect 需要的格式
   const modelOptions = config?.models?.map(item => ({
+    label: item.name,
+    value: item.name,
+    children: item.children?.map(child => ({
+      label: child,
+      value: child
+    }))
+  })) || [];
+
+  // 将 config.afterSalesReasons 转换为 ReasonSelect 需要的格式
+  const reasonOptions = config?.afterSalesReasons?.map(item => ({
     label: item.name,
     value: item.name,
     children: item.children?.map(child => ({
@@ -184,10 +194,10 @@ export default function EditOrderDialog({ order, onOpenChange, onSuccess }: Edit
                     placeholder="选择副品"
                   />
                 ) : field.key === "afterSalesReason" ? (
-                  <CategorySelect
+                  <ReasonSelect
                     value={formData[field.key] || ""}
                     onChange={(val) => setFormData((prev) => ({ ...prev, [field.key!]: val }))}
-                    options={afterSalesReasonOptions}
+                    options={reasonOptions}
                     placeholder="选择售后原因"
                   />
                 ) : field.key === "price" ? (

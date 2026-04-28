@@ -5,23 +5,20 @@ import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { ArrowLeft, Plus, Trash2, Save, List, BarChart3 } from "lucide-react";
+import { ArrowLeft, Plus, Trash2, Save, List, ChevronDown, ChevronRight } from "lucide-react";
 
-interface ReasonUsage {
-  reason: string;
-  afterSalesCount: number;
-  returnCount: number;
-  replaceCount: number;
-  total: number;
+interface ReasonItem {
+  name: string;
+  children: string[];
 }
 
 export default function ReasonsPage() {
   const router = useRouter();
-  const [reasons, setReasons] = useState<string[]>([]);
-  const [usage, setUsage] = useState<ReasonUsage[]>([]);
+  const [reasons, setReasons] = useState<ReasonItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<{ type: "success" | "error"; text: string } | null>(null);
+  const [expandedItems, setExpandedItems] = useState<Set<number>>(new Set([0]));
 
   useEffect(() => {
     fetchData();
@@ -29,73 +26,24 @@ export default function ReasonsPage() {
 
   const fetchData = async () => {
     try {
-      // 获取配置的原因列表
       const configRes = await fetch("/api/config");
       const configData = await configRes.json();
-      if (configData.success) {
-        setReasons(configData.data.afterSalesReasons || []);
+      if (configRes.ok && configData.data?.afterSalesReasons) {
+        // 兼容旧数据格式
+        const rawReasons = configData.data.afterSalesReasons;
+        if (rawReasons.length > 0 && typeof rawReasons[0] === 'string') {
+          // 旧格式：直接是字符串数组，转为新格式
+          const newReasons: ReasonItem[] = (rawReasons as string[]).map(name => ({ name, children: [] }));
+          setReasons(newReasons.length > 0 ? newReasons : [{ name: "", children: [] }]);
+        } else {
+          setReasons(rawReasons as ReasonItem[]);
+        }
+      } else {
+        setReasons([{ name: "", children: [] }]);
       }
-
-      // 获取各订单表中售后原因的使用情况
-      const [afterSalesRes, returnRes, replaceRes] = await Promise.all([
-        fetch("/api/after-sales?pageSize=1000"),
-        fetch("/api/return?pageSize=1000"),
-        fetch("/api/replace?pageSize=1000")
-      ]);
-
-      const afterSalesData = await afterSalesRes.json();
-      const returnData = await returnRes.json();
-      const replaceData = await replaceRes.json();
-
-      // 统计各原因的使用次数
-      const usageMap: Record<string, { afterSales: number; return: number; replace: number }> = {};
-
-      // 售后订单
-      (afterSalesData.data || []).forEach((item: Record<string, string>) => {
-        const reason = item.afterSalesReason || item.afterSales_reason || "";
-        if (reason) {
-          if (!usageMap[reason]) {
-            usageMap[reason] = { afterSales: 0, return: 0, replace: 0 };
-          }
-          usageMap[reason].afterSales++;
-        }
-      });
-
-      // 退货订单
-      (returnData.data || []).forEach((item: Record<string, string>) => {
-        const reason = item.returnReason || item.return_reason || "";
-        if (reason) {
-          if (!usageMap[reason]) {
-            usageMap[reason] = { afterSales: 0, return: 0, replace: 0 };
-          }
-          usageMap[reason].return++;
-        }
-      });
-
-      // 换货订单
-      (replaceData.data || []).forEach((item: Record<string, string>) => {
-        const reason = item.afterSalesReason || item.afterSales_reason || "";
-        if (reason) {
-          if (!usageMap[reason]) {
-            usageMap[reason] = { afterSales: 0, return: 0, replace: 0 };
-          }
-          usageMap[reason].replace++;
-        }
-      });
-
-      // 转换为数组并排序
-      const usageList: ReasonUsage[] = Object.entries(usageMap).map(([reason, counts]) => ({
-        reason,
-        afterSalesCount: counts.afterSales,
-        returnCount: counts.return,
-        replaceCount: counts.replace,
-        total: counts.afterSales + counts.return + counts.replace
-      })).sort((a, b) => b.total - a.total);
-
-      setUsage(usageList);
-
     } catch (error) {
       console.error("Failed to fetch data:", error);
+      setReasons([{ name: "", children: [] }]);
     } finally {
       setLoading(false);
     }
@@ -105,12 +53,14 @@ export default function ReasonsPage() {
     setSaving(true);
     setMessage(null);
     try {
+      // 过滤掉空名称的项
+      const filteredReasons = reasons.filter(r => r.name.trim() !== "");
       const res = await fetch("/api/config", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           config: {
-            afterSalesReasons: reasons
+            afterSalesReasons: filteredReasons
           }
         })
       });
@@ -128,18 +78,57 @@ export default function ReasonsPage() {
     }
   };
 
-  const addItem = () => {
-    setReasons([...reasons, ""]);
+  // 添加新售后原因（主分类）
+  const addReason = () => {
+    const newIndex = reasons.length;
+    setReasons([...reasons, { name: "", children: [] }]);
+    setExpandedItems(new Set([...expandedItems, newIndex]));
   };
 
-  const updateItem = (index: number, value: string) => {
+  // 更新售后原因名称
+  const updateReasonName = (index: number, value: string) => {
     const newItems = [...reasons];
-    newItems[index] = value;
+    newItems[index].name = value;
     setReasons(newItems);
   };
 
-  const removeItem = (index: number) => {
+  // 删除售后原因（包含所有子选项）
+  const removeReason = (index: number) => {
     setReasons(reasons.filter((_, i) => i !== index));
+  };
+
+  // 展开/折叠
+  const toggleExpand = (index: number) => {
+    const newExpanded = new Set(expandedItems);
+    if (newExpanded.has(index)) {
+      newExpanded.delete(index);
+    } else {
+      newExpanded.add(index);
+    }
+    setExpandedItems(newExpanded);
+  };
+
+  // 添加子选项
+  const addChild = (parentIndex: number) => {
+    const newItems = [...reasons];
+    newItems[parentIndex].children.push("");
+    setReasons(newItems);
+    // 自动展开父级
+    setExpandedItems(new Set([...expandedItems, parentIndex]));
+  };
+
+  // 更新子选项
+  const updateChild = (parentIndex: number, childIndex: number, value: string) => {
+    const newItems = [...reasons];
+    newItems[parentIndex].children[childIndex] = value;
+    setReasons(newItems);
+  };
+
+  // 删除子选项
+  const removeChild = (parentIndex: number, childIndex: number) => {
+    const newItems = [...reasons];
+    newItems[parentIndex].children = newItems[parentIndex].children.filter((_, i) => i !== childIndex);
+    setReasons(newItems);
   };
 
   if (loading) {
@@ -178,87 +167,111 @@ export default function ReasonsPage() {
         </div>
       </div>
 
-      <div className="p-6 max-w-6xl mx-auto">
+      <div className="p-6 max-w-3xl mx-auto">
         {message && (
           <div className={`mb-4 p-4 rounded-lg ${message.type === "success" ? "bg-green-100 text-green-800" : "bg-red-100 text-red-800"}`}>
             {message.text}
           </div>
         )}
 
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          {/* 售后原因配置 */}
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-base font-medium">售后原因列表</CardTitle>
-              <p className="text-sm text-gray-500">客户申请售后的原因选项</p>
-            </CardHeader>
-            <CardContent>
-              <div className="space-y-2">
-                {reasons.map((item, index) => (
-                  <div key={index} className="flex items-center gap-2">
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base font-medium">售后原因列表</CardTitle>
+            <p className="text-sm text-gray-500">支持多级分类，如：质量问题 &gt; 损坏、功能异常</p>
+          </CardHeader>
+          <CardContent>
+            <div className="space-y-4">
+              {reasons.map((reason, reasonIndex) => (
+                <div key={reasonIndex} className="border border-gray-200 rounded-lg p-4 bg-gray-50">
+                  {/* 售后原因行（主分类） */}
+                  <div className="flex items-center gap-2 mb-2">
+                    <button
+                      onClick={() => toggleExpand(reasonIndex)}
+                      className="p-1 hover:bg-gray-200 rounded transition-colors"
+                    >
+                      {expandedItems.has(reasonIndex) ? (
+                        <ChevronDown className="w-4 h-4 text-gray-500" />
+                      ) : (
+                        <ChevronRight className="w-4 h-4 text-gray-500" />
+                      )}
+                    </button>
                     <Input
-                      value={item}
-                      onChange={(e) => updateItem(index, e.target.value)}
-                      placeholder="售后原因"
+                      value={reason.name}
+                      onChange={(e) => updateReasonName(reasonIndex, e.target.value)}
+                      placeholder="售后原因，如：质量问题、七天无理由"
+                      className="flex-1"
                     />
                     <Button
                       variant="ghost"
                       size="sm"
-                      onClick={() => removeItem(index)}
+                      onClick={() => addChild(reasonIndex)}
+                      className="text-blue-600 hover:text-blue-700 hover:bg-blue-50"
+                      title="添加子选项"
+                    >
+                      <Plus className="w-4 h-4" />
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => removeReason(reasonIndex)}
                       className="text-red-500 hover:text-red-700 hover:bg-red-50"
+                      title="删除原因"
                     >
                       <Trash2 className="w-4 h-4" />
                     </Button>
                   </div>
-                ))}
-              </div>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={addItem}
-                className="mt-3"
-              >
-                <Plus className="w-4 h-4 mr-1" /> 添加原因
-              </Button>
-            </CardContent>
-          </Card>
 
-          {/* 使用统计 */}
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-base font-medium flex items-center gap-2">
-                <BarChart3 className="w-5 h-5" />
-                系统已有数据统计
-              </CardTitle>
-              <p className="text-sm text-gray-500">当前系统中各售后原因的使用次数</p>
-            </CardHeader>
-            <CardContent>
-              {usage.length === 0 ? (
-                <div className="text-center py-8 text-gray-500">
-                  暂无数据
-                </div>
-              ) : (
-                <div className="space-y-3">
-                  {usage.map((item, index) => (
-                    <div key={index} className="border-b border-gray-100 pb-2">
-                      <div className="flex items-center justify-between mb-1">
-                        <span className="font-medium text-gray-800">{item.reason}</span>
-                        <span className="text-sm bg-blue-100 text-blue-600 px-2 py-0.5 rounded">
-                          共 {item.total} 次
-                        </span>
-                      </div>
-                      <div className="flex gap-4 text-xs text-gray-500">
-                        <span>售后订单: {item.afterSalesCount}</span>
-                        <span>退货订单: {item.returnCount}</span>
-                        <span>换货订单: {item.replaceCount}</span>
-                      </div>
+                  {/* 子选项 */}
+                  {expandedItems.has(reasonIndex) && reason.children.length > 0 && (
+                    <div className="ml-6 mt-3 space-y-2 border-l-2 border-blue-200 pl-4">
+                      {reason.children.map((child, childIndex) => (
+                        <div key={childIndex} className="flex items-center gap-2">
+                          <div className="w-2 h-2 rounded-full bg-blue-300"></div>
+                          <Input
+                            value={child}
+                            onChange={(e) => updateChild(reasonIndex, childIndex, e.target.value)}
+                            placeholder="子选项，如：损坏、褪色"
+                            className="flex-1"
+                          />
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => removeChild(reasonIndex, childIndex)}
+                            className="text-red-500 hover:text-red-700 hover:bg-red-50"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </Button>
+                        </div>
+                      ))}
                     </div>
-                  ))}
+                  )}
+
+                  {/* 添加子选项提示 */}
+                  {expandedItems.has(reasonIndex) && reason.children.length === 0 && (
+                    <div className="ml-6 mt-2">
+                      <button
+                        onClick={() => addChild(reasonIndex)}
+                        className="text-sm text-gray-400 hover:text-blue-600 flex items-center gap-1"
+                      >
+                        <Plus className="w-3 h-3" />
+                        添加子选项（如具体原因）
+                      </button>
+                    </div>
+                  )}
                 </div>
-              )}
-            </CardContent>
-          </Card>
-        </div>
+              ))}
+            </div>
+
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={addReason}
+              className="mt-4"
+            >
+              <Plus className="w-4 h-4 mr-1" /> 添加售后原因
+            </Button>
+          </CardContent>
+        </Card>
       </div>
     </div>
   );

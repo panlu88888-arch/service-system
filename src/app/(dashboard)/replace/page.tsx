@@ -21,8 +21,8 @@ import {
 import { ImportFromAfterSalesDialog } from "@/components/ui/import-from-after-sales-dialog";
 import SmartInputDialog from "@/components/ui/smart-input-dialog";
 import { CopyableCell } from "@/components/ui/copyable-cell";
-import { CategorySelect } from "@/components/ui/category-select";
-import { afterSalesReasonOptions } from "@/config/options";
+import { ReasonSelect } from "@/components/ui/reason-select";
+import { useConfig } from "@/contexts/config-context";
 import { AfterSalesOrder } from "@/types";
 
 // 时间工具函数
@@ -85,6 +85,7 @@ const platforms = ["天猫", "京东POP", "京东自营", "抖音", "抖音企�
 const afterSalesTypes = ["换货", "补寄", "维修", "赠送"];
 
 export default function ReplacePage() {
+  const { config } = useConfig();
   const [orders, setOrders] = useState<ReplaceOrder[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchInput, setSearchInput] = useState("");
@@ -103,6 +104,16 @@ export default function ReplacePage() {
   const [activePlatformTab, setActivePlatformTab] = useState("all");
   const [timeRange, setTimeRange] = useState("today");
   const [showDatePickers, setShowDatePickers] = useState(false);
+
+  // 将 config.afterSalesReasons 转换为 ReasonSelect 需要的格式
+  const reasonOptions = config?.afterSalesReasons?.map(item => ({
+    label: item.name,
+    value: item.name,
+    children: item.children?.map(child => ({
+      label: child,
+      value: child
+    }))
+  })) || [];
 
   // 初始化默认时间范围
   useEffect(() => {
@@ -881,10 +892,10 @@ function ReplaceOrderDialog({ open, onOpenChange, order, onSuccess, initialData 
           </div>
           <div>
             <label className="text-sm font-medium text-gray-700">售后原因</label>
-            <CategorySelect
+            <ReasonSelect
               value={formData.afterSalesReason || ""}
               onChange={(val) => setFormData({ ...formData, afterSalesReason: val })}
-              options={afterSalesReasonOptions}
+              options={reasonOptions}
               placeholder="选择或输入售后原因"
             />
           </div>

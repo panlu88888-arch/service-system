@@ -7,10 +7,15 @@ interface ModelItem {
   children: string[];
 }
 
+interface ReasonItem {
+  name: string;
+  children: string[];
+}
+
 interface ConfigData {
   platforms: string[];
   afterSalesTypes: string[];
-  afterSalesReasons: string[];
+  afterSalesReasons: ReasonItem[];
   models: ModelItem[];
   defectives: string[];
 }
@@ -36,8 +41,11 @@ const defaultConfig: ConfigData = {
   ],
   afterSalesTypes: ["退款", "换货", "维修", "拒收退回"],
   afterSalesReasons: [
-    "七天无理由", "质量问题", "发错货", "损坏", "不想要了",
-    "未收到货", "功能异常", "其他"
+    { name: "七天无理由", children: [] },
+    { name: "质量问题", children: ["损坏", "功能异常", "外观瑕疵"] },
+    { name: "发错货", children: ["型号错误", "颜色错误", "数量错误"] },
+    { name: "物流问题", children: ["未收到货", "物流延迟"] },
+    { name: "其他", children: [] }
   ],
   models: [
     { name: "单键盘", children: ["黑色", "白色"] },

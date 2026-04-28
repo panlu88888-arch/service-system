@@ -22,8 +22,8 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ImportFromAfterSalesDialog } from "@/components/ui/import-from-after-sales-dialog";
 import SmartInputDialog from "@/components/ui/smart-input-dialog";
 import { CopyableCell } from "@/components/ui/copyable-cell";
-import { CategorySelect } from "@/components/ui/category-select";
-import { afterSalesReasonOptions } from "@/config/options";
+import { ReasonSelect } from "@/components/ui/reason-select";
+import { ModelSelect } from "@/components/ui/model-select";
 import { useConfig } from "@/contexts/config-context";
 import { AfterSalesOrder } from "@/types";
 
@@ -118,6 +118,16 @@ export default function ReturnPage() {
 
   // 将 config.models 转换为 ModelSelect 需要的格式
   const modelOptions = config?.models?.map(item => ({
+    label: item.name,
+    value: item.name,
+    children: item.children?.map(child => ({
+      label: child,
+      value: child
+    }))
+  })) || [];
+
+  // 将 config.afterSalesReasons 转换为 ReasonSelect 需要的格式
+  const reasonOptions = config?.afterSalesReasons?.map(item => ({
     label: item.name,
     value: item.name,
     children: item.children?.map(child => ({
@@ -805,11 +815,32 @@ function ReturnOrderDialog({ open, onOpenChange, order, onSuccess, initialData }
   onSuccess: () => void;
   initialData?: ReturnOrderFormData;
 }) {
+  const { config } = useConfig();
   const [formData, setFormData] = useState<Record<string, string>>({
     date: new Date().toISOString().split("T")[0],
     refundStatus: "待处理",
   });
   const [saving, setSaving] = useState(false);
+
+  // 将 config.afterSalesReasons 转换为 ReasonSelect 需要的格式
+  const reasonOptions = config?.afterSalesReasons?.map(item => ({
+    label: item.name,
+    value: item.name,
+    children: item.children?.map(child => ({
+      label: child,
+      value: child
+    }))
+  })) || [];
+
+  // 将 config.models 转换为 ModelSelect 需要的格式
+  const modelOptions = config?.models?.map(item => ({
+    label: item.name,
+    value: item.name,
+    children: item.children?.map(child => ({
+      label: child,
+      value: child
+    }))
+  })) || [];
 
   useEffect(() => {
     if (order) {
@@ -1021,10 +1052,10 @@ function ReturnOrderDialog({ open, onOpenChange, order, onSuccess, initialData }
           </div>
           <div>
             <label className="text-sm font-medium text-gray-700">售后原因</label>
-            <CategorySelect
+            <ReasonSelect
               value={formData.returnReason || ""}
               onChange={(val) => setFormData({ ...formData, returnReason: val })}
-              options={afterSalesReasonOptions}
+              options={reasonOptions}
               placeholder="选择或输入售后原因"
             />
           </div>
@@ -1065,8 +1096,29 @@ function AddReturnDialog({ open, onOpenChange, onSuccess, initialData }: {
   onSuccess: () => void;
   initialData?: ReturnOrder;
 }) {
+  const { config } = useConfig();
   const [formData, setFormData] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
+
+  // 将 config.afterSalesReasons 转换为 ReasonSelect 需要的格式
+  const reasonOptions = config?.afterSalesReasons?.map(item => ({
+    label: item.name,
+    value: item.name,
+    children: item.children?.map(child => ({
+      label: child,
+      value: child
+    }))
+  })) || [];
+
+  // 将 config.models 转换为 ModelSelect 需要的格式
+  const modelOptions = config?.models?.map(item => ({
+    label: item.name,
+    value: item.name,
+    children: item.children?.map(child => ({
+      label: child,
+      value: child
+    }))
+  })) || [];
 
   useEffect(() => {
     if (open) {
@@ -1171,10 +1223,10 @@ function AddReturnDialog({ open, onOpenChange, onSuccess, initialData }: {
             </div>
             <div>
               <label className="text-sm font-medium text-gray-700">退货原因</label>
-              <CategorySelect
+              <ReasonSelect
                 value={formData.returnReason || ""}
                 onChange={(val) => setFormData({ ...formData, returnReason: val })}
-                options={afterSalesReasonOptions}
+                options={reasonOptions}
                 placeholder="选择或输入退货原因"
               />
             </div>
@@ -1194,7 +1246,7 @@ function AddReturnDialog({ open, onOpenChange, onSuccess, initialData }: {
             </div>
             <div>
               <label className="text-sm font-medium text-gray-700">产品型号</label>
-              <CategorySelect
+              <ModelSelect
                 value={formData.model || ""}
                 onChange={(value) => setFormData({ ...formData, model: value })}
                 options={modelOptions}
