@@ -199,3 +199,39 @@ export const modelValues = [
 
 // 兼容旧接口
 export const models = modelValues;
+
+// 默认配置
+const defaultConfig = {
+  platforms: [
+    "天猫", "京东POP", "京东自营", "抖音", "抖音企业店", "拼多多视感店",
+    "拼多多旗舰店", "小红书", "快手", "得物格势", "得物视感", "B站",
+    "视频号格势店", "视频号视感店", "闲鱼", "荣耀", "有品", "微信商店"
+  ],
+  afterSalesTypes: ["退款", "换货", "维修", "拒收退回"],
+  afterSalesReasons: [
+    "七天无理由", "质量问题", "发错货", "损坏", "不想要了",
+    "未收到货", "功能异常", "其他"
+  ],
+  models: modelValues,
+  defectives: ["是", "否"]
+};
+
+// 获取动态配置
+export async function getOptions() {
+  try {
+    const res = await fetch("/api/config", { cache: "no-store" });
+    const data = await res.json();
+    if (data.success) {
+      return {
+        platforms: data.data.platforms?.length > 0 ? data.data.platforms : defaultConfig.platforms,
+        afterSalesTypes: data.data.afterSalesTypes?.length > 0 ? data.data.afterSalesTypes : defaultConfig.afterSalesTypes,
+        models: data.data.models?.length > 0 ? data.data.models : defaultConfig.models,
+        defectives: data.data.defectives?.length > 0 ? data.data.defectives : defaultConfig.defectives,
+        afterSalesReasons: data.data.afterSalesReasons?.length > 0 ? data.data.afterSalesReasons : defaultConfig.afterSalesReasons
+      };
+    }
+  } catch (error) {
+    console.error("Failed to fetch options:", error);
+  }
+  return defaultConfig;
+}

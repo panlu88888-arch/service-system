@@ -1,0 +1,86 @@
+"use client";
+
+import { createContext, useContext, useState, useEffect, ReactNode } from "react";
+
+interface ConfigData {
+  platforms: string[];
+  afterSalesTypes: string[];
+  afterSalesReasons: string[];
+  models: string[];
+  defectives: string[];
+}
+
+interface ConfigContextType {
+  config: ConfigData | null;
+  loading: boolean;
+  refresh: () => void;
+}
+
+const ConfigContext = createContext<ConfigContextType>({
+  config: null,
+  loading: true,
+  refresh: () => {},
+});
+
+// 默认配置
+const defaultConfig: ConfigData = {
+  platforms: [
+    "天猫", "京东POP", "京东自营", "抖音", "抖音企业店", "拼多多视感店",
+    "拼多多旗舰店", "小红书", "快手", "得物格势", "得物视感", "B站",
+    "视频号格势店", "视频号视感店", "闲鱼", "荣耀", "有品", "微信商店"
+  ],
+  afterSalesTypes: ["退款", "换货", "维修", "拒收退回"],
+  afterSalesReasons: [
+    "七天无理由", "质量问题", "发错货", "损坏", "不想要了",
+    "未收到货", "功能异常", "其他"
+  ],
+  models: [
+    "单键盘-黑色", "单键盘-白色", "单键盘+音箱-黑色", "单键盘+音箱-白色",
+    "双键盘-黑色", "双键盘-白色", "双键盘+音箱-黑色", "双键盘+音箱-白色",
+    "一代基础款", "一代全家福", "M1系列"
+  ],
+  defectives: ["是", "否"]
+};
+
+export function ConfigProvider({ children }: { children: ReactNode }) {
+  const [config, setConfig] = useState<ConfigData | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  const fetchConfig = async () => {
+    try {
+      const res = await fetch("/api/config");
+      const data = await res.json();
+      if (data.success) {
+        setConfig(data.data);
+      } else {
+        setConfig(defaultConfig);
+      }
+    } catch (error) {
+      console.error("Failed to fetch config:", error);
+      setConfig(defaultConfig);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchConfig();
+  }, []);
+
+  return (
+    <ConfigContext.Provider value={{ config, loading, refresh: fetchConfig }}>
+      {children}
+    </ConfigContext.Provider>
+  );
+}
+
+export function useConfig() {
+  const context = useContext(ConfigContext);
+  if (!context) {
+    throw new Error("useConfig must be used within ConfigProvider");
+  }
+  return context;
+}
+
+// 导出默认配置供静态使用
+export { defaultConfig };

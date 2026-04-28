@@ -1,504 +1,319 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { UserPlus, Trash2, Edit2, Shield, Check, X } from "lucide-react";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Plus, Trash2, Save, Settings } from "lucide-react";
 
-interface User {
-  id: string;
-  username: string;
-  email: string;
-  displayName: string;
-  role: { name: string } | null;
-  createdAt: string;
-  isActive: boolean;
+interface ConfigData {
+  platforms: string[];
+  afterSalesTypes: string[];
+  afterSalesReasons: string[];
+  models: string[];
+  defectives: string[];
 }
 
-const roles = [
-  { name: "admin", label: "管理员" },
-  { name: "manager", label: "经理" },
-  { name: "user", label: "普通用户" },
-];
-
 export default function SettingsPage() {
-  const [users, setUsers] = useState<User[]>([]);
+  const [config, setConfig] = useState<ConfigData>({
+    platforms: [],
+    afterSalesTypes: [],
+    afterSalesReasons: [],
+    models: [],
+    defectives: []
+  });
   const [loading, setLoading] = useState(true);
-  const [addDialogOpen, setAddDialogOpen] = useState(false);
-  const [editDialogOpen, setEditDialogOpen] = useState(false);
-  const [editUser, setEditUser] = useState<User | null>(null);
-  const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [message, setMessage] = useState<{ type: "success" | "error"; text: string } | null>(null);
 
-  const fetchUsers = useCallback(async () => {
-    setLoading(true);
+  useEffect(() => {
+    fetchConfig();
+  }, []);
+
+  const fetchConfig = async () => {
     try {
-      const res = await fetch("/api/settings/users");
+      const res = await fetch("/api/config");
       const data = await res.json();
-      setUsers(data.users || []);
-    } catch (err) {
-      setError("获取用户列表失败");
+      if (data.success) {
+        setConfig(data.data);
+      }
+    } catch (error) {
+      console.error("Failed to fetch config:", error);
     } finally {
       setLoading(false);
     }
-  }, []);
+  };
 
-  useEffect(() => {
-    fetchUsers();
-  }, [fetchUsers]);
-
-  const handleDelete = async (id: string) => {
-    if (!confirm("确定要删除这个子账号吗？")) return;
+  const handleSave = async () => {
+    setSaving(true);
+    setMessage(null);
     try {
-      const res = await fetch(`/api/settings/users/${id}`, { method: "DELETE" });
+      const res = await fetch("/api/config", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ config })
+      });
       const data = await res.json();
       if (data.success) {
-        fetchUsers();
+        setMessage({ type: "success", text: "配置保存成功！" });
+        // 刷新页面以应用新配置
+        setTimeout(() => window.location.reload(), 1000);
       } else {
-        alert(data.error || "删除失败");
+        setMessage({ type: "error", text: data.error || "保存失败" });
       }
-    } catch (err) {
-      alert("删除失败");
+    } catch (error) {
+      setMessage({ type: "error", text: "保存失败，请重试" });
+    } finally {
+      setSaving(false);
     }
   };
 
-  const getRoleLabel = (roleName: string | undefined) => {
-    return roles.find((r) => r.name === roleName)?.label || roleName || "未知";
+  const addItem = (key: keyof ConfigData) => {
+    setConfig({
+      ...config,
+      [key]: [...config[key], ""]
+    });
   };
 
-  const getRoleBadgeColor = (roleName: string | undefined) => {
-    switch (roleName) {
-      case "admin":
-        return "bg-red-100 text-red-700";
-      case "manager":
-        return "bg-blue-100 text-blue-700";
-      default:
-        return "bg-gray-100 text-gray-700";
-    }
+  const updateItem = (key: keyof ConfigData, index: number, value: string) => {
+    const newItems = [...config[key]];
+    newItems[index] = value;
+    setConfig({ ...config, [key]: newItems });
   };
+
+  const removeItem = (key: keyof ConfigData, index: number) => {
+    setConfig({
+      ...config,
+      [key]: config[key].filter((_, i) => i !== index)
+    });
+  };
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
+        <div className="text-gray-500">加载中...</div>
+      </div>
+    );
+  }
 
   return (
-    <div className="min-h-screen bg-white">
+    <div className="min-h-screen bg-gray-50">
       {/* Header */}
-      <div className="bg-[#1E3A5F] text-white px-6 py-4">
+      <div className="bg-blue-600 text-white px-5 py-4">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <Shield className="w-6 h-6 text-yellow-400" />
-            <h1 className="text-xl font-semibold">子账号管理</h1>
+            <Settings className="w-6 h-6" />
+            <h1 className="text-lg font-medium">系统配置</h1>
           </div>
           <Button
-            variant="outline"
-            className="bg-white text-[#1E3A5F] border-white hover:bg-gray-100"
-            onClick={() => setAddDialogOpen(true)}
+            onClick={handleSave}
+            disabled={saving}
+            className="bg-white text-blue-600 hover:bg-blue-50"
           >
-            <UserPlus className="w-4 h-4 mr-1" /> 新增子账号
+            <Save className="w-4 h-4 mr-2" />
+            {saving ? "保存中..." : "保存配置"}
           </Button>
         </div>
       </div>
 
-      {/* Content */}
-      <div className="p-6">
-        {error && (
-          <div className="mb-4 p-4 bg-red-50 border border-red-200 rounded-lg text-red-600">
-            {error}
+      <div className="p-6 max-w-6xl mx-auto">
+        {message && (
+          <div className={`mb-4 p-4 rounded-lg ${message.type === "success" ? "bg-green-100 text-green-800" : "bg-red-100 text-red-800"}`}>
+            {message.text}
           </div>
         )}
 
-        <div className="border border-gray-200 rounded-lg overflow-hidden">
-          <Table>
-            <TableHeader>
-              <TableRow className="bg-gray-50">
-                <TableHead>用户名</TableHead>
-                <TableHead>邮箱</TableHead>
-                <TableHead>显示名称</TableHead>
-                <TableHead>角色</TableHead>
-                <TableHead>状态</TableHead>
-                <TableHead>创建时间</TableHead>
-                <TableHead className="w-24">操作</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {loading ? (
-                <TableRow>
-                  <TableCell colSpan={7} className="text-center py-8 text-gray-500">
-                    加载中...
-                  </TableCell>
-                </TableRow>
-              ) : users.length === 0 ? (
-                <TableRow>
-                  <TableCell colSpan={7} className="text-center py-8 text-gray-500">
-                    暂无子账号
-                  </TableCell>
-                </TableRow>
-              ) : (
-                users.map((user) => (
-                  <TableRow key={user.id}>
-                    <TableCell className="font-medium">{user.username}</TableCell>
-                    <TableCell>{user.email}</TableCell>
-                    <TableCell>{user.displayName || "-"}</TableCell>
-                    <TableCell>
-                      <span className={`px-2 py-1 rounded text-xs ${getRoleBadgeColor(user.role?.name)}`}>
-                        {getRoleLabel(user.role?.name)}
-                      </span>
-                    </TableCell>
-                    <TableCell>
-                      <span className={`inline-flex items-center gap-1 px-2 py-1 rounded text-xs ${
-                        user.isActive ? "bg-green-100 text-green-700" : "bg-gray-100 text-gray-500"
-                      }`}>
-                        {user.isActive ? (
-                          <><Check className="w-3 h-3" /> 启用</>
-                        ) : (
-                          <><X className="w-3 h-3" /> 禁用</>
-                        )}
-                      </span>
-                    </TableCell>
-                    <TableCell className="text-sm text-gray-500">
-                      {user.createdAt ? new Date(user.createdAt).toLocaleDateString("zh-CN") : "-"}
-                    </TableCell>
-                    <TableCell>
-                      <div className="flex gap-2">
-                        <button
-                          onClick={() => { setEditUser(user); setEditDialogOpen(true); }}
-                          className="p-1 hover:bg-gray-200 rounded"
-                          title="编辑"
-                        >
-                          <Edit2 className="w-4 h-4 text-gray-600" />
-                        </button>
-                        <button
-                          onClick={() => handleDelete(user.id)}
-                          className="p-1 hover:bg-red-100 rounded"
-                          title="删除"
-                        >
-                          <Trash2 className="w-4 h-4 text-red-500" />
-                        </button>
-                      </div>
-                    </TableCell>
-                  </TableRow>
-                ))
-              )}
-            </TableBody>
-          </Table>
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          {/* 购货平台 */}
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-base font-medium">购货平台</CardTitle>
+              <p className="text-sm text-gray-500">售后、退货、换货订单中的平台选项</p>
+            </CardHeader>
+            <CardContent>
+              <div className="space-y-2">
+                {config.platforms.map((item, index) => (
+                  <div key={index} className="flex items-center gap-2">
+                    <Input
+                      value={item}
+                      onChange={(e) => updateItem("platforms", index, e.target.value)}
+                      placeholder="平台名称"
+                    />
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => removeItem("platforms", index)}
+                      className="text-red-500 hover:text-red-700 hover:bg-red-50"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </Button>
+                  </div>
+                ))}
+              </div>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => addItem("platforms")}
+                className="mt-3"
+              >
+                <Plus className="w-4 h-4 mr-1" /> 添加平台
+              </Button>
+            </CardContent>
+          </Card>
+
+          {/* 售后类型 */}
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-base font-medium">售后类型</CardTitle>
+              <p className="text-sm text-gray-500">订单的售后处理类型</p>
+            </CardHeader>
+            <CardContent>
+              <div className="space-y-2">
+                {config.afterSalesTypes.map((item, index) => (
+                  <div key={index} className="flex items-center gap-2">
+                    <Input
+                      value={item}
+                      onChange={(e) => updateItem("afterSalesTypes", index, e.target.value)}
+                      placeholder="售后类型"
+                    />
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => removeItem("afterSalesTypes", index)}
+                      className="text-red-500 hover:text-red-700 hover:bg-red-50"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </Button>
+                  </div>
+                ))}
+              </div>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => addItem("afterSalesTypes")}
+                className="mt-3"
+              >
+                <Plus className="w-4 h-4 mr-1" /> 添加类型
+              </Button>
+            </CardContent>
+          </Card>
+
+          {/* 售后原因 */}
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-base font-medium">售后原因</CardTitle>
+              <p className="text-sm text-gray-500">客户申请售后的原因</p>
+            </CardHeader>
+            <CardContent>
+              <div className="space-y-2">
+                {config.afterSalesReasons.map((item, index) => (
+                  <div key={index} className="flex items-center gap-2">
+                    <Input
+                      value={item}
+                      onChange={(e) => updateItem("afterSalesReasons", index, e.target.value)}
+                      placeholder="售后原因"
+                    />
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => removeItem("afterSalesReasons", index)}
+                      className="text-red-500 hover:text-red-700 hover:bg-red-50"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </Button>
+                  </div>
+                ))}
+              </div>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => addItem("afterSalesReasons")}
+                className="mt-3"
+              >
+                <Plus className="w-4 h-4 mr-1" /> 添加原因
+              </Button>
+            </CardContent>
+          </Card>
+
+          {/* 产品型号 */}
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-base font-medium">产品型号</CardTitle>
+              <p className="text-sm text-gray-500">商品的产品型号选项</p>
+            </CardHeader>
+            <CardContent>
+              <div className="space-y-2">
+                {config.models.map((item, index) => (
+                  <div key={index} className="flex items-center gap-2">
+                    <Input
+                      value={item}
+                      onChange={(e) => updateItem("models", index, e.target.value)}
+                      placeholder="产品型号"
+                    />
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => removeItem("models", index)}
+                      className="text-red-500 hover:text-red-700 hover:bg-red-50"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </Button>
+                  </div>
+                ))}
+              </div>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => addItem("models")}
+                className="mt-3"
+              >
+                <Plus className="w-4 h-4 mr-1" /> 添加型号
+              </Button>
+            </CardContent>
+          </Card>
+
+          {/* 不良选项 */}
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-base font-medium">不良选项</CardTitle>
+              <p className="text-sm text-gray-500">退货产品是否为不良品的选项</p>
+            </CardHeader>
+            <CardContent>
+              <div className="space-y-2">
+                {config.defectives.map((item, index) => (
+                  <div key={index} className="flex items-center gap-2">
+                    <Input
+                      value={item}
+                      onChange={(e) => updateItem("defectives", index, e.target.value)}
+                      placeholder="不良选项"
+                    />
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => removeItem("defectives", index)}
+                      className="text-red-500 hover:text-red-700 hover:bg-red-50"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </Button>
+                  </div>
+                ))}
+              </div>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => addItem("defectives")}
+                className="mt-3"
+              >
+                <Plus className="w-4 h-4 mr-1" /> 添加选项
+              </Button>
+            </CardContent>
+          </Card>
         </div>
-      </div>
 
-      {/* Add Dialog */}
-      <AddUserDialog
-        open={addDialogOpen}
-        onOpenChange={setAddDialogOpen}
-        onSuccess={() => { fetchUsers(); setAddDialogOpen(false); }}
-      />
-
-      {/* Edit Dialog */}
-      <EditUserDialog
-        open={editDialogOpen}
-        onOpenChange={setEditDialogOpen}
-        user={editUser}
-        onSuccess={() => { fetchUsers(); setEditDialogOpen(false); setEditUser(null); }}
-      />
-
-      {/* System Version */}
-      <div className="mt-8 pt-6 border-t border-gray-200">
-        <div className="bg-gray-50 rounded-lg p-4 flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <Shield className="w-5 h-5 text-gray-400" />
-            <div>
-              <div className="text-sm font-medium text-gray-700">系统版本</div>
-              <div className="text-xs text-gray-500">视感科技客服数据中心系统</div>
-            </div>
-          </div>
-          <div className="text-right">
-            <div className="text-sm font-medium text-gray-900">v1.0.0</div>
-            <div className="text-xs text-gray-500">最新版本</div>
-          </div>
+        <div className="mt-6 text-center text-sm text-gray-500">
+          配置保存后将同步到售后订单管理、退货订单管理、补寄换货管理
         </div>
       </div>
     </div>
-  );
-}
-
-function AddUserDialog({ open, onOpenChange, onSuccess }: {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  onSuccess: () => void;
-}) {
-  const [formData, setFormData] = useState({
-    username: "",
-    email: "",
-    password: "",
-    displayName: "",
-    roleName: "user",
-  });
-  const [saving, setSaving] = useState(false);
-  const [formError, setFormError] = useState("");
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setFormError("");
-
-    // 验证邮箱
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    if (!emailRegex.test(formData.email)) {
-      setFormError("请输入有效的邮箱地址");
-      return;
-    }
-
-    if (!formData.username || !formData.password) {
-      setFormError("用户名和密码不能为空");
-      return;
-    }
-
-    setSaving(true);
-    try {
-      const res = await fetch("/api/settings/users", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(formData),
-      });
-
-      const data = await res.json();
-      if (data.success) {
-        onSuccess();
-      } else {
-        setFormError(data.error || "创建失败");
-      }
-    } catch (err) {
-      setFormError("创建失败，请重试");
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-md">
-        <DialogHeader>
-          <DialogTitle>新增子账号</DialogTitle>
-        </DialogHeader>
-        <form onSubmit={handleSubmit} className="space-y-4">
-          {formError && (
-            <div className="p-3 bg-red-50 border border-red-200 rounded text-red-600 text-sm">
-              {formError}
-            </div>
-          )}
-          <div>
-            <label className="text-sm font-medium text-gray-700 block mb-1">
-              用户名 <span className="text-red-500">*</span>
-            </label>
-            <Input
-              value={formData.username}
-              onChange={(e) => setFormData({ ...formData, username: e.target.value })}
-              placeholder="输入用户名"
-              required
-            />
-          </div>
-          <div>
-            <label className="text-sm font-medium text-gray-700 block mb-1">
-              邮箱 <span className="text-red-500">*</span>
-            </label>
-            <Input
-              type="email"
-              value={formData.email}
-              onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-              placeholder="example@company.com"
-              required
-            />
-          </div>
-          <div>
-            <label className="text-sm font-medium text-gray-700 block mb-1">
-              密码 <span className="text-red-500">*</span>
-            </label>
-            <Input
-              type="password"
-              value={formData.password}
-              onChange={(e) => setFormData({ ...formData, password: e.target.value })}
-              placeholder="输入密码"
-              required
-            />
-          </div>
-          <div>
-            <label className="text-sm font-medium text-gray-700 block mb-1">显示名称</label>
-            <Input
-              value={formData.displayName}
-              onChange={(e) => setFormData({ ...formData, displayName: e.target.value })}
-              placeholder="输入显示名称（可选）"
-            />
-          </div>
-          <div>
-            <label className="text-sm font-medium text-gray-700 block mb-1">角色</label>
-            <select
-              value={formData.roleName}
-              onChange={(e) => setFormData({ ...formData, roleName: e.target.value })}
-              className="w-full h-10 px-3 border border-gray-300 rounded-md"
-            >
-              {roles.map((role) => (
-                <option key={role.name} value={role.name}>{role.label}</option>
-              ))}
-            </select>
-          </div>
-          <div className="flex gap-3 pt-4">
-            <Button type="button" variant="outline" className="flex-1" onClick={() => onOpenChange(false)}>
-              取消
-            </Button>
-            <Button type="submit" disabled={saving} className="flex-1 bg-[#1E3A5F]">
-              {saving ? "创建中..." : "创建"}
-            </Button>
-          </div>
-        </form>
-      </DialogContent>
-    </Dialog>
-  );
-}
-
-function EditUserDialog({ open, onOpenChange, user, onSuccess }: {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  user: User | null;
-  onSuccess: () => void;
-}) {
-  const [formData, setFormData] = useState({
-    email: "",
-    displayName: "",
-    password: "",
-    roleName: "user",
-    isActive: true,
-  });
-  const [saving, setSaving] = useState(false);
-  const [formError, setFormError] = useState("");
-
-  useEffect(() => {
-    if (user) {
-      setFormData({
-        email: user.email || "",
-        displayName: user.displayName || "",
-        password: "",
-        roleName: user.role?.name || "user",
-        isActive: user.isActive,
-      });
-    }
-  }, [user]);
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setFormError("");
-
-    // 验证邮箱
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    if (formData.email && !emailRegex.test(formData.email)) {
-      setFormError("请输入有效的邮箱地址");
-      return;
-    }
-
-    setSaving(true);
-    try {
-      const res = await fetch(`/api/settings/users/${user?.id}`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(formData),
-      });
-
-      const data = await res.json();
-      if (data.success) {
-        onSuccess();
-      } else {
-        setFormError(data.error || "更新失败");
-      }
-    } catch (err) {
-      setFormError("更新失败，请重试");
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-md">
-        <DialogHeader>
-          <DialogTitle>编辑子账号</DialogTitle>
-        </DialogHeader>
-        <form onSubmit={handleSubmit} className="space-y-4">
-          {formError && (
-            <div className="p-3 bg-red-50 border border-red-200 rounded text-red-600 text-sm">
-              {formError}
-            </div>
-          )}
-          <div>
-            <label className="text-sm font-medium text-gray-700 block mb-1">用户名</label>
-            <Input value={user?.username || ""} disabled className="bg-gray-100" />
-          </div>
-          <div>
-            <label className="text-sm font-medium text-gray-700 block mb-1">邮箱</label>
-            <Input
-              type="email"
-              value={formData.email}
-              onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-              placeholder="example@company.com"
-            />
-          </div>
-          <div>
-            <label className="text-sm font-medium text-gray-700 block mb-1">
-              新密码 <span className="text-gray-400">(留空则不修改)</span>
-            </label>
-            <Input
-              type="password"
-              value={formData.password}
-              onChange={(e) => setFormData({ ...formData, password: e.target.value })}
-              placeholder="输入新密码"
-            />
-          </div>
-          <div>
-            <label className="text-sm font-medium text-gray-700 block mb-1">显示名称</label>
-            <Input
-              value={formData.displayName}
-              onChange={(e) => setFormData({ ...formData, displayName: e.target.value })}
-              placeholder="输入显示名称"
-            />
-          </div>
-          <div>
-            <label className="text-sm font-medium text-gray-700 block mb-1">角色</label>
-            <select
-              value={formData.roleName}
-              onChange={(e) => setFormData({ ...formData, roleName: e.target.value })}
-              className="w-full h-10 px-3 border border-gray-300 rounded-md"
-            >
-              {roles.map((role) => (
-                <option key={role.name} value={role.name}>{role.label}</option>
-              ))}
-            </select>
-          </div>
-          <div>
-            <label className="flex items-center gap-2 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={formData.isActive}
-                onChange={(e) => setFormData({ ...formData, isActive: e.target.checked })}
-                className="rounded"
-              />
-              <span className="text-sm font-medium text-gray-700">启用账号</span>
-            </label>
-          </div>
-          <div className="flex gap-3 pt-4">
-            <Button type="button" variant="outline" className="flex-1" onClick={() => onOpenChange(false)}>
-              取消
-            </Button>
-            <Button type="submit" disabled={saving} className="flex-1 bg-[#1E3A5F]">
-              {saving ? "更新中..." : "保存"}
-            </Button>
-          </div>
-        </form>
-      </DialogContent>
-    </Dialog>
   );
 }
