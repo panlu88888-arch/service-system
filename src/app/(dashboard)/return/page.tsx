@@ -337,9 +337,10 @@ export default function ReturnPage() {
   }, [activePlatformTab, activeStatusTab]);
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-purple-50 via-pink-50 to-orange-50">
+    <div className="min-h-screen bg-gray-50">
       {/* Header */}
-      <div className="bg-gradient-to-r from-purple-600 via-pink-600 to-orange-500 text-white px-6 py-4 shadow-xl shadow-purple-500/20">
+      <div className="bg-blue-600 text-white px-5 py-4">
+        <div className="flex items-center justify-between">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
             <svg className="w-6 h-6 text-orange-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -350,28 +351,28 @@ export default function ReturnPage() {
           <div className="flex items-center gap-3">
             <Button
               variant="outline"
-              className="bg-white/20 backdrop-blur-sm text-white border-white/50 hover:bg-white/30"
+              className="bg-white/20 border-white/30 text-white hover:bg-white/30"
               onClick={handleExport}
             >
               <Download className="w-4 h-4 mr-1" /> 导出汇总
             </Button>
             <Button
               variant="outline"
-              className="bg-white/20 backdrop-blur-sm text-white border-white/50 hover:bg-white/30"
+              className="bg-white/20 border-white/30 text-white hover:bg-white/30"
               onClick={() => setImportDialogOpen(true)}
             >
               <ArrowDownFromLine className="w-4 h-4 mr-1" /> 从售后导入
             </Button>
             <Button
               variant="outline"
-              className="bg-white/20 backdrop-blur-sm text-white border-white/50 hover:bg-white/30"
+              className="bg-white/20 border-white/30 text-white hover:bg-white/30"
               onClick={() => setSmartInputOpen(true)}
             >
               <Sparkles className="w-4 h-4 mr-1" /> 智能录入
             </Button>
             <Button
               variant="outline"
-              className="bg-white/20 backdrop-blur-sm text-white border-white/50 hover:bg-white/30"
+              className="bg-white/20 border-white/30 text-white hover:bg-white/30"
               onClick={() => setAddDialogOpen(true)}
             >
               <Plus className="w-4 h-4 mr-1" /> 新增订单
@@ -389,7 +390,7 @@ export default function ReturnPage() {
               variant={timeRange === "today" ? "default" : "outline"}
               size="sm"
               onClick={() => handleTimeRangeChange("today")}
-              className={timeRange === "today" ? "bg-gradient-to-r from-pink-500 to-purple-500" : ""}
+              className={timeRange === "today" ? "bg-blue-500" : ""}
             >
               今日
             </Button>
@@ -397,7 +398,7 @@ export default function ReturnPage() {
               variant={timeRange === "yesterday" ? "default" : "outline"}
               size="sm"
               onClick={() => handleTimeRangeChange("yesterday")}
-              className={timeRange === "yesterday" ? "bg-gradient-to-r from-pink-500 to-purple-500" : ""}
+              className={timeRange === "yesterday" ? "bg-blue-500" : ""}
             >
               昨天
             </Button>
@@ -405,7 +406,7 @@ export default function ReturnPage() {
               variant={timeRange === "week" ? "default" : "outline"}
               size="sm"
               onClick={() => handleTimeRangeChange("week")}
-              className={timeRange === "week" ? "bg-gradient-to-r from-pink-500 to-purple-500" : ""}
+              className={timeRange === "week" ? "bg-blue-500" : ""}
             >
               最近一周
             </Button>
@@ -413,7 +414,7 @@ export default function ReturnPage() {
               variant={timeRange === "month" ? "default" : "outline"}
               size="sm"
               onClick={() => handleTimeRangeChange("month")}
-              className={timeRange === "month" ? "bg-gradient-to-r from-pink-500 to-purple-500" : ""}
+              className={timeRange === "month" ? "bg-blue-500" : ""}
             >
               最近一月
             </Button>
@@ -421,7 +422,7 @@ export default function ReturnPage() {
               variant={timeRange === "thisMonth" ? "default" : "outline"}
               size="sm"
               onClick={() => handleTimeRangeChange("thisMonth")}
-              className={timeRange === "thisMonth" ? "bg-gradient-to-r from-pink-500 to-purple-500" : ""}
+              className={timeRange === "thisMonth" ? "bg-blue-500" : ""}
             >
               本月
             </Button>
@@ -429,7 +430,7 @@ export default function ReturnPage() {
               variant={timeRange === "lastMonth" ? "default" : "outline"}
               size="sm"
               onClick={() => handleTimeRangeChange("lastMonth")}
-              className={timeRange === "lastMonth" ? "bg-gradient-to-r from-pink-500 to-purple-500" : ""}
+              className={timeRange === "lastMonth" ? "bg-blue-500" : ""}
             >
               上月
             </Button>
@@ -437,7 +438,7 @@ export default function ReturnPage() {
               variant={timeRange === "custom" ? "default" : "outline"}
               size="sm"
               onClick={() => handleTimeRangeChange("custom")}
-              className={timeRange === "custom" ? "bg-gradient-to-r from-pink-500 to-purple-500" : ""}
+              className={timeRange === "custom" ? "bg-blue-500" : ""}
             >
               自定义
             </Button>
@@ -484,7 +485,7 @@ export default function ReturnPage() {
                   variant={activeStatusTab === "all" ? "default" : "outline"}
                   size="sm"
                   onClick={() => setActiveStatusTab("all")}
-                  className={activeStatusTab === "all" ? "bg-gradient-to-r from-pink-500 to-purple-500" : ""}
+                  className={activeStatusTab === "all" ? "bg-blue-500" : ""}
                 >
                   全部
                 </Button>
@@ -496,7 +497,7 @@ export default function ReturnPage() {
                       variant={activeStatusTab === status ? "default" : "outline"}
                       size="sm"
                       onClick={() => setActiveStatusTab(status)}
-                      className={activeStatusTab === status ? "bg-gradient-to-r from-pink-500 to-purple-500" : ""}
+                      className={activeStatusTab === status ? "bg-blue-500" : ""}
                     >
                       {status} ({count})
                     </Button>
@@ -514,7 +515,7 @@ export default function ReturnPage() {
                 variant={activePlatformTab === "all" ? "default" : "outline"}
                 size="sm"
                 onClick={() => setActivePlatformTab("all")}
-                className={activePlatformTab === "all" ? "bg-gradient-to-r from-pink-500 to-purple-500" : ""}
+                className={activePlatformTab === "all" ? "bg-blue-500" : ""}
               >
                 全部 ({orders.length})
               </Button>
@@ -524,7 +525,7 @@ export default function ReturnPage() {
                   variant={activePlatformTab === s.platform ? "default" : "outline"}
                   size="sm"
                   onClick={() => setActivePlatformTab(s.platform)}
-                  className={activePlatformTab === s.platform ? "bg-gradient-to-r from-pink-500 to-purple-500" : ""}
+                  className={activePlatformTab === s.platform ? "bg-blue-500" : ""}
                 >
                   {s.platform} ({s.count})
                 </Button>

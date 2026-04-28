@@ -88,65 +88,61 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
   ];
 
   return (
-    <div className="min-h-screen flex bg-gradient-to-br from-purple-50 via-pink-50 to-orange-50">
+    <div className="min-h-screen flex bg-gray-50">
       {/* Sidebar */}
-      <aside className={`${sidebarOpen ? "w-64" : "w-20"} bg-gradient-to-b from-[#1a1a2e] via-[#2d1b4e] to-[#1a1a2e] shadow-2xl transition-all duration-300 flex flex-col`}>
+      <aside className={`${sidebarOpen ? "w-56" : "w-16"} bg-white border-r border-gray-200 transition-all duration-200 flex flex-col`}>
         {/* Logo */}
-        <div className="h-16 flex items-center justify-center border-b border-white/10">
-          <div className={`flex items-center gap-2 ${sidebarOpen ? "" : "justify-center"}`}>
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-orange-400 via-pink-500 to-purple-600 flex items-center justify-center shadow-lg">
-              <span className="text-white font-bold text-lg">视</span>
+        <div className="h-14 flex items-center justify-center border-b border-gray-200">
+          <div className={`flex items-center ${sidebarOpen ? "gap-2" : "justify-center"}`}>
+            <div className="w-8 h-8 rounded-lg bg-blue-600 flex items-center justify-center">
+              <span className="text-white font-bold text-sm">视</span>
             </div>
             {sidebarOpen && (
-              <div>
-                <h1 className="font-bold text-xl bg-gradient-to-r from-pink-400 via-purple-400 to-orange-400 bg-clip-text text-transparent">
-                  视感科技
-                </h1>
-              </div>
+              <span className="font-semibold text-gray-800 text-base">视感科技</span>
             )}
           </div>
         </div>
 
         {/* Navigation */}
-        <nav className="flex-1 py-4">
+        <nav className="flex-1 py-3">
           {navItems.map((item) => {
             const isActive = pathname === item.href;
             return (
               <Link
                 key={item.href}
                 href={item.href}
-                className={`flex items-center px-6 py-3 mx-2 rounded-xl transition-all ${
+                className={`flex items-center mx-2 my-0.5 px-3 py-2.5 rounded-lg transition-colors ${
                   isActive 
-                    ? "bg-gradient-to-r from-pink-500/30 to-purple-500/30 text-white border border-pink-500/30 shadow-lg shadow-pink-500/10" 
-                    : "text-white/70 hover:bg-white/5 hover:text-white"
+                    ? "bg-blue-50 text-blue-600 font-medium" 
+                    : "text-gray-600 hover:bg-gray-50 hover:text-gray-900"
                 }`}
               >
-                <span className="text-xl mr-3">{item.icon}</span>
-                {sidebarOpen && <span className="font-medium">{item.label}</span>}
+                <span className="text-lg">{item.icon}</span>
+                {sidebarOpen && <span className="ml-3 text-sm">{item.label}</span>}
               </Link>
             );
           })}
         </nav>
 
         {/* User Profile */}
-        <div className="border-t border-white/10 p-4">
+        <div className="border-t border-gray-200 p-3">
           <div className={`flex items-center ${sidebarOpen ? "" : "justify-center"}`}>
-            <div className="w-10 h-10 rounded-full bg-gradient-to-br from-pink-400 to-purple-500 flex items-center justify-center shadow-lg">
-              <User className="h-5 w-5 text-white" />
+            <div className="w-8 h-8 rounded-full bg-blue-100 flex items-center justify-center">
+              <User className="h-4 w-4 text-blue-600" />
             </div>
             {sidebarOpen && (
-              <div className="ml-3 flex-1">
-                <p className="text-sm font-medium text-white">{user.displayName}</p>
-                <p className="text-xs text-white/60">{user.role?.name === "admin" ? "管理员" : user.role?.name}</p>
+              <div className="ml-2 flex-1 min-w-0">
+                <p className="text-sm font-medium text-gray-800 truncate">{user.displayName}</p>
+                <p className="text-xs text-gray-500">{user.role?.name === "admin" ? "管理员" : user.role?.name}</p>
               </div>
             )}
             {sidebarOpen && (
               <button
                 onClick={handleLogout}
-                className="p-2 text-white/40 hover:text-red-400 transition-colors"
-                title="退出登录"
+                className="p-1.5 text-gray-400 hover:text-red-500 transition-colors"
+                title="退出"
               >
-                <LogOut className="h-5 w-5" />
+                <LogOut className="h-4 w-4" />
               </button>
             )}
           </div>
@@ -155,9 +151,9 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
         {/* Toggle Button */}
         <button
           onClick={() => setSidebarOpen(!sidebarOpen)}
-          className="p-4 border-t border-white/10 text-white/40 hover:text-white/80 transition-colors"
+          className="p-3 border-t border-gray-200 text-gray-400 hover:text-gray-600 transition-colors"
         >
-          <ChevronDown className={`h-5 w-5 mx-auto transition-transform ${sidebarOpen ? "" : "rotate-180"}`} />
+          <ChevronDown className={`h-4 w-4 mx-auto transition-transform ${sidebarOpen ? "" : "rotate-180"}`} />
         </button>
       </aside>
 

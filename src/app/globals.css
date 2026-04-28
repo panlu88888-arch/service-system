@@ -55,44 +55,41 @@
 }
 
 :root {
-  --radius: 0.625rem;
+  --radius: 0.5rem;
   --background: oklch(0.985 0 0);
-  --foreground: oklch(0.25 0.02 300);
+  --foreground: oklch(0.25 0 0);
   --card: oklch(1 0 0);
-  --card-foreground: oklch(0.25 0.02 300);
+  --card-foreground: oklch(0.25 0 0);
   --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.25 0.02 300);
-  /* 渐变主色调：紫色 → 粉色 */
-  --primary: oklch(0.65 0.22 340);
-  --primary-foreground: oklch(0.985 0 0);
-  /* 浅粉色背景 */
-  --secondary: oklch(0.96 0.02 340);
-  --secondary-foreground: oklch(0.35 0.02 340);
-  --muted: oklch(0.96 0.01 340);
-  --muted-foreground: oklch(0.5 0.02 340);
-  /* 浅紫/粉色accent */
-  --accent: oklch(0.94 0.04 340);
-  --accent-foreground: oklch(0.35 0.05 340);
+  --popover-foreground: oklch(0.25 0 0);
+  /* 阿里蓝主色调 */
+  --primary: oklch(0.55 0.2 255);
+  --primary-foreground: oklch(1 0 0);
+  --secondary: oklch(0.96 0 0);
+  --secondary-foreground: oklch(0.25 0 0);
+  --muted: oklch(0.96 0 0);
+  --muted-foreground: oklch(0.55 0 0);
+  --accent: oklch(0.96 0 0);
+  --accent-foreground: oklch(0.25 0 0);
   --destructive: oklch(0.6 0.25 25);
-  --border: oklch(0.92 0.01 340);
-  --input: oklch(0.92 0.01 340);
-  /* 强调环：渐变粉色 */
-  --ring: oklch(0.65 0.22 340);
-  /* 图表渐变色系 */
-  --chart-1: oklch(0.65 0.22 340);  /* 粉色 */
-  --chart-2: oklch(0.55 0.15 260);  /* 蓝紫色 */
-  --chart-3: oklch(0.7 0.18 30);   /* 橙色 */
-  --chart-4: oklch(0.6 0.25 340);  /* 深粉色 */
-  --chart-5: oklch(0.5 0.2 280);    /* 紫色 */
-  /* 侧边栏：深紫渐变 */
-  --sidebar: oklch(0.22 0.03 300);
-  --sidebar-foreground: oklch(0.95 0 0);
-  --sidebar-primary: oklch(0.7 0.22 340);
+  --border: oklch(0.91 0 0);
+  --input: oklch(0.91 0 0);
+  --ring: oklch(0.55 0.2 255);
+  /* 图表色系 */
+  --chart-1: oklch(0.55 0.2 255);
+  --chart-2: oklch(0.6 0.15 180);
+  --chart-3: oklch(0.65 0.18 145);
+  --chart-4: oklch(0.55 0.18 340);
+  --chart-5: oklch(0.6 0.12 30);
+  /* 侧边栏：深灰白 */
+  --sidebar: oklch(1 0 0);
+  --sidebar-foreground: oklch(0.25 0 0);
+  --sidebar-primary: oklch(0.55 0.2 255);
   --sidebar-primary-foreground: oklch(1 0 0);
-  --sidebar-accent: oklch(0.28 0.04 300);
-  --sidebar-accent-foreground: oklch(0.98 0 0);
-  --sidebar-border: oklch(0.3 0.03 300);
-  --sidebar-ring: oklch(0.65 0.22 340);
+  --sidebar-accent: oklch(0.96 0 0);
+  --sidebar-accent-foreground: oklch(0.25 0 0);
+  --sidebar-border: oklch(0.91 0 0);
+  --sidebar-ring: oklch(0.55 0.2 255);
 }
 
 .dark {

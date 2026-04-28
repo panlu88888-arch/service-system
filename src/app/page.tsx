@@ -131,159 +131,156 @@ export default function HomePage() {
   ];
 
   const statCards = [
-    { title: "当月售后订单", value: stats.afterSalesTotal, icon: "📋", color: "from-pink-500 to-rose-500", link: "/after-sales" },
-    { title: "当月退货订单", value: stats.returnTotal, icon: "📦", color: "from-orange-500 to-amber-500", link: "/return" },
-    { title: "当月换货订单", value: stats.exchangeTotal, icon: "🔄", color: "from-green-500 to-emerald-500", link: "/replace" },
-    { title: "当月维修订单", value: stats.repairTotal, icon: "🔧", color: "from-purple-500 to-violet-500", link: "/replace" },
+    { title: "当月售后订单", value: stats.afterSalesTotal, icon: "📋", color: "blue", link: "/after-sales" },
+    { title: "当月退货订单", value: stats.returnTotal, icon: "📦", color: "orange", link: "/return" },
+    { title: "当月换货订单", value: stats.exchangeTotal, icon: "🔄", color: "green", link: "/replace" },
+    { title: "当月维修订单", value: stats.repairTotal, icon: "🔧", color: "purple", link: "/replace" },
   ];
 
   return (
-    <div className="min-h-screen flex bg-gradient-to-br from-purple-50 via-pink-50 to-orange-50">
+    <div className="min-h-screen flex bg-gray-50">
       {/* Sidebar */}
-      <aside className={`${sidebarOpen ? "w-64" : "w-20"} bg-gradient-to-b from-[#1a1a2e] via-[#2d1b4e] to-[#1a1a2e] shadow-2xl transition-all duration-300 flex flex-col`}>
-        <div className="h-16 flex items-center justify-center border-b border-white/10">
-          <div className={`flex items-center gap-2 ${sidebarOpen ? "" : "justify-center"}`}>
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-orange-400 via-pink-500 to-purple-600 flex items-center justify-center shadow-lg">
-              <span className="text-white font-bold text-lg">视</span>
+      <aside className={`${sidebarOpen ? "w-56" : "w-16"} bg-white border-r border-gray-200 transition-all duration-200 flex flex-col`}>
+        <div className="h-14 flex items-center justify-center border-b border-gray-200">
+          <div className={`flex items-center ${sidebarOpen ? "gap-2" : "justify-center"}`}>
+            <div className="w-8 h-8 rounded-lg bg-blue-600 flex items-center justify-center">
+              <span className="text-white font-bold text-sm">视</span>
             </div>
             {sidebarOpen && (
-              <h1 className="font-bold text-xl bg-gradient-to-r from-pink-400 via-purple-400 to-orange-400 bg-clip-text text-transparent">
-                视感科技
-              </h1>
+              <span className="font-semibold text-gray-800 text-base">视感科技</span>
             )}
           </div>
         </div>
-        <nav className="flex-1 py-4">
+        <nav className="flex-1 py-3">
           {navItems.map((item) => {
             const isActive = "/" === item.href;
             return (
               <Link
                 key={item.href}
                 href={item.href}
-                className={`flex items-center px-6 py-3 mx-2 rounded-xl transition-all ${
+                className={`flex items-center mx-2 my-0.5 px-3 py-2.5 rounded-lg transition-colors ${
                   isActive 
-                    ? "bg-gradient-to-r from-pink-500/30 to-purple-500/30 text-white border border-pink-500/30 shadow-lg shadow-pink-500/10" 
-                    : "text-white/70 hover:bg-white/5 hover:text-white"
+                    ? "bg-blue-50 text-blue-600 font-medium" 
+                    : "text-gray-600 hover:bg-gray-50 hover:text-gray-900"
                 }`}
               >
-                <span className="text-xl mr-3">{item.icon}</span>
-                {sidebarOpen && <span className="font-medium">{item.label}</span>}
+                <span className="text-lg">{item.icon}</span>
+                {sidebarOpen && <span className="ml-3 text-sm">{item.label}</span>}
               </Link>
             );
           })}
         </nav>
-        <div className="border-t border-white/10 p-4">
+        <div className="border-t border-gray-200 p-3">
           <div className={`flex items-center ${sidebarOpen ? "" : "justify-center"}`}>
-            <div className="w-10 h-10 rounded-full bg-gradient-to-br from-pink-400 to-purple-500 flex items-center justify-center shadow-lg">
-              <User className="h-5 w-5 text-white" />
+            <div className="w-8 h-8 rounded-full bg-blue-100 flex items-center justify-center">
+              <User className="h-4 w-4 text-blue-600" />
             </div>
             {sidebarOpen && (
-              <div className="ml-3 flex-1">
-                <p className="text-sm font-medium text-white">{user.displayName}</p>
-                <p className="text-xs text-white/60">{user.role?.name === "admin" ? "管理员" : user.role?.name}</p>
+              <div className="ml-2 flex-1 min-w-0">
+                <p className="text-sm font-medium text-gray-800 truncate">{user.displayName}</p>
+                <p className="text-xs text-gray-500">{user.role?.name === "admin" ? "管理员" : user.role?.name}</p>
               </div>
             )}
             {sidebarOpen && (
-              <button onClick={handleLogout} className="p-2 text-white/40 hover:text-red-400 transition-colors" title="退出登录">
-                <LogOut className="h-5 w-5" />
+              <button onClick={handleLogout} className="p-1.5 text-gray-400 hover:text-red-500 transition-colors" title="退出">
+                <LogOut className="h-4 w-4" />
               </button>
             )}
           </div>
         </div>
-        <button onClick={() => setSidebarOpen(!sidebarOpen)} className="p-4 border-t border-white/10 text-white/40 hover:text-white/80 transition-colors">
-          <ChevronDown className={`h-5 w-5 mx-auto transition-transform ${sidebarOpen ? "" : "rotate-180"}`} />
+        <button onClick={() => setSidebarOpen(!sidebarOpen)} className="p-3 border-t border-gray-200 text-gray-400 hover:text-gray-600 transition-colors">
+          <ChevronDown className={`h-4 w-4 mx-auto transition-transform ${sidebarOpen ? "" : "rotate-180"}`} />
         </button>
       </aside>
 
       {/* Main Content */}
       <main className="flex-1 flex flex-col min-w-0">
-        <header className="h-16 bg-white/80 backdrop-blur-xl border-b border-gray-200/50 flex items-center px-6">
-          <h2 className="text-lg font-semibold bg-gradient-to-r from-purple-600 to-pink-600 bg-clip-text text-transparent">工作台</h2>
+        <header className="h-14 bg-white border-b border-gray-200 flex items-center px-6">
+          <h2 className="text-base font-medium text-gray-800">工作台</h2>
         </header>
 
         <div className="flex-1 overflow-auto p-6">
-          {/* Header */}
-          <div className="bg-gradient-to-r from-purple-600 via-pink-600 to-orange-500 text-white px-6 py-4 rounded-2xl mb-6 shadow-xl shadow-purple-500/20">
+          {/* Header Card */}
+          <div className="bg-blue-600 text-white px-5 py-4 rounded-lg mb-6">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-3">
-                <div className="w-12 h-12 bg-white/20 rounded-xl flex items-center justify-center backdrop-blur-sm">
-                  <span className="text-3xl">🏠</span>
+                <div className="w-10 h-10 bg-white/20 rounded-lg flex items-center justify-center">
+                  <span className="text-2xl">🏠</span>
                 </div>
                 <div>
-                  <h1 className="text-2xl font-bold">欢迎回来</h1>
-                  <p className="text-white/70 text-sm">{currentMonth}</p>
+                  <h1 className="text-lg font-medium">工作台</h1>
+                  <p className="text-blue-200 text-sm">{currentMonth}</p>
                 </div>
               </div>
-              <Button variant="outline" className="bg-white/20 backdrop-blur-sm border-white/30 text-white hover:bg-white/30" onClick={() => router.push("/after-sales")}>
+              <Button variant="outline" className="bg-white/20 border-white/30 text-white hover:bg-white/30" onClick={() => router.push("/after-sales")}>
                 进入订单管理
               </Button>
             </div>
           </div>
 
           {/* Stats Cards */}
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
-            {statCards.map((card, index) => (
-              <button key={index} onClick={() => router.push(card.link)} className={`bg-gradient-to-br ${card.color} rounded-2xl p-6 text-white shadow-xl hover:shadow-2xl transition-all hover:-translate-y-2 text-left group`}>
-                <div className="flex items-center justify-between mb-4">
-                  <span className="text-4xl group-hover:scale-110 transition-transform">{card.icon}</span>
-                  <svg className="w-6 h-6 opacity-50 group-hover:translate-x-1 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
-                  </svg>
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+            {statCards.map((card) => (
+              <button key={card.title} onClick={() => router.push(card.link)} className="bg-white rounded-lg p-5 shadow-sm border border-gray-100 hover:shadow-md transition-shadow text-left">
+                <div className="flex items-start justify-between">
+                  <div>
+                    <p className="text-sm text-gray-500 mb-1">{card.title}</p>
+                    <p className="text-2xl font-semibold text-gray-800">{statsLoading ? "-" : card.value}</p>
+                  </div>
+                  <span className="text-3xl">{card.icon}</span>
                 </div>
-                <p className="text-white/80 text-sm mb-1">{card.title}</p>
-                <p className="text-3xl font-bold">{statsLoading ? "-" : card.value}</p>
               </button>
             ))}
           </div>
 
           {/* Today's Tasks */}
-          <div className="bg-white/80 backdrop-blur-xl rounded-2xl shadow-lg border border-gray-200/50 mb-8">
-            <div className="px-6 py-4 border-b border-gray-100/50">
-              <h2 className="text-lg font-semibold text-gray-800 flex items-center gap-2">
-                <span className="text-xl">📌</span>今日待办
+          <div className="bg-white rounded-lg shadow-sm border border-gray-100 mb-6">
+            <div className="px-5 py-4 border-b border-gray-100">
+              <h2 className="text-base font-medium text-gray-800 flex items-center gap-2">
+                <span className="text-lg">📌</span> 今日待办
               </h2>
             </div>
-            <div className="p-6">
+            <div className="p-5">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="bg-gradient-to-br from-green-50 to-emerald-50 border border-green-200/50 rounded-xl p-5 hover:shadow-lg transition-all hover:-translate-y-1">
+                <div className="border border-gray-100 rounded-lg p-4 hover:border-blue-200 transition-colors">
                   <div className="flex items-center gap-4">
-                    <div className="w-12 h-12 bg-gradient-to-br from-green-400 to-emerald-500 rounded-xl flex items-center justify-center shadow-lg shadow-green-500/30">
-                      <span className="text-2xl">🔄</span>
+                    <div className="w-10 h-10 bg-green-100 rounded-lg flex items-center justify-center">
+                      <span className="text-xl">🔄</span>
                     </div>
                     <div className="flex-1">
-                      <h3 className="font-medium text-gray-800">换货订单进行中</h3>
-                      <p className="text-sm text-gray-500 mt-1">需要处理的换货申请</p>
+                      <h3 className="text-sm font-medium text-gray-800">换货订单进行中</h3>
+                      <p className="text-xs text-gray-500 mt-0.5">需要处理的换货申请</p>
                     </div>
                     <div className="text-right">
-                      <span className="text-2xl font-bold bg-gradient-to-r from-green-500 to-emerald-500 bg-clip-text text-transparent">{statsLoading ? "-" : stats.todayExchange}</span>
+                      <span className="text-xl font-semibold text-green-600">{statsLoading ? "-" : stats.todayExchange}</span>
                       <p className="text-xs text-gray-400">今日新增</p>
                     </div>
                   </div>
-                  <div className="mt-4 pt-4 border-t border-green-100">
+                  <div className="mt-3 pt-3 border-t border-gray-100">
                     <div className="flex items-center justify-between">
-                      <span className="text-sm text-gray-500">总进行中</span>
-                      <span className="font-semibold bg-gradient-to-r from-green-600 to-emerald-600 bg-clip-text text-transparent">{stats.exchangeTotal}</span>
+                      <span className="text-xs text-gray-500">总进行中</span>
+                      <span className="text-sm font-medium text-gray-700">{stats.exchangeTotal}</span>
                     </div>
                   </div>
                 </div>
-                <div className="bg-gradient-to-br from-purple-50 to-violet-50 border border-purple-200/50 rounded-xl p-5 hover:shadow-lg transition-all hover:-translate-y-1">
+                <div className="border border-gray-100 rounded-lg p-4 hover:border-purple-200 transition-colors">
                   <div className="flex items-center gap-4">
-                    <div className="w-12 h-12 bg-gradient-to-br from-purple-400 to-violet-500 rounded-xl flex items-center justify-center shadow-lg shadow-purple-500/30">
-                      <span className="text-2xl">🔧</span>
+                    <div className="w-10 h-10 bg-purple-100 rounded-lg flex items-center justify-center">
+                      <span className="text-xl">🔧</span>
                     </div>
                     <div className="flex-1">
-                      <h3 className="font-medium text-gray-800">维修订单进行中</h3>
-                      <p className="text-sm text-gray-500 mt-1">需要处理的维修申请</p>
+                      <h3 className="text-sm font-medium text-gray-800">维修订单进行中</h3>
+                      <p className="text-xs text-gray-500 mt-0.5">需要处理的维修申请</p>
                     </div>
                     <div className="text-right">
-                      <span className="text-2xl font-bold bg-gradient-to-r from-purple-500 to-violet-500 bg-clip-text text-transparent">{statsLoading ? "-" : stats.todayRepair}</span>
+                      <span className="text-xl font-semibold text-purple-600">{statsLoading ? "-" : stats.todayRepair}</span>
                       <p className="text-xs text-gray-400">今日新增</p>
                     </div>
                   </div>
-                  <div className="mt-4 pt-4 border-t border-purple-100">
+                  <div className="mt-3 pt-3 border-t border-gray-100">
                     <div className="flex items-center justify-between">
-                      <span className="text-sm text-gray-500">总进行中</span>
-                      <span className="font-semibold bg-gradient-to-r from-purple-600 to-violet-600 bg-clip-text text-transparent">{stats.repairTotal}</span>
+                      <span className="text-xs text-gray-500">总进行中</span>
+                      <span className="text-sm font-medium text-gray-700">{stats.repairTotal}</span>
                     </div>
                   </div>
                 </div>
@@ -294,17 +291,17 @@ export default function HomePage() {
           {/* Quick Links */}
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             {[
-              { icon: "📋", title: "售后订单管理", desc: "查看全部售后订单", link: "/after-sales", gradient: "from-pink-100 to-rose-100" },
-              { icon: "📦", title: "退货订单管理", desc: "处理退货退款", link: "/return", gradient: "from-orange-100 to-amber-100" },
-              { icon: "🔄", title: "补寄换货管理", desc: "换货补寄发货", link: "/replace", gradient: "from-green-100 to-emerald-100" },
-            ].map((item, i) => (
-              <button key={i} onClick={() => router.push(item.link)} className={`bg-gradient-to-br ${item.gradient} rounded-xl shadow-sm border border-gray-200/50 p-4 flex items-center gap-4 hover:shadow-lg transition-all hover:-translate-y-1`}>
-                <div className="w-12 h-12 bg-white/80 rounded-xl flex items-center justify-center shadow-sm">
-                  <span className="text-2xl">{item.icon}</span>
+              { icon: "📋", title: "售后订单管理", desc: "查看全部售后订单", link: "/after-sales" },
+              { icon: "📦", title: "退货订单管理", desc: "处理退货退款", link: "/return" },
+              { icon: "🔄", title: "补寄换货管理", desc: "换货补寄发货", link: "/replace" },
+            ].map((item) => (
+              <button key={item.title} onClick={() => router.push(item.link)} className="bg-white rounded-lg shadow-sm border border-gray-100 p-4 flex items-center gap-4 hover:shadow-md transition-shadow">
+                <div className="w-10 h-10 bg-gray-100 rounded-lg flex items-center justify-center">
+                  <span className="text-xl">{item.icon}</span>
                 </div>
                 <div className="text-left">
-                  <h4 className="font-medium text-gray-800">{item.title}</h4>
-                  <p className="text-sm text-gray-500">{item.desc}</p>
+                  <h4 className="text-sm font-medium text-gray-800">{item.title}</h4>
+                  <p className="text-xs text-gray-500">{item.desc}</p>
                 </div>
               </button>
             ))}

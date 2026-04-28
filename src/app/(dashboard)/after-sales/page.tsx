@@ -197,9 +197,9 @@ export default function AfterSalesPage() {
   const totalPages = Math.ceil(orders.length / PAGE_SIZE);
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-purple-50 via-pink-50 to-orange-50">
+    <div className="min-h-screen bg-gray-50">
       {/* Header */}
-      <div className="bg-gradient-to-r from-purple-600 via-pink-600 to-orange-500 text-white px-6 py-4 shadow-xl shadow-purple-500/20">
+      <div className="bg-blue-600 text-white px-5 py-4">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
             <svg className="w-6 h-6 text-orange-400" fill="currentColor" viewBox="0 0 20 20">
@@ -210,7 +210,7 @@ export default function AfterSalesPage() {
           <div className="flex items-center gap-3">
             <Button
               variant="outline"
-              className="bg-white/20 backdrop-blur-sm text-white border-white/50 hover:bg-white/30"
+              className="bg-white/20 border-white/30 text-white hover:bg-white/30"
               onClick={() => setSmartInputOpen(true)}
             >
               <svg className="w-4 h-4 mr-1" fill="currentColor" viewBox="0 0 20 20">
@@ -220,14 +220,14 @@ export default function AfterSalesPage() {
             </Button>
             <Button
               variant="outline"
-              className="bg-white/20 backdrop-blur-sm text-white border-white/50 hover:bg-white/30"
+              className="bg-white/20 border-white/30 text-white hover:bg-white/30"
               onClick={() => setAddOrderOpen(true)}
             >
               <span className="mr-1">+</span> 新增订单
             </Button>
             <Button
               variant="outline"
-              className="bg-white/20 backdrop-blur-sm text-white border-white/50 hover:bg-white/30"
+              className="bg-white/20 border-white/30 text-white hover:bg-white/30"
               onClick={handleExport}
             >
               <svg className="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -245,7 +245,7 @@ export default function AfterSalesPage() {
             </Button>
             <Button
               variant="outline"
-              className="bg-white/20 backdrop-blur-sm text-white border-white/50 hover:bg-white/30"
+              className="bg-white/20 border-white/30 text-white hover:bg-white/30"
               onClick={() => fileInputRef.current?.click()}
               disabled={importing}
             >
@@ -272,7 +272,7 @@ export default function AfterSalesPage() {
       </div>
 
       {/* Statistics */}
-      <div className="bg-gradient-to-r from-purple-500 via-pink-500 to-orange-500 px-6 py-4">
+      <div className="bg-blue-600 text-white px-5 py-3">
         <div className="flex gap-8 flex-wrap">
           <div className="flex items-center gap-2">
             <span className="text-white/80">总订单:</span>
@@ -555,7 +555,7 @@ export default function AfterSalesPage() {
                       variant={currentPage === pageNum ? "default" : "outline"}
                       size="sm"
                       onClick={() => setCurrentPage(pageNum)}
-                      className={currentPage === pageNum ? "bg-gradient-to-r from-pink-500 to-purple-500" : ""}
+                      className={currentPage === pageNum ? "bg-blue-600" : ""}
                     >
                       {pageNum}
                     </Button>
