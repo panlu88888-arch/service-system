@@ -21,6 +21,8 @@ import {
 import { ImportFromAfterSalesDialog } from "@/components/ui/import-from-after-sales-dialog";
 import SmartInputDialog from "@/components/ui/smart-input-dialog";
 import { CopyableCell } from "@/components/ui/copyable-cell";
+import { CategorySelect } from "@/components/ui/category-select";
+import { afterSalesReasonOptions } from "@/config/options";
 
 const PAGE_SIZE = 10;
 
@@ -674,10 +676,11 @@ function ReplaceOrderDialog({ open, onOpenChange, order, onSuccess, initialData 
           </div>
           <div>
             <label className="text-sm font-medium text-gray-700">售后原因</label>
-            <Input
+            <CategorySelect
               value={formData.afterSalesReason || ""}
-              onChange={(e) => setFormData({ ...formData, afterSalesReason: e.target.value })}
-              placeholder="售后原因"
+              onChange={(val) => setFormData({ ...formData, afterSalesReason: val })}
+              options={afterSalesReasonOptions}
+              placeholder="选择或输入售后原因"
             />
           </div>
           <div>

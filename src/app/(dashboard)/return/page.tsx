@@ -22,6 +22,8 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ImportFromAfterSalesDialog } from "@/components/ui/import-from-after-sales-dialog";
 import SmartInputDialog from "@/components/ui/smart-input-dialog";
 import { CopyableCell } from "@/components/ui/copyable-cell";
+import { CategorySelect } from "@/components/ui/category-select";
+import { afterSalesReasonOptions } from "@/config/options";
 
 const PAGE_SIZE = 10;
 
@@ -910,10 +912,11 @@ function ReturnOrderDialog({ open, onOpenChange, order, onSuccess, initialData }
           </div>
           <div>
             <label className="text-sm font-medium text-gray-700">售后原因</label>
-            <Input
+            <CategorySelect
               value={formData.returnReason || ""}
-              onChange={(e) => setFormData({ ...formData, returnReason: e.target.value })}
-              placeholder="售后原因"
+              onChange={(val) => setFormData({ ...formData, returnReason: val })}
+              options={afterSalesReasonOptions}
+              placeholder="选择或输入售后原因"
             />
           </div>
           <div>
@@ -1040,7 +1043,12 @@ function AddReturnDialog({ open, onOpenChange, onSuccess, initialData }: {
             </div>
             <div>
               <label className="text-sm font-medium text-gray-700">退货原因</label>
-              <Input value={formData.returnReason || ""} onChange={(e) => setFormData({ ...formData, returnReason: e.target.value })} placeholder="退货原因" />
+              <CategorySelect
+                value={formData.returnReason || ""}
+                onChange={(val) => setFormData({ ...formData, returnReason: val })}
+                options={afterSalesReasonOptions}
+                placeholder="选择或输入退货原因"
+              />
             </div>
             <div>
               <label className="text-sm font-medium text-gray-700">退回物流单号</label>
