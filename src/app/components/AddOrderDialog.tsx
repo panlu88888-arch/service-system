@@ -10,202 +10,15 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Loader2, Search, X } from "lucide-react";
-import { platforms, afterSalesTypes, models, defectiveOptions } from "@/config/options";
+import { platforms, afterSalesTypes, modelOptions, defectiveOptions } from "@/config/options";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { DefectiveSelect } from "@/components/ui/defective-select";
+import { ModelSelect } from "@/components/ui/model-select";
 
 interface AddOrderDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onSuccess: () => void;
-}
-
-// 可搜索的型号选择器组件
-function ModelSelector({ 
-  value, 
-  onChange 
-}: { 
-  value: string; 
-  onChange: (val: string) => void;
-}) {
-  const [isOpen, setIsOpen] = useState(false);
-  const [search, setSearch] = useState("");
-  const [inputValue, setInputValue] = useState(value);
-  const inputRef = useRef<HTMLInputElement>(null);
-  const containerRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    setInputValue(value);
-  }, [value]);
-
-  useEffect(() => {
-    const handleClickOutside = (e: MouseEvent) => {
-      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
-        setIsOpen(false);
-        setSearch("");
-      }
-    };
-    document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
-  }, []);
-
-  useEffect(() => {
-    if (isOpen && inputRef.current) {
-      inputRef.current.focus();
-    }
-  }, [isOpen]);
-
-  const filteredModels = models.filter(m => 
-    m.toLowerCase().includes(search.toLowerCase())
-  );
-
-  const handleSelect = (val: string) => {
-    onChange(val);
-    setInputValue(val);
-    setIsOpen(false);
-    setSearch("");
-  };
-
-  const handleCustomInput = () => {
-    if (inputValue && !models.some(m => m.toLowerCase() === inputValue.toLowerCase())) {
-      onChange(inputValue);
-    }
-    setIsOpen(false);
-    setSearch("");
-  };
-
-  return (
-    <div ref={containerRef} className="relative">
-      <div className="flex gap-1">
-        <div className="relative flex-1">
-          <Search className="absolute left-2 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
-          <Input
-            ref={inputRef}
-            type="text"
-            value={isOpen ? search : inputValue}
-            onChange={(e) => {
-              setInputValue(e.target.value);
-              setSearch(e.target.value);
-              setIsOpen(true);
-            }}
-            onFocus={() => setIsOpen(true)}
-            placeholder={inputValue || "搜索或输入型号"}
-            className="pl-8"
-          />
-        </div>
-        {inputValue && (
-          <button
-            type="button"
-            onClick={() => {
-              setInputValue("");
-              onChange("");
-            }}
-            className="px-2 text-gray-500 hover:text-gray-700"
-          >
-            <X className="w-4 h-4" />
-          </button>
-        )}
-      </div>
-      
-      {isOpen && (
-        <>
-          <div className="fixed inset-0 z-10" onClick={() => setIsOpen(false)} />
-          <div className="absolute z-20 w-full mt-1 bg-white border rounded-md shadow-lg max-h-64 overflow-y-auto">
-            {/* 搜索结果 */}
-            {search && filteredModels.length > 0 && (
-              <div className="p-2 border-b bg-gray-50">
-                <div className="text-xs text-gray-500 mb-1">选择已有型号：</div>
-                {filteredModels.map((m) => (
-                  <button
-                    key={m}
-                    type="button"
-                    onClick={() => handleSelect(m)}
-                    className={`block w-full text-left px-3 py-1.5 text-sm hover:bg-blue-50 rounded ${
-                      m === inputValue ? "bg-blue-100 text-blue-700" : ""
-                    }`}
-                  >
-                    {m}
-                  </button>
-                ))}
-              </div>
-            )}
-            
-            {/* 自定义输入 */}
-            {search && !models.some(m => m.toLowerCase() === search.toLowerCase()) && (
-              <button
-                type="button"
-                onClick={handleCustomInput}
-                className="block w-full text-left px-3 py-2 text-sm text-blue-600 hover:bg-blue-50 border-b"
-              >
-                使用自定义型号："{search}"
-              </button>
-            )}
-            
-            {/* 快捷分类 */}
-            {!search && (
-              <>
-                <div className="p-2 text-xs text-gray-500 bg-gray-50">快捷分类</div>
-                <div className="p-2">
-                  <div className="text-xs font-medium text-gray-700 mb-1">单键盘类</div>
-                  <div className="flex flex-wrap gap-1 mb-2">
-                    {models.filter(m => m.includes("单键盘")).map((m) => (
-                      <button
-                        key={m}
-                        type="button"
-                        onClick={() => handleSelect(m)}
-                        className="px-2 py-1 text-xs bg-gray-100 hover:bg-gray-200 rounded"
-                      >
-                        {m}
-                      </button>
-                    ))}
-                  </div>
-                  <div className="text-xs font-medium text-gray-700 mb-1">双键盘类</div>
-                  <div className="flex flex-wrap gap-1 mb-2">
-                    {models.filter(m => m.includes("双键盘")).map((m) => (
-                      <button
-                        key={m}
-                        type="button"
-                        onClick={() => handleSelect(m)}
-                        className="px-2 py-1 text-xs bg-gray-100 hover:bg-gray-200 rounded"
-                      >
-                        {m}
-                      </button>
-                    ))}
-                  </div>
-                  <div className="text-xs font-medium text-gray-700 mb-1">一代系列</div>
-                  <div className="flex flex-wrap gap-1 mb-2">
-                    {models.filter(m => m.startsWith("一代")).map((m) => (
-                      <button
-                        key={m}
-                        type="button"
-                        onClick={() => handleSelect(m)}
-                        className="px-2 py-1 text-xs bg-gray-100 hover:bg-gray-200 rounded"
-                      >
-                        {m}
-                      </button>
-                    ))}
-                  </div>
-                  <div className="text-xs font-medium text-gray-700 mb-1">M1系列</div>
-                  <div className="flex flex-wrap gap-1">
-                    {models.filter(m => m.startsWith("M1")).map((m) => (
-                      <button
-                        key={m}
-                        type="button"
-                        onClick={() => handleSelect(m)}
-                        className="px-2 py-1 text-xs bg-gray-100 hover:bg-gray-200 rounded"
-                      >
-                        {m}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              </>
-            )}
-          </div>
-        </>
-      )}
-    </div>
-  );
 }
 
 export default function AddOrderDialog({ open, onOpenChange, onSuccess }: AddOrderDialogProps) {
@@ -326,9 +139,11 @@ export default function AddOrderDialog({ open, onOpenChange, onSuccess }: AddOrd
                     placeholder="选择或搜索售后类型"
                   />
                 ) : field.key === "model" ? (
-                  <ModelSelector
+                  <ModelSelect
                     value={formData[field.key] || ""}
                     onChange={(val) => setFormData((prev) => ({ ...prev, [field.key!]: val }))}
+                    options={modelOptions}
+                    placeholder="选择型号"
                   />
                 ) : field.key === "defective" ? (
                   <DefectiveSelect

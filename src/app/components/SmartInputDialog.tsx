@@ -12,9 +12,10 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Loader2, Upload, Image as ImageIcon, Clipboard } from "lucide-react";
-import { platforms, afterSalesTypes, models, defectiveOptions } from "@/config/options";
+import { platforms, afterSalesTypes, modelOptions, defectiveOptions } from "@/config/options";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { DefectiveSelect } from "@/components/ui/defective-select";
+import { ModelSelect } from "@/components/ui/model-select";
 
 interface SmartInputDialogProps {
   open: boolean;
@@ -379,11 +380,11 @@ export default function SmartInputDialog({ open, onOpenChange, onSuccess }: Smar
                         placeholder="选择或搜索售后类型"
                       />
                     ) : field.key === "model" ? (
-                      <SearchableSelect
+                      <ModelSelect
                         value={extractedData[field.key] || ""}
                         onChange={(val) => setExtractedData((prev) => ({ ...prev, [field.key]: val }))}
-                        options={models}
-                        placeholder="选择或搜索型号"
+                        options={modelOptions}
+                        placeholder="选择型号"
                       />
                     ) : field.key === "defective" ? (
                       <DefectiveSelect
