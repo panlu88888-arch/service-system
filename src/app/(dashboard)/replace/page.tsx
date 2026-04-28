@@ -81,9 +81,6 @@ interface ReplaceOrder {
   createdAt: string;
 }
 
-const platforms = ["天猫", "京东POP", "京东自营", "抖音", "抖音企业店", "拼多多视感店", "拼多多旗舰店", "小红书", "快手", "得物格势", "得物视感", "B站", "视频号格势店", "视频号视感店", "闲鱼", "荣耀", "有品", "微信商店"];
-const afterSalesTypes = ["换货", "补寄", "维修", "赠送"];
-
 export default function ReplacePage() {
   const { config } = useConfig();
   const [orders, setOrders] = useState<ReplaceOrder[]>([]);
@@ -529,7 +526,7 @@ export default function ReplacePage() {
               className="border border-gray-300 rounded px-3 py-2 text-sm"
             >
               <option value="">全部平台</option>
-              {platforms.map((p) => <option key={p} value={p}>{p}</option>)}
+              {config?.platforms?.map((p) => <option key={p} value={p}>{p}</option>)}
             </select>
             <select
               value={filters.afterSalesType || ""}
@@ -537,7 +534,7 @@ export default function ReplacePage() {
               className="border border-gray-300 rounded px-3 py-2 text-sm"
             >
               <option value="">全部类型</option>
-              {afterSalesTypes.map((t) => <option key={t} value={t}>{t}</option>)}
+              {config?.afterSalesTypes?.map((t) => <option key={t} value={t}>{t}</option>)}
             </select>
             <Button
               variant="ghost"
@@ -815,7 +812,7 @@ function ReplaceOrderDialog({ open, onOpenChange, order, onSuccess, initialData 
                 required
               >
                 <option value="">请选择</option>
-                {platforms.map((p) => <option key={p} value={p}>{p}</option>)}
+                {config?.platforms?.map((p) => <option key={p} value={p}>{p}</option>)}
               </select>
             </div>
             <div>
@@ -853,7 +850,7 @@ function ReplaceOrderDialog({ open, onOpenChange, order, onSuccess, initialData 
                 className="w-full border border-gray-300 rounded px-3 py-2"
                 required
               >
-                {afterSalesTypes.map((t) => <option key={t} value={t}>{t}</option>)}
+                {config?.afterSalesTypes?.map((t) => <option key={t} value={t}>{t}</option>)}
               </select>
             </div>
             <div>

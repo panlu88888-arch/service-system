@@ -12,7 +12,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Loader2, Upload, Image as ImageIcon, Clipboard } from "lucide-react";
-import { platforms, afterSalesTypes, defectiveOptions, formatPrice } from "@/config/options";
+import { defectiveOptions, formatPrice } from "@/config/options";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { DefectiveSelect } from "@/components/ui/defective-select";
 import { ModelSelect } from "@/components/ui/model-select";
@@ -57,6 +57,10 @@ export default function SmartInputDialog({ open, onOpenChange, onSuccess }: Smar
       value: child
     }))
   })) || [];
+
+  // 从配置获取动态选项
+  const platformOptions = config?.platforms || [];
+  const afterSalesTypeOptions = config?.afterSalesTypes || [];
 
   // 系统当前日期（可选择）
   const systemDate = new Date().toISOString().split("T")[0];
@@ -412,14 +416,14 @@ export default function SmartInputDialog({ open, onOpenChange, onSuccess }: Smar
                       <SearchableSelect
                         value={extractedData[field.key] || ""}
                         onChange={(val) => setExtractedData((prev) => ({ ...prev, [field.key]: val }))}
-                        options={platforms}
+                        options={platformOptions}
                         placeholder="选择或搜索平台"
                       />
                     ) : field.key === "afterSalesType" ? (
                       <SearchableSelect
                         value={extractedData[field.key] || ""}
                         onChange={(val) => setExtractedData((prev) => ({ ...prev, [field.key]: val }))}
-                        options={afterSalesTypes}
+                        options={afterSalesTypeOptions}
                         placeholder="选择或搜索售后类型"
                       />
                     ) : field.key === "model" ? (

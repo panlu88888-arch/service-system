@@ -10,7 +10,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Loader2, Search, X } from "lucide-react";
-import { platforms, afterSalesTypes, defectiveOptions, formatPrice } from "@/config/options";
+import { defectiveOptions, formatPrice } from "@/config/options";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { DefectiveSelect } from "@/components/ui/defective-select";
 import { ModelSelect } from "@/components/ui/model-select";
@@ -46,6 +46,10 @@ export default function EditOrderDialog({ order, onOpenChange, onSuccess }: Edit
   const [formData, setFormData] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
+
+  // 从配置获取动态选项
+  const platformOptions = config?.platforms || [];
+  const afterSalesTypeOptions = config?.afterSalesTypes || [];
 
   // 将 config.models 转换为 ModelSelect 需要的格式
   const modelOptions = config?.models?.map(item => ({
@@ -169,14 +173,14 @@ export default function EditOrderDialog({ order, onOpenChange, onSuccess }: Edit
                   <SearchableSelect
                     value={formData[field.key] || ""}
                     onChange={(val) => setFormData((prev) => ({ ...prev, [field.key]: val }))}
-                    options={platforms}
+                    options={platformOptions}
                     placeholder="选择或搜索平台"
                   />
                 ) : field.key === "afterSalesType" ? (
                   <SearchableSelect
                     value={formData[field.key] || ""}
                     onChange={(val) => setFormData((prev) => ({ ...prev, [field.key]: val }))}
-                    options={afterSalesTypes}
+                    options={afterSalesTypeOptions}
                     placeholder="选择或搜索售后类型"
                   />
                 ) : field.key === "model" ? (

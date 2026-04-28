@@ -54,9 +54,7 @@ interface ReturnOrder {
   createdAt: string;
 }
 
-const platforms = ["天猫", "京东POP", "京东自营", "抖音", "抖音企业店", "拼多多视感店", "拼多多旗舰店", "小红书", "快手", "得物格势", "得物视感", "B站", "视频号格势店", "视频号视感店", "闲鱼", "荣耀", "有品", "微信商店"];
 const refundStatuses = ["待处理", "处理中", "已完成", "已拒绝"];
-const afterSalesTypes = ["退款", "换货", "维修", "拒收退回"];
 
 // 时间工具函数
 const getDateRange = (type: string) => {
@@ -350,7 +348,7 @@ export default function ReturnPage() {
     total: orders.length,
     pending: orders.filter(o => o.refundStatus === "待处理").length,
     completed: orders.filter(o => o.refundStatus === "已完成").length,
-    platformStats: platforms.map(p => ({
+    platformStats: config?.platforms?.map(p => ({
       platform: p,
       count: orders.filter(o => o.platform === p).length
     })).filter(s => s.count > 0),
@@ -644,7 +642,7 @@ export default function ReturnPage() {
                   className="border border-gray-300 rounded px-3 py-2 text-sm"
                 >
                   <option value="">全部平台</option>
-                  {platforms.map((p) => <option key={p} value={p}>{p}</option>)}
+                  {config?.platforms?.map((p) => <option key={p} value={p}>{p}</option>)}
                 </select>
                 <select
                   value={filters.refundStatus || ""}
@@ -951,7 +949,7 @@ function ReturnOrderDialog({ open, onOpenChange, order, onSuccess, initialData }
                 required
               >
                 <option value="">请选择</option>
-                {platforms.map((p) => <option key={p} value={p}>{p}</option>)}
+                {config?.platforms?.map((p) => <option key={p} value={p}>{p}</option>)}
               </select>
             </div>
             <div>
@@ -1023,7 +1021,7 @@ function ReturnOrderDialog({ open, onOpenChange, order, onSuccess, initialData }
                 className="w-full border border-gray-300 rounded px-3 py-2"
               >
                 <option value="">请选择</option>
-                {afterSalesTypes.map((t) => <option key={t} value={t}>{t}</option>)}
+                {config?.afterSalesTypes?.map((t) => <option key={t} value={t}>{t}</option>)}
               </select>
             </div>
             <div>
@@ -1217,7 +1215,7 @@ function AddReturnDialog({ open, onOpenChange, onSuccess, initialData }: {
               <label className="text-sm font-medium text-gray-700">购货平台</label>
               <select value={formData.platform || ""} onChange={(e) => setFormData({ ...formData, platform: e.target.value })} className="w-full border border-gray-300 rounded px-3 py-2">
                 <option value="">请选择</option>
-                {platforms.map((p) => <option key={p} value={p}>{p}</option>)}
+                {config?.platforms?.map((p) => <option key={p} value={p}>{p}</option>)}
               </select>
             </div>
             <div>
