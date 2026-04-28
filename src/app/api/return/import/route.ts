@@ -30,8 +30,36 @@ function parseExcel(buffer: Buffer): Record<string, string>[] {
     const workbook = XLSX.read(uint8Array, { type: "array" });
     const sheetName = workbook.SheetNames[0];
     const worksheet = workbook.Sheets[sheetName];
-    // 使用 raw: false 让 XLSX 自动将日期序列号转换为日期字符串
-    return XLSX.utils.sheet_to_json<Record<string, string>>(worksheet, { defval: "", raw: false });
+    
+    // 使用 raw: true 保留原始值，然后用 cell 对象手动处理日期
+    const data = XLSX.utils.sheet_to_json<Record<string, unknown>>(worksheet, { defval: "", raw: false });
+    
+    // 处理日期单元格
+    return data.map(row => {
+      const newRow: Record<string, string> = {};
+      for (const [key, value] of Object.entries(row)) {
+        if (value && typeof value === 'object' && 't' in (value as Record<string, unknown>) && (value as Record<string, unknown>).t === 'd') {
+          // 这是日期单元格
+          const dateValue = (value as Record<string, unknown>).v;
+          if (dateValue instanceof Date) {
+            newRow[key] = dateValue.toISOString().split('T')[0];
+          } else if (typeof dateValue === 'number') {
+            // Excel 日期序列号转换为日期
+            const date = XLSX.SSF.parse_date_code(dateValue);
+            if (date) {
+              newRow[key] = `${date.y}-${String(date.m).padStart(2, '0')}-${String(date.d).padStart(2, '0')}`;
+            } else {
+              newRow[key] = String(value);
+            }
+          } else {
+            newRow[key] = String(dateValue);
+          }
+        } else {
+          newRow[key] = String(value ?? '');
+        }
+      }
+      return newRow;
+    });
   } catch (error) {
     console.error("Excel parse error:", error);
     return [];
