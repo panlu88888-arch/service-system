@@ -102,35 +102,10 @@ function parseExcel(buffer: Buffer): Record<string, string>[] {
     const sheetName = workbook.SheetNames[0];
     const worksheet = workbook.Sheets[sheetName];
     
-    // 使用 raw: true 保留原始值，然后用 cell 对象手动处理日期
-    const data = XLSX.utils.sheet_to_json<Record<string, unknown>>(worksheet, { defval: "", raw: false });
+    // 使用 raw: false 让 XLSX 自动将日期序列号转换为日期字符串
+    const data = XLSX.utils.sheet_to_json<Record<string, string>>(worksheet, { defval: "", raw: false });
     
-    // 处理日期单元格
-    return data.map(row => {
-      const newRow: Record<string, string> = {};
-      for (const [key, value] of Object.entries(row)) {
-        if (value && typeof value === 'object' && 't' in (value as Record<string, unknown>) && (value as Record<string, unknown>).t === 'd') {
-          // 这是日期单元格
-          const dateValue = (value as Record<string, unknown>).v;
-          if (dateValue instanceof Date) {
-            newRow[key] = dateValue.toISOString().split('T')[0];
-          } else if (typeof dateValue === 'number') {
-            // Excel 日期序列号转换为日期
-            const date = XLSX.SSF.parse_date_code(dateValue);
-            if (date) {
-              newRow[key] = `${date.y}-${String(date.m).padStart(2, '0')}-${String(date.d).padStart(2, '0')}`;
-            } else {
-              newRow[key] = String(value);
-            }
-          } else {
-            newRow[key] = String(dateValue);
-          }
-        } else {
-          newRow[key] = String(value ?? '');
-        }
-      }
-      return newRow;
-    });
+    return data;
   } catch (error) {
     console.error("Excel parse error:", error);
     return [];
@@ -141,44 +116,43 @@ function parseExcel(buffer: Buffer): Record<string, string>[] {
 function normalizeRecord(record: Record<string, string>): Record<string, string> {
   const normalized: Record<string, string> = {};
   
-  // 遍历原始记录，尝试匹配各种可能的表头
   for (const [key, value] of Object.entries(record)) {
     const k = key.trim();
     const v = (value || "").toString().trim();
     
-    // 退款日期 (退款, 日期, 退款日期, 申请日期)
+    // 退款日期
     if (k === "退款" || k === "日期" || k === "退款日期" || k === "申请日期") {
       normalized["退款日期"] = v;
     }
-    // 购货平台 (购货平台, 平台)
+    // 购货平台
     if (k === "购货平台" || k === "平台") {
       normalized["购货平台"] = v;
     }
-    // 订单号/订单编号
+    // 订单号
     if (k === "订单号" || k === "订单编号") {
       normalized["订单编号"] = v;
     }
-    // 客户姓名 (客户姓名, 姓名)
+    // 客户姓名
     if (k === "客户姓名" || k === "姓名") {
       normalized["客户姓名"] = v;
     }
-    // 电话 (电话, 手机, 手机号)
+    // 电话
     if (k === "电话" || k === "手机" || k === "手机号") {
       normalized["电话"] = v;
     }
-    // 地址 (地址, 收货地址)
+    // 地址
     if (k === "地址" || k === "收货地址") {
       normalized["地址"] = v;
     }
-    // 退款金额/金额/价格
+    // 退款金额
     if (k === "退款金额" || k === "金额" || k === "价格") {
       normalized["退款金额"] = v;
     }
-    // 售后类型 (售后类型, 类型)
+    // 售后类型
     if (k === "售后类型" || k === "类型") {
       normalized["售后类型"] = v;
     }
-    // 售后原因/退货原因/原因
+    // 售后原因
     if (k === "售后原因" || k === "退货原因" || k === "原因") {
       normalized["售后原因"] = v;
     }
@@ -186,19 +160,19 @@ function normalizeRecord(record: Record<string, string>): Record<string, string>
     if (k === "备注") {
       normalized["备注"] = v;
     }
-    // 退回物流单号 (退回物流单号, 物流单号, 快递单号)
+    // 退回物流单号
     if (k === "退回物流单号" || k === "物流单号" || k === "快递单号") {
       normalized["退回物流单号"] = v;
     }
-    // 到仓日期 (到仓日期, 到仓时间)
+    // 到仓日期
     if (k === "到仓日期" || k === "到仓时间") {
       normalized["到仓日期"] = v;
     }
-    // 型号 (型号, 产品型号)
+    // 型号
     if (k === "型号" || k === "产品型号") {
       normalized["型号"] = v;
     }
-    // SN码 (SN码, SN, 序列号)
+    // SN码
     if (k === "SN码" || k === "SN" || k === "序列号") {
       normalized["SN码"] = v;
     }
@@ -259,13 +233,12 @@ export async function POST(request: NextRequest) {
       }
 
       try {
-        // 使用小写下划线格式与数据库 schema 匹配
+        // 标准化日期
         const refundDate = normalizeDate(record["退款日期"] || "");
         const arrivalDate = normalizeDate(record["到仓日期"] || "");
         
         const order: Record<string, unknown> = {
           id: uuidv4(),
-          // 退款日期保存到 date 和 refund_date 两个字段
           date: refundDate || now.split("T")[0],
           refund_date: refundDate || null,
           platform: record["购货平台"] || "",
@@ -315,17 +288,4 @@ export async function POST(request: NextRequest) {
     console.error("Import error:", error);
     return NextResponse.json({ success: false, error: "导入失败" }, { status: 500 });
   }
-}
-
-export async function GET() {
-  // 返回导入模板
-  const template = "退款日期,购货平台,订单编号,客户姓名,电话,地址,退款金额,售后类型,售后原因,备注,退回物流单号,到仓日期,特殊备注,型号,SN码\n" +
-    `${new Date().toISOString().split("T")[0]},天猫,EXAMPLE001,张三,13800138000,北京市朝阳区XX路XX号,199.00,退货,七天无理由,,,备注说明,X1型号,SN123456`;
-
-  return new NextResponse(template, {
-    headers: {
-      "Content-Type": "text/csv;charset=utf-8",
-      "Content-Disposition": "attachment; filename=退货订单导入模板.csv",
-    },
-  });
 }

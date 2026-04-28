@@ -76,13 +76,6 @@ export async function GET(request: NextRequest) {
     orderList = orderList.filter((o) => o.date && o.date <= endDate);
   }
 
-  // Sort by refund_date descending
-  orderList.sort((a, b) => {
-    const dateA = a.refund_date || a.created_at;
-    const dateB = b.refund_date || b.created_at;
-    return new Date(dateB).getTime() - new Date(dateA).getTime();
-  });
-
   // 转换数据格式
   const transformedOrders = orderList.map(order => ({
     id: order.id,
