@@ -104,10 +104,11 @@ export default function ReplacePage() {
       address: data.address || "",
       price: data.price || "",
       model: data.model || "",
+      defective: data.defective || "",
       afterSalesType: data.afterSalesType || "换货",
       afterSalesReason: data.afterSalesReason || "",
-      deliveryNo: "",
-      deliveryDate: "",
+      deliveryNo: data.deliveryNo || "",
+      deliveryDate: data.deliveryDate || "",
       specialNote: data.specialNote || "",
     });
     setAddDialogOpen(true);

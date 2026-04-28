@@ -1,6 +1,32 @@
 import { NextRequest, NextResponse } from "next/server";
+import { LLMClient, Config, HeaderUtils, Message, ContentPart } from "coze-coding-dev-sdk";
 
-// POST /api/replace/smart-input - 智能提取补寄换货订单信息
+const SYSTEM_PROMPT = `你是一个专业的补寄换货订单信息提取助手。请从提供的文本或图片中提取补寄换货订单的相关信息。
+
+需要提取的字段（13个）：
+1. 日期 (date) - 订单日期，格式 YYYY-MM-DD
+2. 购货平台 (platform) - 客户购买商品的平台，如天猫、京东、抖音、拼多多、小红书、快手等
+3. 订单编号 (orderNo) - 原购物订单的编号
+4. 客户姓名 (customerName) - 客户名称
+5. 电话 (phone) - 客户联系电话，支持手机号、座机、虚拟号等各种格式，不要限制位数
+6. 地址 (address) - 客户收货地址
+7. 型号 (model) - 商品型号
+8. 副品 (defective) - 附带的副品，如麦克风、踏板、氛围灯等
+9. 售后类型 (afterSalesType) - 售后类型：换货/补寄/维修/赠送
+10. 售后原因 (afterSalesReason) - 申请售后的具体原因
+11. 寄出快递单号 (deliveryNo) - 寄给客户的快递单号
+12. 出库日期 (deliveryDate) - 出库日期
+13. 特殊备注 (specialNote) - 订单的特殊说明信息
+
+请以JSON格式返回提取的信息，只返回JSON，不要有其他文字。
+如果某个字段无法确定，请使用空字符串""。
+如果包含图片，请仔细分析图片内容，识别其中的文字和数字。
+
+重要提示：
+- 电话号码可能是手机号（11位）、座机（有区号）、或者虚拟号码（较长），不要限制位数
+- 物流单号通常是数字或字母组合，不要遗漏
+- 地址要完整，包含省市区街道等信息`;
+
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
@@ -13,94 +39,76 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // 简单文本提取逻辑
-    const extracted: Record<string, string> = {};
-    
+    const customHeaders = HeaderUtils.extractForwardHeaders(request.headers);
+    const config = new Config();
+    const client = new LLMClient(config, customHeaders);
+
+    // Build content parts
+    const contentParts: ContentPart[] = [];
+
     if (text) {
-      // 提取日期
-      const dateMatch = text.match(/(\d{4}[-/年]\d{1,2}[-/月]\d{1,2}[日]?)/);
-      if (dateMatch) {
-        extracted.date = dateMatch[1].replace(/[年月日]/g, "-").replace(/-$/, "");
-      }
-
-      // 提取价格
-      const priceMatch = text.match(/(?:¥|价格|金额|￥)[:：]?\s*([\d.]+)/i);
-      if (priceMatch) {
-        extracted.price = priceMatch[1];
-      }
-
-      // 提取电话
-      const phoneMatch = text.match(/(?:电话|手机|Tel|Phone)[:：]?\s*([\d-]+)/i);
-      if (phoneMatch) {
-        extracted.phone = phoneMatch[1];
-      } else {
-        // 通用电话提取
-        const generalPhone = text.match(/1[3-9]\d{9}/);
-        if (generalPhone) {
-          extracted.phone = generalPhone[0];
-        }
-      }
-
-      // 提取订单编号
-      const orderMatch = text.match(/(?:订单|单号|Order)[:：]?\s*([A-Za-z0-9\-]+)/i);
-      if (orderMatch) {
-        extracted.orderNo = orderMatch[1];
-      }
-
-      // 提取客户姓名
-      const nameMatch = text.match(/(?:姓名|客户|名字|Name)[:：]?\s*([^\s,，]+)/i);
-      if (nameMatch) {
-        extracted.customerName = nameMatch[1];
-      }
-
-      // 提取平台
-      const platforms = ["天猫", "京东", "抖音", "拼多多", "小红书", "快手", "得物", "微信", "B站"];
-      for (const p of platforms) {
-        if (text.includes(p)) {
-          extracted.platform = p;
-          break;
-        }
-      }
-
-      // 提取换货原因
-      const reasonMatch = text.match(/(?:原因|理由|换货原因)[:：]?\s*(.+?)(?:\n|$)/i);
-      if (reasonMatch) {
-        extracted.afterSalesReason = reasonMatch[1].trim();
-      }
-
-      // 提取地址
-      const addressMatch = text.match(/(?:地址|收货地址)[:：]?\s*(.+?)(?:\n|$)/i);
-      if (addressMatch) {
-        extracted.address = addressMatch[1].trim();
-      }
-
-      // 提取特殊备注
-      const noteMatch = text.match(/(?:备注|说明)[:：]?\s*(.+?)(?:\n|$)/i);
-      if (noteMatch) {
-        extracted.specialNote = noteMatch[1].trim();
-      }
+      contentParts.push({
+        type: "text",
+        text: `${text}\n\n请提取上述内容中的补寄换货订单信息，返回JSON格式。`,
+      });
     }
 
-    // 如果有图片URL，返回提示信息
     if (imageUrl) {
-      extracted._note = "图片识别功能暂不可用，请手动填写信息";
+      contentParts.push({
+        type: "image_url",
+        image_url: {
+          url: imageUrl,
+          detail: "high",
+        },
+      });
+    }
+
+    const messages: Message[] = [
+      { role: "user", content: contentParts },
+    ];
+
+    // Call LLM for extraction
+    const response = await client.invoke(
+      [
+        { role: "system", content: SYSTEM_PROMPT },
+        ...messages,
+      ],
+      {
+        model: "doubao-seed-1-8-251228",
+        temperature: 0.3,
+      }
+    );
+
+    // Parse the response
+    let extractedData;
+    try {
+      const content = response.content.trim();
+      // Try to extract JSON from the response
+      const jsonMatch = content.match(/\{[\s\S]*\}/);
+      if (jsonMatch) {
+        extractedData = JSON.parse(jsonMatch[0]);
+      } else {
+        // Try to parse the whole content as JSON
+        extractedData = JSON.parse(content);
+      }
+    } catch {
+      // If JSON parsing fails, return raw text
+      return NextResponse.json({
+        success: true,
+        data: response.content,
+        rawText: true,
+      });
     }
 
     return NextResponse.json({
       success: true,
-      data: extracted,
-      message: "文本信息已提取，请检查并补充图片中的内容",
+      data: extractedData,
     });
   } catch (error) {
     console.error("Smart input error:", error);
     return NextResponse.json(
-      { success: false, error: "处理失败" },
+      { success: false, error: "智能识别失败，请重试" },
       { status: 500 }
     );
   }
-}
-
-// GET /api/replace/smart-input - 健康检查
-export async function GET() {
-  return NextResponse.json({ success: true, message: "Replace Smart Input API" });
 }
