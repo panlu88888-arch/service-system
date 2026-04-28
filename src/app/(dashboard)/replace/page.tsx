@@ -97,7 +97,7 @@ export default function ReplacePage() {
   const [importing, setImporting] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [importDialogOpen, setImportDialogOpen] = useState(false);
-  const [importData, setImportData] = useState<Partial<ReplaceOrder> | null>(null);
+  const [importData, setImportData] = useState<ReplaceOrderFormData | null>(null);
   const [smartInputOpen, setSmartInputOpen] = useState(false);
   const [activeTab, setActiveTab] = useState("orders");
   const [activePlatformTab, setActivePlatformTab] = useState("all");
@@ -685,12 +685,14 @@ export default function ReplacePage() {
   );
 }
 
+type ReplaceOrderFormData = ReplaceOrder;
+
 function ReplaceOrderDialog({ open, onOpenChange, order, onSuccess, initialData }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   order?: ReplaceOrder | null;
   onSuccess: () => void;
-  initialData?: Partial<ReplaceOrder>;
+  initialData?: ReplaceOrderFormData;
 }) {
   const [formData, setFormData] = useState<Record<string, string>>({
     date: new Date().toISOString().split("T")[0],

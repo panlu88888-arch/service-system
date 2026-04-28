@@ -108,7 +108,7 @@ export default function ReturnPage() {
   const [timeRange, setTimeRange] = useState("today");
   const [customRange, setCustomRange] = useState({ start: "", end: "" });
   const [importDialogOpen, setImportDialogOpen] = useState(false);
-  const [importData, setImportData] = useState<Partial<ReturnOrder> | null>(null);
+  const [importData, setImportData] = useState<ReturnOrderFormData | null>(null);
   const [smartInputOpen, setSmartInputOpen] = useState(false);
   const [smartInputDefaultData, setSmartInputDefaultData] = useState<Record<string, string>>({});
 
@@ -723,12 +723,14 @@ export default function ReturnPage() {
   );
 }
 
+type ReturnOrderFormData = ReturnOrder;
+
 function ReturnOrderDialog({ open, onOpenChange, order, onSuccess, initialData }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   order?: ReturnOrder | null;
   onSuccess: () => void;
-  initialData?: Partial<ReturnOrder>;
+  initialData?: ReturnOrderFormData;
 }) {
   const [formData, setFormData] = useState<Record<string, string>>({
     date: new Date().toISOString().split("T")[0],
