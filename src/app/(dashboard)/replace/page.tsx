@@ -74,6 +74,7 @@ export default function ReplacePage() {
       model: afterSalesOrder.model,
       afterSalesReason: afterSalesOrder.afterSalesReason,
       specialNote: afterSalesOrder.specialNote,
+      defective: afterSalesOrder.defective,
       recorder: afterSalesOrder.recorder,
       afterSalesType: afterSalesOrder.afterSalesType || "换货",
     });

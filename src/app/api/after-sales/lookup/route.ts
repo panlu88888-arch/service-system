@@ -23,13 +23,13 @@ interface AfterSalesOrder {
   updated_at: string;
 }
 
-// GET /api/after-sales/lookup - 根据订单号搜索售后订单
+// GET /api/after-sales/lookup - 根据多个条件搜索售后订单
 export async function GET(request: NextRequest) {
   const searchParams = request.nextUrl.searchParams;
-  const orderNo = searchParams.get("orderNo") || "";
+  const keyword = searchParams.get("keyword") || "";
 
-  if (!orderNo) {
-    return NextResponse.json({ success: false, error: "订单号不能为空" }, { status: 400 });
+  if (!keyword) {
+    return NextResponse.json({ success: false, error: "搜索关键词不能为空" }, { status: 400 });
   }
 
   const { data: orders, error } = await queryTable<AfterSalesOrder>("after_sales_orders");
@@ -40,25 +40,57 @@ export async function GET(request: NextRequest) {
   }
 
   const orderList = (orders || []) as AfterSalesOrder[];
+  const lowerKeyword = keyword.toLowerCase();
   
-  // 模糊搜索订单号
-  const lowerOrderNo = orderNo.toLowerCase();
+  // 多条件模糊搜索：订单号、手机号、姓名、退回物流单号、备注
   const matchedOrders = orderList.filter((o) =>
-    o.order_no?.toLowerCase().includes(lowerOrderNo)
+    o.order_no?.toLowerCase().includes(lowerKeyword) ||
+    o.phone?.toLowerCase().includes(lowerKeyword) ||
+    o.customer_name?.toLowerCase().includes(lowerKeyword) ||
+    o.return_logistics_no?.toLowerCase().includes(lowerKeyword) ||
+    o.special_note?.toLowerCase().includes(lowerKeyword)
   );
 
-  // 按订单号精确匹配优先，然后模糊匹配
+  // 按精确匹配优先，然后按创建时间排序
   matchedOrders.sort((a, b) => {
-    const aExact = a.order_no?.toLowerCase() === lowerOrderNo;
-    const bExact = b.order_no?.toLowerCase() === lowerOrderNo;
+    const aExact = 
+      a.order_no?.toLowerCase() === lowerKeyword ||
+      a.phone?.toLowerCase() === lowerKeyword ||
+      a.customer_name?.toLowerCase() === lowerKeyword;
+    const bExact = 
+      b.order_no?.toLowerCase() === lowerKeyword ||
+      b.phone?.toLowerCase() === lowerKeyword ||
+      b.customer_name?.toLowerCase() === lowerKeyword;
     if (aExact && !bExact) return -1;
     if (!aExact && bExact) return 1;
     return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
   });
 
+  // 转换为 camelCase 格式返回
+  const ordersCamelCase = matchedOrders.slice(0, 20).map((o) => ({
+    id: o.id,
+    date: o.date,
+    platform: o.platform,
+    orderNo: o.order_no,
+    customerName: o.customer_name,
+    phone: o.phone,
+    address: o.address,
+    price: o.price,
+    afterSalesType: o.after_sales_type,
+    afterSalesReason: o.after_sales_reason,
+    returnLogisticsNo: o.return_logistics_no,
+    specialNote: o.special_note,
+    model: o.model,
+    defective: o.defective,
+    deliveryTime: o.delivery_time,
+    recorder: o.recorder,
+    createdAt: o.created_at,
+    updatedAt: o.updated_at,
+  }));
+
   return NextResponse.json({
     success: true,
-    orders: matchedOrders.slice(0, 20), // 最多返回20条
+    orders: ordersCamelCase,
     total: matchedOrders.length,
   });
 }
