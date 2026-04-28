@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { insertRecord, queryTable } from "@/storage/database/supabase-client";
 import { v4 as uuidv4 } from "uuid";
+import * as XLSX from "xlsx";
 
 interface ReplaceOrder {
   id: string;
@@ -41,6 +42,21 @@ function parseCSV(text: string): Record<string, string>[] {
   return records;
 }
 
+// Excel 解析函数
+function parseExcel(buffer: Buffer): Record<string, string>[] {
+  try {
+    const uint8Array = new Uint8Array(buffer);
+    const workbook = XLSX.read(uint8Array, { type: "array" });
+    const sheetName = workbook.SheetNames[0];
+    const worksheet = workbook.Sheets[sheetName];
+    // 使用 raw: false 让 XLSX 自动将日期序列号转换为日期字符串
+    return XLSX.utils.sheet_to_json<Record<string, string>>(worksheet, { defval: "", raw: false });
+  } catch (error) {
+    console.error("Excel parse error:", error);
+    return [];
+  }
+}
+
 export async function POST(request: NextRequest) {
   try {
     const formData = await request.formData();
@@ -50,8 +66,18 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ success: false, error: "未上传文件" }, { status: 400 });
     }
 
-    const text = await file.text();
-    const records = parseCSV(text);
+    const fileName = file.name.toLowerCase();
+    let records: Record<string, string>[] = [];
+
+    if (fileName.endsWith(".csv")) {
+      const text = await file.text();
+      records = parseCSV(text);
+    } else if (fileName.endsWith(".xlsx") || fileName.endsWith(".xls")) {
+      const buffer = Buffer.from(await file.arrayBuffer());
+      records = parseExcel(buffer);
+    } else {
+      return NextResponse.json({ success: false, error: "只支持 CSV、XLS、XLSX 格式" }, { status: 400 });
+    }
 
     if (records.length === 0) {
       return NextResponse.json({ success: false, error: "文件内容为空或格式错误" }, { status: 400 });

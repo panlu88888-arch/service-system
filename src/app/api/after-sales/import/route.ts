@@ -63,7 +63,8 @@ function parseFile(buffer: Buffer, fileName: string): Record<string, string>[] {
       const workbook = XLSX.read(uint8Array, { type: "array" });
       const sheetName = workbook.SheetNames[0];
       const worksheet = workbook.Sheets[sheetName];
-      data = XLSX.utils.sheet_to_json<Record<string, string>>(worksheet, { defval: "" });
+      // 使用 raw: false 让 XLSX 自动将日期序列号转换为日期字符串
+      data = XLSX.utils.sheet_to_json<Record<string, string>>(worksheet, { defval: "", raw: false });
     }
   } catch (error) {
     console.error("Parse error:", error);
