@@ -94,8 +94,30 @@ export async function GET(request: NextRequest) {
   // Get unique recorders
   const recorders = [...new Set(orderList.map((o) => o.recorder).filter(Boolean) as string[])];
 
+  // Convert to camelCase for frontend
+  const ordersCamelCase = orderList.map((o) => ({
+    id: o.id,
+    date: o.date,
+    platform: o.platform,
+    orderNo: o.order_no,
+    customerName: o.customer_name,
+    phone: o.phone,
+    address: o.address,
+    price: o.price,
+    afterSalesType: o.after_sales_type,
+    afterSalesReason: o.after_sales_reason,
+    returnLogisticsNo: o.return_logistics_no,
+    specialNote: o.special_note,
+    model: o.model,
+    deliveryTime: o.delivery_time,
+    recorder: o.recorder,
+    defective: o.defective,
+    createdAt: o.created_at,
+    updatedAt: o.updated_at,
+  }));
+
   return NextResponse.json({
-    orders: orderList,
+    orders: ordersCamelCase,
     statistics,
     filters: { recorders },
   });

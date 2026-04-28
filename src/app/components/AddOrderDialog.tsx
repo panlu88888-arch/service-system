@@ -269,6 +269,9 @@ export default function AddOrderDialog({ open, onOpenChange, onSuccess }: AddOrd
       if (res.ok) {
         onSuccess();
         onOpenChange(false);
+      } else {
+        const data = await res.json();
+        alert(data.error || "提交失败");
       }
     } catch (error) {
       console.error("Submit failed:", error);

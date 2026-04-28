@@ -279,12 +279,17 @@ export default function EditOrderDialog({ order, onOpenChange, onSuccess }: Edit
 
     setLoading(true);
     try {
-      await fetch(`/api/after-sales/${order.id}`, {
+      const res = await fetch(`/api/after-sales/${order.id}`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(formData),
       });
-      onSuccess();
+      if (res.ok) {
+        onSuccess();
+      } else {
+        const data = await res.json();
+        alert(data.error || "更新失败");
+      }
     } catch (error) {
       console.error("Update failed:", error);
       alert("更新失败");
