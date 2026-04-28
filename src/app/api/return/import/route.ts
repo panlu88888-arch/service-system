@@ -107,6 +107,10 @@ function normalizeRecord(record: Record<string, string>): Record<string, string>
     if (k === "退款状态" || k === "状态") {
       normalized["退款状态"] = v;
     }
+    // 副品
+    if (k === "副品") {
+      normalized["副品"] = v;
+    }
   }
   
   return normalized;
@@ -156,27 +160,27 @@ export async function POST(request: NextRequest) {
       }
 
       try {
+        // 使用小写下划线格式与数据库 schema 匹配
         const order: Record<string, unknown> = {
           id: uuidv4(),
           date: record["退款日期"] || now.split("T")[0],
-          refundDate: record["退款日期"] || null,
           platform: record["购货平台"] || "",
-          orderNo: record["订单编号"] || "",
-          customerName: record["客户姓名"] || "",
+          order_no: record["订单编号"] || "",
+          customer_name: record["客户姓名"] || "",
           phone: record["电话"] || "",
           address: record["地址"] || "",
           price: record["退款金额"] || "",
-          refundAmount: record["退款金额"] || "",
+          refund_amount: record["退款金额"] || "",
           model: record["型号"] || "",
-          snCode: record["SN码"] || null,
-          afterSalesType: record["售后类型"] || "退货",
-          returnReason: record["售后原因"] || "",
+          sn_code: record["SN码"] || null,
+          after_sales_type: record["售后类型"] || "退货",
+          return_reason: record["售后原因"] || "",
           remark: record["备注"] || null,
-          returnLogisticsNo: record["退回物流单号"] || "",
-          arrivalDate: record["到仓日期"] || null,
-          specialNote: "",
-          refundStatus: record["退款状态"] || "待处理",
-          defective: null,
+          return_logistics_no: record["退回物流单号"] || "",
+          arrival_date: record["到仓日期"] || null,
+          special_note: "",
+          refund_status: record["退款状态"] || "待处理",
+          defective: record["副品"] || null,
           recorder: "",
           created_at: now,
           updated_at: now,
