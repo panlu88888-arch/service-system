@@ -154,10 +154,20 @@ export default function AddOrderDialog({ open, onOpenChange, onSuccess }: AddOrd
                   />
                 ) : field.key === "price" ? (
                   <Input
-                    type="number"
-                    step="0.01"
+                    type="text"
+                    inputMode="decimal"
                     value={formData[field.key] || ""}
-                    onChange={(e) => setFormData((prev) => ({ ...prev, [field.key!]: formatPrice(e.target.value) }))}
+                    onChange={(e) => {
+                      // 只允许数字和小数点
+                      const val = e.target.value.replace(/[^\d.]/g, '');
+                      // 确保只有一个小数点
+                      const parts = val.split('.');
+                      let formatted = parts[0];
+                      if (parts.length > 1) {
+                        formatted += '.' + parts[1].slice(0, 2);
+                      }
+                      setFormData((prev) => ({ ...prev, [field.key!]: formatted }));
+                    }}
                     placeholder="0.00"
                     className={errors[field.key || ""] ? "border-red-500" : ""}
                   />

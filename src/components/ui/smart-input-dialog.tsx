@@ -372,10 +372,20 @@ export default function SmartInputDialog({
                       />
                     ) : field.key === "price" ? (
                       <Input
-                        type="number"
-                        step="0.01"
+                        type="text"
+                        inputMode="decimal"
                         value={extractedData[field.key] || ""}
-                        onChange={(e) => setExtractedData((prev) => ({ ...prev, [field.key]: formatPrice(e.target.value) }))}
+                        onChange={(e) => {
+                          // 只允许数字和小数点
+                          const val = e.target.value.replace(/[^\d.]/g, '');
+                          // 确保只有一个小数点
+                          const parts = val.split('.');
+                          let formatted = parts[0];
+                          if (parts.length > 1) {
+                            formatted += '.' + parts[1].slice(0, 2);
+                          }
+                          setExtractedData((prev) => ({ ...prev, [field.key]: formatted }));
+                        }}
                         className="h-8 text-sm"
                         placeholder="0.00"
                       />
