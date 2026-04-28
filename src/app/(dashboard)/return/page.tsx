@@ -317,7 +317,7 @@ export default function ReturnPage() {
   };
 
   const handleExport = () => {
-    const headers = ["退款日期", "购货平台", "订单编号", "客户姓名", "电话", "地址", "退款金额", "售后类型", "售后原因", "退回物流单号", "到仓日期", "特殊备注", "型号", "SN码"];
+    const headers = ["退款日期", "购货平台", "订单编号", "客户姓名", "电话", "地址", "退款金额", "售后类型", "售后原因", "备注", "退回物流单号", "到仓日期", "特殊备注", "型号", "SN码"];
     const rows = orders.map(order => [
       order.refundDate || "",
       order.platform,
@@ -328,6 +328,7 @@ export default function ReturnPage() {
       order.refundAmount,
       order.afterSalesType || order.returnReason,
       order.returnReason,
+      order.remark || "",
       order.returnLogisticsNo,
       order.arrivalDate || "",
       order.specialNote,
@@ -683,6 +684,7 @@ export default function ReturnPage() {
                     <TableHead>退款金额</TableHead>
                     <TableHead>售后类型</TableHead>
                     <TableHead>售后原因</TableHead>
+                    <TableHead>备注</TableHead>
                     <TableHead>退回物流单号</TableHead>
                     <TableHead>到仓日期</TableHead>
                     <TableHead>型号</TableHead>
@@ -695,7 +697,7 @@ export default function ReturnPage() {
                 <TableBody>
                   {paginatedOrders.length === 0 ? (
                     <TableRow>
-                      <TableCell colSpan={17} className="text-center py-8 text-gray-500">
+                      <TableCell colSpan={18} className="text-center py-8 text-gray-500">
                         {loading ? "加载中..." : "暂无数据"}
                       </TableCell>
                     </TableRow>
@@ -715,6 +717,7 @@ export default function ReturnPage() {
                         <TableCell className="text-orange-500 font-medium">¥{order.refundAmount}</TableCell>
                         <TableCell>{order.afterSalesType || "-"}</TableCell>
                         <TableCell className="max-w-[120px] truncate">{order.returnReason}</TableCell>
+                        <TableCell className="max-w-[100px] truncate text-gray-600 text-sm">{order.remark || "-"}</TableCell>
                         <TableCell className="font-mono text-sm"><CopyableCell value={order.returnLogisticsNo} /></TableCell>
                         <TableCell>{order.arrivalDate || "-"}</TableCell>
                         <TableCell>{order.model}</TableCell>
@@ -854,6 +857,7 @@ function ReturnOrderDialog({ open, onOpenChange, order, onSuccess, initialData }
         address: order.address,
         price: order.price,
         returnReason: order.returnReason,
+        remark: order.remark || "",
         returnLogisticsNo: order.returnLogisticsNo,
         refundAmount: order.refundAmount,
         refundStatus: order.refundStatus,
@@ -876,6 +880,7 @@ function ReturnOrderDialog({ open, onOpenChange, order, onSuccess, initialData }
         address: initialData.address || "",
         price: initialData.price || "",
         returnReason: initialData.afterSalesReason || "",
+        remark: "",
         returnLogisticsNo: initialData.returnLogisticsNo || "",
         refundAmount: initialData.refundAmount || initialData.price || "", // 优先使用导入的退款金额
         refundStatus: "待处理",
@@ -1060,6 +1065,14 @@ function ReturnOrderDialog({ open, onOpenChange, order, onSuccess, initialData }
             />
           </div>
           <div>
+            <label className="text-sm font-medium text-gray-700">备注</label>
+            <Input
+              value={formData.remark || ""}
+              onChange={(e) => setFormData({ ...formData, remark: e.target.value })}
+              placeholder="备注"
+            />
+          </div>
+          <div>
             <label className="text-sm font-medium text-gray-700">型号</label>
             <Input
               value={formData.model || ""}
@@ -1137,6 +1150,7 @@ function AddReturnDialog({ open, onOpenChange, onSuccess, initialData }: {
           snCode: (initialData as unknown as ReturnOrder).snCode || "",
           afterSalesType: (initialData as unknown as ReturnOrder).afterSalesType || "",
           returnReason: (initialData as unknown as ReturnOrder).returnReason || "",
+          remark: (initialData as unknown as ReturnOrder).remark || "",
           returnLogisticsNo: (initialData as unknown as ReturnOrder).returnLogisticsNo || "",
           arrivalDate: (initialData as unknown as ReturnOrder).arrivalDate || "",
           specialNote: (initialData as unknown as ReturnOrder).specialNote || "",
@@ -1149,6 +1163,7 @@ function AddReturnDialog({ open, onOpenChange, onSuccess, initialData }: {
         setFormData({
           ...initialData,
           returnReason: initialData.returnReason || "",
+          remark: "",
           returnLogisticsNo: "",
           refundAmount: initialData.price || "",
           refundStatus: "待处理",
@@ -1229,6 +1244,10 @@ function AddReturnDialog({ open, onOpenChange, onSuccess, initialData }: {
                 options={reasonOptions}
                 placeholder="选择或输入退货原因"
               />
+            </div>
+            <div>
+              <label className="text-sm font-medium text-gray-700">备注</label>
+              <Input value={formData.remark || ""} onChange={(e) => setFormData({ ...formData, remark: e.target.value })} placeholder="备注" />
             </div>
             <div>
               <label className="text-sm font-medium text-gray-700">退回物流单号</label>

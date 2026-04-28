@@ -12,6 +12,7 @@ interface ReturnOrder {
   address: string | null;
   price: string | null;
   return_reason: string | null;
+  remark: string | null; // 备注
   return_logistics_no: string | null;
   refund_amount: string | null;
   refund_status: string | null;
@@ -23,6 +24,7 @@ interface ReturnOrder {
   arrival_date: string | null; // 到仓日期
   sn_code: string | null; // SN码
   after_sales_type: string | null; // 售后类型
+  defective: string | null; // 副品
   created_at: string;
   updated_at: string;
 }
@@ -92,11 +94,13 @@ export async function GET(request: NextRequest) {
     address: order.address,
     price: order.price,
     returnReason: order.return_reason,
+    remark: order.remark,
     returnLogisticsNo: order.return_logistics_no,
     refundAmount: order.refund_amount,
     refundStatus: order.refund_status,
     specialNote: order.special_note,
     model: order.model,
+    defective: order.defective,
     recorder: order.recorder,
     refundDate: order.refund_date,
     arrivalDate: order.arrival_date,
@@ -123,11 +127,13 @@ export async function POST(request: NextRequest) {
       address: body.address || "",
       price: body.price || "",
       return_reason: body.returnReason || "",
+      remark: body.remark || null,
       return_logistics_no: body.returnLogisticsNo || "",
       refund_amount: body.refundAmount || "",
       refund_status: body.refundStatus || "待处理",
       special_note: body.specialNote || "",
       model: body.model || "",
+      defective: body.defective || null,
       recorder: body.recorder || "",
       // 新增字段
       refund_date: body.refundDate || null,

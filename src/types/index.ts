@@ -77,12 +77,17 @@ export interface ReturnOrder {
   phone: string;
   address: string;
   price: string;
+  afterSalesType: string;
   returnReason: string;
+  remark: string;
   returnLogisticsNo: string;
+  arrivalDate: string;
   refundAmount: string;
   refundStatus: string;
   specialNote: string;
   model: string;
+  defective: string;
+  snCode: string;
   recorder: string;
   userId?: string;
   createdAt: string;
