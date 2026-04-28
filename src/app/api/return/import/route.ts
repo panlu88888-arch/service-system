@@ -73,7 +73,8 @@ export async function POST(request: NextRequest) {
 
       const order: Record<string, unknown> = {
         id: uuidv4(),
-        refundDate: record["退款日期"] || now.split("T")[0],
+        date: record["退款日期"] || now.split("T")[0],
+        refundDate: record["退款日期"] || null,
         platform: record["购货平台"] || "",
         orderNo: record["订单编号"] || "",
         customerName: record["客户姓名"] || "",
@@ -82,14 +83,16 @@ export async function POST(request: NextRequest) {
         price: record["价格"] || "",
         refundAmount: record["退款金额"] || "",
         model: record["型号"] || "",
-        snCode: record["SN码"] || "",
-        afterSalesType: record["售后类型"] || "退货",
+        snCode: record["SN码"] || null,
+        afterSalesType: record["售后类型"] || "",
         returnReason: record["售后原因"] || "",
+        remark: record["备注"] || null,
         returnLogisticsNo: record["退回物流单号"] || "",
         arrivalDate: record["到仓日期"] || null,
         specialNote: record["特殊备注"] || "",
-        defective: record["不良"] || "",
+        defective: record["不良"] || null,
         refundStatus: "待处理",
+        recorder: "",
         created_at: now,
         updated_at: now,
       };
@@ -107,7 +110,7 @@ export async function POST(request: NextRequest) {
 
 export async function GET() {
   // 返回导入模板
-  const template = "退款日期,购货平台,订单编号,客户姓名,电话,地址,退款金额,售后类型,售后原因,退回物流单号,到仓日期,特殊备注,型号,SN码\n" +
+  const template = "退款日期,购货平台,订单编号,客户姓名,电话,地址,退款金额,售后类型,售后原因,备注,退回物流单号,到仓日期,特殊备注,型号,SN码\n" +
     `${new Date().toISOString().split("T")[0]},天猫,EXAMPLE001,张三,13800138000,北京市朝阳区XX路XX号,199.00,退货,七天无理由,,,备注说明,X1型号,SN123456`;
 
   return new NextResponse(template, {

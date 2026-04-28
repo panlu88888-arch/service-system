@@ -712,11 +712,22 @@ function ReplaceOrderDialog({ open, onOpenChange, order, onSuccess, initialData 
   onSuccess: () => void;
   initialData?: ReplaceOrderFormData;
 }) {
+  const { config } = useConfig();
   const [formData, setFormData] = useState<Record<string, string>>({
     date: new Date().toISOString().split("T")[0],
     afterSalesType: "换货",
   });
   const [saving, setSaving] = useState(false);
+
+  // 将 config.afterSalesReasons 转换为 ReasonSelect 需要的格式
+  const reasonOptions = config?.afterSalesReasons?.map(item => ({
+    label: item.name,
+    value: item.name,
+    children: item.children?.map(child => ({
+      label: child,
+      value: child
+    }))
+  })) || [];
 
   useEffect(() => {
     if (order) {
