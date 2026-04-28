@@ -12,7 +12,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Loader2, Upload, Image as ImageIcon, Clipboard, Sparkles } from "lucide-react";
-import { platforms, afterSalesTypes, models, defectiveOptions } from "@/config/options";
+import { platforms, afterSalesTypes, models, defectiveOptions, formatPrice } from "@/config/options";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { DefectiveSelect } from "@/components/ui/defective-select";
 
@@ -369,6 +369,15 @@ export default function SmartInputDialog({
                         onChange={(e) => setExtractedData((prev) => ({ ...prev, [field.key]: e.target.value }))}
                         className="h-8 text-sm"
                         placeholder="输入电话号码"
+                      />
+                    ) : field.key === "price" ? (
+                      <Input
+                        type="number"
+                        step="0.01"
+                        value={extractedData[field.key] || ""}
+                        onChange={(e) => setExtractedData((prev) => ({ ...prev, [field.key]: formatPrice(e.target.value) }))}
+                        className="h-8 text-sm"
+                        placeholder="0.00"
                       />
                     ) : field.key === "platform" ? (
                       <SearchableSelect

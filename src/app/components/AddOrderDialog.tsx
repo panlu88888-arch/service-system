@@ -10,7 +10,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Loader2, Search, X } from "lucide-react";
-import { platforms, afterSalesTypes, modelOptions, defectiveOptions } from "@/config/options";
+import { platforms, afterSalesTypes, modelOptions, defectiveOptions, formatPrice } from "@/config/options";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { DefectiveSelect } from "@/components/ui/defective-select";
 import { ModelSelect } from "@/components/ui/model-select";
@@ -151,6 +151,15 @@ export default function AddOrderDialog({ open, onOpenChange, onSuccess }: AddOrd
                     onChange={(val) => setFormData((prev) => ({ ...prev, [field.key!]: val }))}
                     options={defectiveOptions}
                     placeholder="选择副品"
+                  />
+                ) : field.key === "price" ? (
+                  <Input
+                    type="number"
+                    step="0.01"
+                    value={formData[field.key] || ""}
+                    onChange={(e) => setFormData((prev) => ({ ...prev, [field.key!]: formatPrice(e.target.value) }))}
+                    placeholder="0.00"
+                    className={errors[field.key || ""] ? "border-red-500" : ""}
                   />
                 ) : field.key === "recorder" ? (
                   <Input

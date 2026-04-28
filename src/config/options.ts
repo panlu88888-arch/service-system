@@ -23,7 +23,15 @@ export const platforms = [
 ];
 
 // 售后类型选项
-export const afterSalesTypes = ["退货", "换货", "维修", "拒收退回"];
+export const afterSalesTypes = ["退货", "换货", "维修", "拒收退回", "异常订单"];
+
+// 价格默认格式（保留两位小数）
+export const formatPrice = (value: string | number | undefined): string => {
+  if (!value) return "";
+  const num = typeof value === "string" ? parseFloat(value) : value;
+  if (isNaN(num)) return "";
+  return num.toFixed(2);
+};
 
 // 副品选项 - 支持二级分类
 export const defectiveOptions = [
