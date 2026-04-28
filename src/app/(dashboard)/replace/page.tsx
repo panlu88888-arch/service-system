@@ -1,9 +1,9 @@
 "use client";
 
-import { useState, useEffect, useCallback, useRef } from "react";
+import { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Search, Trash2, Edit2, ChevronLeft, ChevronRight, Plus, Download, Upload, ArrowDownFromLine, Sparkles } from "lucide-react";
+import { Search, Trash2, Edit2, ChevronLeft, ChevronRight, Plus, Download, Upload, ArrowDownFromLine, Sparkles, TableIcon, BarChart3 } from "lucide-react";
 import {
   Table,
   TableBody,
@@ -23,6 +23,39 @@ import SmartInputDialog from "@/components/ui/smart-input-dialog";
 import { CopyableCell } from "@/components/ui/copyable-cell";
 import { CategorySelect } from "@/components/ui/category-select";
 import { afterSalesReasonOptions } from "@/config/options";
+
+// 时间工具函数
+const getDateRange = (type: string) => {
+  const today = new Date();
+  const yesterday = new Date(today);
+  yesterday.setDate(yesterday.getDate() - 1);
+  
+  const formatDate = (d: Date) => d.toISOString().split("T")[0];
+  
+  switch (type) {
+    case "today":
+      return { startDate: formatDate(today), endDate: formatDate(today) };
+    case "yesterday":
+      return { startDate: formatDate(yesterday), endDate: formatDate(yesterday) };
+    case "week":
+      const weekStart = new Date(today);
+      weekStart.setDate(weekStart.getDate() - 7);
+      return { startDate: formatDate(weekStart), endDate: formatDate(today) };
+    case "month":
+      const monthStart = new Date(today);
+      monthStart.setDate(monthStart.getDate() - 30);
+      return { startDate: formatDate(monthStart), endDate: formatDate(today) };
+    case "thisMonth":
+      const thisMonthStart = new Date(today.getFullYear(), today.getMonth(), 1);
+      return { startDate: formatDate(thisMonthStart), endDate: formatDate(today) };
+    case "lastMonth":
+      const lastMonthStart = new Date(today.getFullYear(), today.getMonth() - 1, 1);
+      const lastMonthEnd = new Date(today.getFullYear(), today.getMonth(), 0);
+      return { startDate: formatDate(lastMonthStart), endDate: formatDate(lastMonthEnd) };
+    default:
+      return { startDate: "", endDate: "" };
+  }
+};
 
 const PAGE_SIZE = 10;
 
@@ -65,6 +98,53 @@ export default function ReplacePage() {
   const [importDialogOpen, setImportDialogOpen] = useState(false);
   const [importData, setImportData] = useState<Partial<ReplaceOrder> | null>(null);
   const [smartInputOpen, setSmartInputOpen] = useState(false);
+  const [activeTab, setActiveTab] = useState("orders");
+  const [activePlatformTab, setActivePlatformTab] = useState("all");
+  const [timeRange, setTimeRange] = useState("today");
+  const [showDatePickers, setShowDatePickers] = useState(false);
+
+  // 初始化默认时间范围
+  useEffect(() => {
+    const range = getDateRange("today");
+    setFilters({ startDate: range.startDate, endDate: range.endDate });
+  }, []);
+
+  // 时间范围切换
+  const handleTimeRangeChange = (range: string) => {
+    setTimeRange(range);
+    if (range === "custom") {
+      setShowDatePickers(true);
+    } else {
+      setShowDatePickers(false);
+      const { startDate, endDate } = getDateRange(range);
+      setFilters((prev) => ({ ...prev, startDate, endDate }));
+    }
+  };
+
+  // 统计每个平台的订单数量
+  const platformStats = useMemo(() => {
+    const stats: Record<string, number> = {};
+    orders.forEach((order) => {
+      const platform = order.platform || "未知";
+      stats[platform] = (stats[platform] || 0) + 1;
+    });
+    return Object.entries(stats)
+      .map(([platform, count]) => ({ platform, count }))
+      .sort((a, b) => b.count - a.count);
+  }, [orders]);
+
+  // 根据选中平台过滤订单
+  const filteredOrders = useMemo(() => {
+    if (activePlatformTab === "all") {
+      return orders;
+    }
+    return orders.filter(order => order.platform === activePlatformTab);
+  }, [orders, activePlatformTab]);
+
+  // 切换平台时重置页码
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [activePlatformTab]);
 
   // 从售后订单导入
   const handleImportFromAfterSales = (afterSalesOrder: any) => {
@@ -229,8 +309,14 @@ export default function ReplacePage() {
     gift: orders.filter(o => o.afterSalesType === "赠送").length,
   };
 
-  const paginatedOrders = orders.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
-  const totalPages = Math.ceil(orders.length / PAGE_SIZE);
+  // 计算分页
+  const paginatedOrders = filteredOrders.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
+  const totalPages = Math.ceil(filteredOrders.length / PAGE_SIZE);
+
+  // 切换页码时滚动到顶部
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }, [currentPage]);
 
   return (
     <div className="min-h-screen bg-white">
@@ -336,6 +422,84 @@ export default function ReplacePage() {
             </Button>
           </div>
           <div className="flex items-center gap-3 flex-wrap">
+            <span className="text-sm text-gray-600">时间范围:</span>
+            <div className="flex gap-1">
+              <Button
+                variant={timeRange === "today" ? "default" : "outline"}
+                size="sm"
+                onClick={() => handleTimeRangeChange("today")}
+                className={timeRange === "today" ? "bg-[#1E3A5F]" : ""}
+              >
+                今日
+              </Button>
+              <Button
+                variant={timeRange === "yesterday" ? "default" : "outline"}
+                size="sm"
+                onClick={() => handleTimeRangeChange("yesterday")}
+                className={timeRange === "yesterday" ? "bg-[#1E3A5F]" : ""}
+              >
+                昨天
+              </Button>
+              <Button
+                variant={timeRange === "week" ? "default" : "outline"}
+                size="sm"
+                onClick={() => handleTimeRangeChange("week")}
+                className={timeRange === "week" ? "bg-[#1E3A5F]" : ""}
+              >
+                最近一周
+              </Button>
+              <Button
+                variant={timeRange === "month" ? "default" : "outline"}
+                size="sm"
+                onClick={() => handleTimeRangeChange("month")}
+                className={timeRange === "month" ? "bg-[#1E3A5F]" : ""}
+              >
+                最近一月
+              </Button>
+              <Button
+                variant={timeRange === "thisMonth" ? "default" : "outline"}
+                size="sm"
+                onClick={() => handleTimeRangeChange("thisMonth")}
+                className={timeRange === "thisMonth" ? "bg-[#1E3A5F]" : ""}
+              >
+                本月
+              </Button>
+              <Button
+                variant={timeRange === "lastMonth" ? "default" : "outline"}
+                size="sm"
+                onClick={() => handleTimeRangeChange("lastMonth")}
+                className={timeRange === "lastMonth" ? "bg-[#1E3A5F]" : ""}
+              >
+                上月
+              </Button>
+              <Button
+                variant={timeRange === "custom" ? "default" : "outline"}
+                size="sm"
+                onClick={() => handleTimeRangeChange("custom")}
+                className={timeRange === "custom" ? "bg-[#1E3A5F]" : ""}
+              >
+                自定义
+              </Button>
+            </div>
+            {showDatePickers && (
+              <>
+                <input
+                  type="date"
+                  value={filters.startDate || ""}
+                  onChange={(e) => setFilters((p) => ({ ...p, startDate: e.target.value }))}
+                  className="border border-gray-300 rounded px-2 py-1 text-sm"
+                />
+                <span className="text-gray-400">至</span>
+                <input
+                  type="date"
+                  value={filters.endDate || ""}
+                  onChange={(e) => setFilters((p) => ({ ...p, endDate: e.target.value }))}
+                  className="border border-gray-300 rounded px-2 py-1 text-sm"
+                />
+              </>
+            )}
+          </div>
+          <div className="flex items-center gap-3 flex-wrap">
             <select
               value={filters.platform || ""}
               onChange={(e) => { setFilters((p) => ({ ...p, platform: e.target.value })); setCurrentPage(1); }}
@@ -365,12 +529,38 @@ export default function ReplacePage() {
 
       {/* Table */}
       <div className="p-6">
+        {/* 平台快速切换 */}
+        <div className="mb-4 flex items-center gap-2 flex-wrap">
+          <span className="text-sm text-gray-500">平台:</span>
+          <div className="flex gap-1 flex-wrap">
+            <Button
+              variant={activePlatformTab === "all" ? "default" : "outline"}
+              size="sm"
+              onClick={() => setActivePlatformTab("all")}
+              className={activePlatformTab === "all" ? "bg-[#1E3A5F]" : ""}
+            >
+              全部 ({orders.length})
+            </Button>
+            {platformStats.map((s) => (
+              <Button
+                key={s.platform}
+                variant={activePlatformTab === s.platform ? "default" : "outline"}
+                size="sm"
+                onClick={() => setActivePlatformTab(s.platform)}
+                className={activePlatformTab === s.platform ? "bg-[#1E3A5F]" : ""}
+              >
+                {s.platform} ({s.count})
+              </Button>
+            ))}
+          </div>
+        </div>
+        
         <div className="border border-gray-200 rounded-lg overflow-hidden">
           <Table>
             <TableHeader>
               <TableRow className="bg-gray-50">
                 <TableHead className="w-10">
-                  <input type="checkbox" checked={paginatedOrders.length > 0 && selectedRows.size === paginatedOrders.length} onChange={handleSelectAll} className="rounded" />
+                  <input type="checkbox" checked={filteredOrders.length > 0 && selectedRows.size === filteredOrders.length} onChange={handleSelectAll} className="rounded" />
                 </TableHead>
                 <TableHead className="w-12">#</TableHead>
                 <TableHead>日期</TableHead>
@@ -444,7 +634,7 @@ export default function ReplacePage() {
 
         {totalPages > 1 && (
           <div className="flex items-center justify-between mt-4">
-            <span className="text-sm text-gray-600">共 {orders.length} 条记录</span>
+            <span className="text-sm text-gray-600">共 {filteredOrders.length} 条记录 (总 {orders.length} 条)</span>
             <div className="flex gap-2">
               <Button variant="outline" size="sm" onClick={() => setCurrentPage((p) => Math.max(1, p - 1))} disabled={currentPage === 1}>
                 <ChevronLeft className="w-4 h-4" /> 上一页
