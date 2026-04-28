@@ -137,15 +137,14 @@ export default function ReturnPage() {
       customerName: data.customerName || "",
       phone: data.phone || "",
       address: data.address || "",
-      price: data.price || "",
-      returnReason: data.afterSalesReason || data.returnReason || "",
+      refundAmount: data.refundAmount || "",
+      afterSalesReason: data.afterSalesReason || "",
       returnLogisticsNo: data.returnLogisticsNo || "",
-      refundAmount: data.refundAmount || data.price || "",
       refundStatus: data.refundStatus || "待处理",
       specialNote: data.specialNote || "",
       model: data.model || "",
       defective: data.defective || "",
-      afterSalesType: data.afterSalesType || "",
+      afterSalesType: data.afterSalesType || "退货",
     });
     setAddDialogOpen(true);
   };
@@ -682,6 +681,7 @@ export default function ReturnPage() {
         title="退货订单智能录入"
         successButtonText="保存订单"
         defaultData={smartInputDefaultData}
+        excludeFields={["price", "returnReason", "deliveryNo", "deliveryDate"]}
       />
     </div>
   );

@@ -24,6 +24,7 @@ interface SmartInputDialogProps {
   title: string; // Dialog title
   successButtonText: string; // Button text after extraction
   defaultData?: Record<string, string>; // Default data to pre-fill
+  excludeFields?: string[]; // Fields to exclude from display
 }
 
 interface FieldConfig {
@@ -43,6 +44,7 @@ export default function SmartInputDialog({
   title,
   successButtonText,
   defaultData = {},
+  excludeFields = [],
 }: SmartInputDialogProps) {
   const [activeTab, setActiveTab] = useState("text");
   const [textInput, setTextInput] = useState("");
@@ -217,7 +219,7 @@ export default function SmartInputDialog({
 
   // 字段配置
   const getFields = (): FieldConfig[] => {
-    return [
+    const allFields: FieldConfig[] = [
       { key: "date", label: "日期", type: "date" },
       { key: "platform", label: "购货平台" },
       { key: "orderNo", label: "订单编号" },
@@ -237,6 +239,8 @@ export default function SmartInputDialog({
       { key: "model", label: "型号" },
       { key: "defective", label: "副品" },
     ];
+    // 过滤掉需要排除的字段
+    return allFields.filter(field => !excludeFields.includes(field.key));
   };
 
   const fields = getFields();
