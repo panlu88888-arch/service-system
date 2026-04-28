@@ -27,7 +27,9 @@ import { ModelSelect } from "@/components/ui/model-select";
 import { useConfig } from "@/contexts/config-context";
 import { AfterSalesOrder } from "@/types";
 
-const PAGE_SIZE = 10;
+// 默认每页条数
+const DEFAULT_PAGE_SIZE = 20;
+const PAGE_SIZE_OPTIONS = [20, 50, 100];
 
 interface ReturnOrder {
   id: string;
@@ -98,6 +100,7 @@ export default function ReturnPage() {
   const [searchInput, setSearchInput] = useState("");
   const [filters, setFilters] = useState<Record<string, string>>({});
   const [currentPage, setCurrentPage] = useState(1);
+  const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
   const [selectedRows, setSelectedRows] = useState<Set<string>>(new Set());
   const [editDialogOpen, setEditDialogOpen] = useState(false);
   const [addDialogOpen, setAddDialogOpen] = useState(false);
@@ -390,8 +393,8 @@ export default function ReturnPage() {
     return result;
   }, [orders, activePlatformTab, activeStatusTab]);
 
-  const paginatedOrders = filteredOrders.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
-  const totalPages = Math.ceil(filteredOrders.length / PAGE_SIZE);
+  const paginatedOrders = filteredOrders.slice((currentPage - 1) * pageSize, currentPage * pageSize);
+  const totalPages = Math.ceil(filteredOrders.length / pageSize);
 
   // 当平台或状态切换时重置页码
   useEffect(() => {
@@ -705,7 +708,7 @@ export default function ReturnPage() {
                         <TableCell>
                           <input type="checkbox" checked={selectedRows.has(order.id)} onChange={() => handleSelectRow(order.id)} className="rounded" />
                         </TableCell>
-                        <TableCell>{(currentPage - 1) * PAGE_SIZE + index + 1}</TableCell>
+                        <TableCell>{(currentPage - 1) * pageSize + index + 1}</TableCell>
                         <TableCell>{order.refundDate || "-"}</TableCell>
                         <TableCell>{order.platform}</TableCell>
                         <TableCell className="font-mono text-sm"><CopyableCell value={order.orderNo} /></TableCell>
@@ -751,20 +754,32 @@ export default function ReturnPage() {
               </Table>
             </div>
 
-            {totalPages > 1 && (
-              <div className="flex items-center justify-between mt-4">
+            {/* Pagination */}
+            <div className="flex items-center justify-between mt-4 flex-wrap gap-3">
+              <div className="flex items-center gap-3">
                 <span className="text-sm text-gray-600">共 {orders.length} 条记录</span>
-                <div className="flex gap-2">
-                  <Button variant="outline" size="sm" onClick={() => setCurrentPage((p) => Math.max(1, p - 1))} disabled={currentPage === 1}>
-                    <ChevronLeft className="w-4 h-4" /> 上一页
-                  </Button>
-                  <span className="px-3 py-2 text-sm">第 {currentPage}/{totalPages} 页</span>
-                  <Button variant="outline" size="sm" onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))} disabled={currentPage === totalPages}>
-                    下一页 <ChevronRight className="w-4 h-4" />
-                  </Button>
-                </div>
+                <select
+                  value={pageSize}
+                  onChange={(e) => { setPageSize(Number(e.target.value)); setCurrentPage(1); }}
+                  className="border border-gray-300 rounded px-2 py-1 text-sm"
+                >
+                  {PAGE_SIZE_OPTIONS.map((size) => (
+                    <option key={size} value={size}>
+                      {size}条/页
+                    </option>
+                  ))}
+                </select>
               </div>
-            )}
+              <div className="flex gap-2">
+                <Button variant="outline" size="sm" onClick={() => setCurrentPage((p) => Math.max(1, p - 1))} disabled={currentPage === 1}>
+                  <ChevronLeft className="w-4 h-4" /> 上一页
+                </Button>
+                <span className="px-3 py-2 text-sm">第 {currentPage}/{totalPages} 页</span>
+                <Button variant="outline" size="sm" onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))} disabled={currentPage === totalPages}>
+                  下一页 <ChevronRight className="w-4 h-4" />
+                </Button>
+              </div>
+            </div>
           </div>
         </TabsContent>
 
