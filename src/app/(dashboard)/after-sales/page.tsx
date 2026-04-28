@@ -16,6 +16,7 @@ import { Search, Trash2, Edit2, ChevronLeft, ChevronRight, Upload, Download } fr
 import SmartInputDialog from "@/app/components/SmartInputDialog";
 import AddOrderDialog from "@/app/components/AddOrderDialog";
 import EditOrderDialog from "@/app/components/EditOrderDialog";
+import { CopyableCell } from "@/components/ui/copyable-cell";
 
 const PAGE_SIZE = 10;
 
@@ -446,10 +447,10 @@ export default function AfterSalesPage() {
                     <TableCell className="font-medium">{(currentPage - 1) * PAGE_SIZE + index + 1}</TableCell>
                     <TableCell>{order.date}</TableCell>
                     <TableCell>{order.platform}</TableCell>
-                    <TableCell>{order.orderNo}</TableCell>
-                    <TableCell>{order.customerName}</TableCell>
-                    <TableCell>{order.phone}</TableCell>
-                    <TableCell className="max-w-[200px] truncate">{order.address}</TableCell>
+                    <TableCell className="font-mono text-sm"><CopyableCell value={order.orderNo} /></TableCell>
+                    <TableCell><CopyableCell value={order.customerName} /></TableCell>
+                    <TableCell><CopyableCell value={order.phone} /></TableCell>
+                    <TableCell className="max-w-[200px] truncate"><CopyableCell value={order.address} /></TableCell>
                     <TableCell>{order.price}</TableCell>
                     <TableCell>
                       {order.afterSalesType && (
@@ -469,7 +470,7 @@ export default function AfterSalesPage() {
                       )}
                     </TableCell>
                     <TableCell className="max-w-[150px] truncate">{order.afterSalesReason}</TableCell>
-                    <TableCell>{order.returnLogisticsNo}</TableCell>
+                    <TableCell className="font-mono text-sm"><CopyableCell value={order.returnLogisticsNo} /></TableCell>
                     <TableCell className="max-w-[150px] truncate">{order.specialNote}</TableCell>
                     <TableCell>{order.model}</TableCell>
                     <TableCell>

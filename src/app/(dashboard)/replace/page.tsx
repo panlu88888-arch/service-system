@@ -20,6 +20,7 @@ import {
 } from "@/components/ui/dialog";
 import { ImportFromAfterSalesDialog } from "@/components/ui/import-from-after-sales-dialog";
 import SmartInputDialog from "@/components/ui/smart-input-dialog";
+import { CopyableCell } from "@/components/ui/copyable-cell";
 
 const PAGE_SIZE = 10;
 
@@ -401,10 +402,10 @@ export default function ReplacePage() {
                     <TableCell>{(currentPage - 1) * PAGE_SIZE + index + 1}</TableCell>
                     <TableCell>{order.date}</TableCell>
                     <TableCell>{order.platform}</TableCell>
-                    <TableCell className="font-mono text-sm">{order.orderNo}</TableCell>
-                    <TableCell>{order.customerName}</TableCell>
-                    <TableCell>{order.phone}</TableCell>
-                    <TableCell className="max-w-[150px] truncate">{order.address}</TableCell>
+                    <TableCell className="font-mono text-sm"><CopyableCell value={order.orderNo} /></TableCell>
+                    <TableCell><CopyableCell value={order.customerName} /></TableCell>
+                    <TableCell><CopyableCell value={order.phone} /></TableCell>
+                    <TableCell className="max-w-[150px] truncate"><CopyableCell value={order.address} /></TableCell>
                     <TableCell>{order.model}</TableCell>
                     <TableCell>{order.defective || "-"}</TableCell>
                     <TableCell>
@@ -418,7 +419,7 @@ export default function ReplacePage() {
                       </span>
                     </TableCell>
                     <TableCell className="max-w-[120px] truncate">{order.afterSalesReason}</TableCell>
-                    <TableCell className="font-mono text-sm">{order.deliveryNo || "-"}</TableCell>
+                    <TableCell className="font-mono text-sm"><CopyableCell value={order.deliveryNo} /></TableCell>
                     <TableCell>{order.deliveryDate || "-"}</TableCell>
                     <TableCell className="max-w-[100px] truncate text-sm text-gray-500">{order.specialNote}</TableCell>
                     <TableCell>

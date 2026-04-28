@@ -21,6 +21,7 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ImportFromAfterSalesDialog } from "@/components/ui/import-from-after-sales-dialog";
 import SmartInputDialog from "@/components/ui/smart-input-dialog";
+import { CopyableCell } from "@/components/ui/copyable-cell";
 
 const PAGE_SIZE = 10;
 
@@ -536,14 +537,14 @@ export default function ReturnPage() {
                         <TableCell>{(currentPage - 1) * PAGE_SIZE + index + 1}</TableCell>
                         <TableCell>{order.refundDate || "-"}</TableCell>
                         <TableCell>{order.platform}</TableCell>
-                        <TableCell className="font-mono text-sm">{order.orderNo}</TableCell>
-                        <TableCell>{order.customerName}</TableCell>
-                        <TableCell>{order.phone}</TableCell>
-                        <TableCell className="max-w-[150px] truncate">{order.address}</TableCell>
+                        <TableCell className="font-mono text-sm"><CopyableCell value={order.orderNo} /></TableCell>
+                        <TableCell><CopyableCell value={order.customerName} /></TableCell>
+                        <TableCell><CopyableCell value={order.phone} /></TableCell>
+                        <TableCell className="max-w-[150px] truncate"><CopyableCell value={order.address} /></TableCell>
                         <TableCell className="text-orange-500 font-medium">¥{order.refundAmount}</TableCell>
                         <TableCell>{order.afterSalesType || "-"}</TableCell>
                         <TableCell className="max-w-[120px] truncate">{order.returnReason}</TableCell>
-                        <TableCell className="font-mono text-sm">{order.returnLogisticsNo}</TableCell>
+                        <TableCell className="font-mono text-sm"><CopyableCell value={order.returnLogisticsNo} /></TableCell>
                         <TableCell>{order.arrivalDate || "-"}</TableCell>
                         <TableCell>{order.model}</TableCell>
                         <TableCell>{order.defective || "-"}</TableCell>
