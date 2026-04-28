@@ -127,21 +127,75 @@ export async function POST(request: NextRequest) {
 
     // 获取现有配置
     const { data: existing } = await queryTable("system_config", {});
+    
+    // 解析现有配置，保留未传入的配置
+    const configToSave: Record<string, unknown> = {};
+    
+    // 初始化所有可能的配置key
+    const configKeys = ["platforms", "afterSalesTypes", "afterSalesReasons", "defectives"];
+    
+    // 从现有配置中读取未传入的配置
+    const existingConfig: Record<string, string[]> = {
+      platforms: [],
+      afterSalesTypes: [],
+      afterSalesReasons: [],
+      defectives: []
+    };
+    let existingModels: unknown[] | null = null;
+    
+    existing?.forEach((item: Record<string, unknown>) => {
+      const key = item.key as string;
+      const value = item.value as string;
+      if (key === "models_json") {
+        try {
+          existingModels = JSON.parse(value);
+        } catch {
+          existingModels = null;
+        }
+      } else if (existingConfig[key] !== undefined) {
+        existingConfig[key].push(value);
+      }
+    });
 
-    // 删除现有配置
+    // 合并配置：优先使用传入的值，否则使用现有值
+    for (const key of configKeys) {
+      if (config[key] !== undefined) {
+        configToSave[key] = config[key];
+      } else {
+        configToSave[key] = existingConfig[key];
+      }
+    }
+    
+    // models 特殊处理
+    if (config.models !== undefined) {
+      configToSave.models = config.models;
+    } else if (existingModels !== null) {
+      configToSave.models = existingModels;
+    }
+
+    // 先删除所有现有配置
     if (existing && existing.length > 0) {
       for (const item of existing) {
-        await deleteRecord("system_config", item.id);
+        await deleteRecord("system_config", { id: item.id });
       }
     }
 
-    // 存储普通配置
-    const simpleKeys = ["platforms", "afterSalesTypes", "afterSalesReasons", "defectives"];
-    for (const key of simpleKeys) {
-      const values = config[key];
-      if (Array.isArray(values)) {
+    // 插入合并后的配置
+    for (const [key, values] of Object.entries(configToSave)) {
+      if (key === "models") {
+        // models 使用 JSON 格式存储
+        if (Array.isArray(values)) {
+          await insertRecord("system_config", {
+            id: uuidv4(),
+            key: "models_json",
+            value: JSON.stringify(values),
+            created_at: now
+          });
+        }
+      } else if (Array.isArray(values)) {
+        // 其他数组配置逐条存储
         for (const value of values) {
-          if (value && value.trim()) {
+          if (value && typeof value === 'string' && value.trim()) {
             await insertRecord("system_config", {
               id: uuidv4(),
               key,
@@ -151,16 +205,6 @@ export async function POST(request: NextRequest) {
           }
         }
       }
-    }
-
-    // 单独存储 models 为 JSON（支持二级结构）
-    if (config.models && Array.isArray(config.models)) {
-      await insertRecord("system_config", {
-        id: uuidv4(),
-        key: "models_json",
-        value: JSON.stringify(config.models),
-        created_at: now
-      });
     }
 
     return NextResponse.json({ success: true });

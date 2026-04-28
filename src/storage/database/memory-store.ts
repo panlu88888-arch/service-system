@@ -12,6 +12,17 @@ if (!g.__returnOrdersStore) {
 if (!g.__replaceOrdersStore) {
   g.__replaceOrdersStore = undefined;
 }
+if (!g.__systemConfigStore) {
+  g.__systemConfigStore = undefined;
+}
+
+// System Config interface
+export interface SystemConfig {
+  id: string;
+  key: string;
+  value: string;
+  created_at: string;
+}
 
 export interface User {
   id: string;
@@ -181,9 +192,13 @@ if (!g.__returnOrdersStore) {
 if (!g.__replaceOrdersStore) {
   g.__replaceOrdersStore = new SimpleStore();
 }
+if (!g.__systemConfigStore) {
+  g.__systemConfigStore = new SimpleStore();
+}
 export const afterSalesOrdersStore = g.__afterSalesOrdersStore;
 export const returnOrdersStore = g.__returnOrdersStore;
 export const replaceOrdersStore = g.__replaceOrdersStore;
+export const systemConfigStore = g.__systemConfigStore;
 
 // Helper functions for querying
 export async function queryTable<T = Record<string, unknown>>(
@@ -216,6 +231,9 @@ export async function queryTable<T = Record<string, unknown>>(
         break;
       case "replace_orders":
         store = replaceOrdersStore;
+        break;
+      case "system_config":
+        store = systemConfigStore;
         break;
       default:
         return { data: null, error: new Error(`Unknown table: ${table}`) };
@@ -271,6 +289,9 @@ export async function insertRecord(
         break;
       case "replace_orders":
         store = replaceOrdersStore;
+        break;
+      case "system_config":
+        store = systemConfigStore;
         break;
       default:
         return { data: record, error: new Error(`Unknown table: ${table}`) };
@@ -342,6 +363,9 @@ export async function deleteRecord(
         break;
       case "replace_orders":
         store = replaceOrdersStore;
+        break;
+      case "system_config":
+        store = systemConfigStore;
         break;
       default:
         return { success: false, error: new Error(`Cannot delete from table: ${table}`) };

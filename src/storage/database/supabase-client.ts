@@ -11,9 +11,11 @@ export {
   afterSalesOrdersStore,
   returnOrdersStore,
   replaceOrdersStore,
+  systemConfigStore,
   type User,
   type Role,
   type AfterSalesOrder,
   type ReturnOrder,
   type ReplaceOrder,
+  type SystemConfig,
 } from "@/storage/database/memory-store";
