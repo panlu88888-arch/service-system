@@ -2,26 +2,40 @@
 
 import { useState, useEffect } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Plus, Trash2, Save, Settings, ChevronRight, List, Tag, Package } from "lucide-react";
+import { Plus, Trash2, Save, Settings, ChevronRight } from "lucide-react";
+
+interface ModelItem {
+  name: string;
+  children: string[];
+}
+
+interface ReasonItem {
+  name: string;
+  children: string[];
+}
 
 interface ConfigData {
   platforms: string[];
   afterSalesTypes: string[];
+  defectives: string[];
+  models: ModelItem[];
+  afterSalesReasons: ReasonItem[];
 }
 
 export default function SettingsPage() {
   const [config, setConfig] = useState<ConfigData>({
     platforms: [],
     afterSalesTypes: [],
+    defectives: [],
+    models: [],
+    afterSalesReasons: [],
   });
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<{ type: "success" | "error"; text: string } | null>(null);
-  const pathname = usePathname();
 
   useEffect(() => {
     fetchConfig();
@@ -35,6 +49,9 @@ export default function SettingsPage() {
         setConfig({
           platforms: data.data.platforms || [],
           afterSalesTypes: data.data.afterSalesTypes || [],
+          defectives: data.data.defectives || [],
+          models: data.data.models || [],
+          afterSalesReasons: data.data.afterSalesReasons || [],
         });
       }
     } catch (error) {
@@ -67,20 +84,20 @@ export default function SettingsPage() {
     }
   };
 
-  const addItem = (key: keyof ConfigData) => {
+  const addItem = (key: keyof Pick<ConfigData, "platforms" | "afterSalesTypes" | "defectives">) => {
     setConfig({
       ...config,
       [key]: [...config[key], ""]
     });
   };
 
-  const updateItem = (key: keyof ConfigData, index: number, value: string) => {
+  const updateItem = (key: keyof Pick<ConfigData, "platforms" | "afterSalesTypes" | "defectives">, index: number, value: string) => {
     const newItems = [...config[key]];
     newItems[index] = value;
     setConfig({ ...config, [key]: newItems });
   };
 
-  const removeItem = (key: keyof ConfigData, index: number) => {
+  const removeItem = (key: keyof Pick<ConfigData, "platforms" | "afterSalesTypes" | "defectives">, index: number) => {
     setConfig({
       ...config,
       [key]: config[key].filter((_, i) => i !== index)
@@ -203,7 +220,7 @@ export default function SettingsPage() {
               <CardHeader className="flex flex-row items-center justify-between">
                 <div>
                   <CardTitle className="text-base font-medium">售后原因</CardTitle>
-                  <p className="text-sm text-gray-500">客户申请售后的原因</p>
+                  <p className="text-sm text-gray-500">客户申请售后的原因（{config.afterSalesReasons.length} 项）</p>
                 </div>
                 <div className="flex items-center gap-2 text-blue-600">
                   <span className="text-sm">管理</span>
@@ -219,7 +236,7 @@ export default function SettingsPage() {
               <CardHeader className="flex flex-row items-center justify-between">
                 <div>
                   <CardTitle className="text-base font-medium">产品型号</CardTitle>
-                  <p className="text-sm text-gray-500">商品的产品型号选项</p>
+                  <p className="text-sm text-gray-500">商品的产品型号选项（{config.models.length} 项）</p>
                 </div>
                 <div className="flex items-center gap-2 text-blue-600">
                   <span className="text-sm">管理</span>
