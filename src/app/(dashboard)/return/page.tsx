@@ -96,6 +96,13 @@ export default function ReturnPage() {
 
   // 从售后订单导入
   const handleImportFromAfterSales = (afterSalesOrder: any) => {
+    // 提取价格数字（去除 ¥ 符号）
+    const extractPrice = (priceStr: string | null | undefined): string => {
+      if (!priceStr) return "";
+      const match = priceStr.toString().match(/[\d.]+/);
+      return match ? match[0] : "";
+    };
+
     // 设置导入数据并打开新增对话框
     // 退款金额默认原订单价格，售后类型和售后原因默认原订单数据（可手动修改）
     setImportData({
@@ -106,7 +113,7 @@ export default function ReturnPage() {
       phone: afterSalesOrder.phone,
       address: afterSalesOrder.address,
       price: afterSalesOrder.price,
-      refundAmount: afterSalesOrder.price, // 退款金额默认原订单价格
+      refundAmount: extractPrice(afterSalesOrder.price), // 退款金额默认原订单价格（去除¥符号）
       afterSalesReason: afterSalesOrder.afterSalesReason, // 售后原因默认原订单数据
       afterSalesType: afterSalesOrder.afterSalesType || "退货", // 售后类型默认原订单数据
       returnLogisticsNo: afterSalesOrder.returnLogisticsNo,
@@ -700,8 +707,8 @@ function ReturnOrderDialog({ open, onOpenChange, order, onSuccess, initialData }
         address: initialData.address || "",
         price: initialData.price || "",
         returnReason: initialData.afterSalesReason || "",
-        returnLogisticsNo: "",
-        refundAmount: initialData.price || "",
+        returnLogisticsNo: initialData.returnLogisticsNo || "",
+        refundAmount: initialData.refundAmount || initialData.price || "", // 优先使用导入的退款金额
         refundStatus: "待处理",
         specialNote: initialData.specialNote || "",
         model: initialData.model || "",

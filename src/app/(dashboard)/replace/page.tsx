@@ -63,6 +63,13 @@ export default function ReplacePage() {
 
   // 从售后订单导入
   const handleImportFromAfterSales = (afterSalesOrder: any) => {
+    // 提取价格数字（去除 ¥ 符号）
+    const extractPrice = (priceStr: string | null | undefined): string => {
+      if (!priceStr) return "";
+      const match = priceStr.toString().match(/[\d.]+/);
+      return match ? match[0] : "";
+    };
+
     setImportData({
       date: afterSalesOrder.date,
       platform: afterSalesOrder.platform,
@@ -71,12 +78,13 @@ export default function ReplacePage() {
       phone: afterSalesOrder.phone,
       address: afterSalesOrder.address,
       price: afterSalesOrder.price,
+      refundAmount: extractPrice(afterSalesOrder.price), // 退款金额默认原订单价格（去除¥符号）
       model: afterSalesOrder.model,
       afterSalesReason: afterSalesOrder.afterSalesReason,
       specialNote: afterSalesOrder.specialNote,
       defective: afterSalesOrder.defective,
       recorder: afterSalesOrder.recorder,
-      afterSalesType: afterSalesOrder.afterSalesType || "换货",
+      afterSalesType: afterSalesOrder.afterSalesType || "换货", // 售后类型默认原订单数据
     });
     setImportDialogOpen(false);
     setAddDialogOpen(true);
