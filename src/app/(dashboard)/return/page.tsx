@@ -172,7 +172,7 @@ export default function ReturnPage() {
 
   // 初始化默认时间范围
   useEffect(() => {
-    const range = getDateRange("yesterday");
+    const range = getDateRange("month");
     setFilters({ startDate: range.startDate, endDate: range.endDate });
   }, []);
 
