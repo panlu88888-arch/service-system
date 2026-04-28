@@ -32,7 +32,9 @@ interface ReplaceOrder {
   phone: string;
   address: string;
   price: string;
+  refundAmount: string;
   model: string;
+  defective: string;
   afterSalesType: string; // 换货、补寄、维修、赠送
   afterSalesReason: string;
   deliveryNo: string; // 寄出快递单号

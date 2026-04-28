@@ -221,7 +221,7 @@ export async function queryTable<T = Record<string, unknown>>(
         return { data: null, error: new Error(`Unknown table: ${table}`) };
     }
 
-    let results = store.getAll() as T[];
+    let results = store!.getAll() as T[];
     console.log(`[QueryTable] Table: ${table}, Results count: ${results.length}`);
 
     // Apply eq filter
@@ -276,8 +276,8 @@ export async function insertRecord(
         return { data: record, error: new Error(`Unknown table: ${table}`) };
     }
 
-    store.create(record);
-    console.log(`[InsertRecord] Table: ${table}, ID: ${record.id}, Store size after: ${store.getAll().length}`);
+    store!.create(record);
+    console.log(`[InsertRecord] Table: ${table}, ID: ${record.id}, Store size after: ${store!.getAll().length}`);
     return { data: record, error: null };
   } catch (err) {
     return { data: record, error: err as Error };
@@ -307,7 +307,7 @@ export async function updateRecord(
     }
 
     // Find the item
-    const items = store.getAll();
+    const items = store!.getAll();
     const item = items.find((i) => {
       for (const [key, value] of Object.entries(filters)) {
         if (i[key] !== value) return false;
@@ -319,7 +319,7 @@ export async function updateRecord(
       return { data: null, error: new Error("Item not found") };
     }
 
-    const updated = store.update(item.id as string, updates);
+    const updated = store!.update(item.id as string, updates);
     return { data: updated || null, error: null };
   } catch (err) {
     return { data: null, error: err as Error };
@@ -347,7 +347,7 @@ export async function deleteRecord(
         return { success: false, error: new Error(`Cannot delete from table: ${table}`) };
     }
 
-    const items = store.getAll();
+    const items = store!.getAll();
     const item = items.find((i) => {
       for (const [key, value] of Object.entries(filters)) {
         if (i[key] !== value) return false;
@@ -359,7 +359,7 @@ export async function deleteRecord(
       return { success: false, error: new Error("Item not found") };
     }
 
-    const deleted = store.delete(item.id as string);
+    const deleted = store!.delete(item.id as string);
     return { success: deleted, error: null };
   } catch (err) {
     return { success: false, error: err as Error };

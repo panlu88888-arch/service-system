@@ -10,10 +10,11 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Loader2, Search, X } from "lucide-react";
-import { platforms, afterSalesTypes, modelOptions, defectiveOptions, formatPrice } from "@/config/options";
+import { platforms, afterSalesTypes, modelOptions, defectiveOptions, afterSalesReasonOptions, formatPrice } from "@/config/options";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { DefectiveSelect } from "@/components/ui/defective-select";
 import { ModelSelect } from "@/components/ui/model-select";
+import { CategorySelect } from "@/components/ui/category-select";
 
 interface Order {
   id: string;
@@ -169,6 +170,13 @@ export default function EditOrderDialog({ order, onOpenChange, onSuccess }: Edit
                     onChange={(val) => setFormData((prev) => ({ ...prev, [field.key!]: val }))}
                     options={defectiveOptions}
                     placeholder="选择副品"
+                  />
+                ) : field.key === "afterSalesReason" ? (
+                  <CategorySelect
+                    value={formData[field.key] || ""}
+                    onChange={(val) => setFormData((prev) => ({ ...prev, [field.key!]: val }))}
+                    options={afterSalesReasonOptions}
+                    placeholder="选择售后原因"
                   />
                 ) : field.key === "price" ? (
                   <Input

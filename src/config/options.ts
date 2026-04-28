@@ -73,6 +73,69 @@ export const defectiveValues = [
   "白色鼓棒",
 ];
 
+// 售后原因选项 - 支持二级分类
+export const afterSalesReasonOptions = [
+  // 七天无理由
+  { 
+    label: "七天无理由", 
+    value: "七天无理由",
+    children: [
+      { label: "不喜欢", value: "不喜欢" },
+      { label: "太复杂、学不会", value: "太复杂、学不会" },
+      { label: "价格贵", value: "价格贵" },
+      { label: "连接繁琐", value: "连接繁琐" },
+    ]
+  },
+  // 硬件问题
+  { 
+    label: "硬件问题", 
+    value: "硬件问题",
+    children: [
+      { label: "不发声", value: "不发声" },
+      { label: "按键小", value: "按键小" },
+      { label: "没有延音", value: "没有延音" },
+      { label: "按键异响", value: "按键异响" },
+      { label: "无法开/关机，充不进电", value: "无法开/关机，充不进电" },
+      { label: "鼓棒定位不准，连接不上音箱", value: "鼓棒定位不准，连接不上音箱" },
+    ]
+  },
+  // 软件问题
+  { 
+    label: "软件问题", 
+    value: "软件问题",
+    children: [
+      { label: "华为、小米设备无法适配APP", value: "华为、小米设备无法适配APP" },
+      { label: "歌曲太少", value: "歌曲太少" },
+      { label: "灯光异常", value: "灯光异常" },
+      { label: "不能链接虫虫、自学钢琴", value: "不能链接虫虫、自学钢琴" },
+      { label: "APP不灵敏、闪退", value: "APP不灵敏、闪退" },
+      { label: "声音小", value: "声音小" },
+      { label: "APP没有电脑端", value: "APP没有电脑端" },
+    ]
+  },
+];
+
+// 售后原因平铺列表（用于搜索）
+export const afterSalesReasonValues = [
+  "不喜欢",
+  "太复杂、学不会",
+  "价格贵",
+  "连接繁琐",
+  "不发声",
+  "按键小",
+  "没有延音",
+  "按键异响",
+  "无法开/关机，充不进电",
+  "鼓棒定位不准，连接不上音箱",
+  "华为、小米设备无法适配APP",
+  "歌曲太少",
+  "灯光异常",
+  "不能链接虫虫、自学钢琴",
+  "APP不灵敏、闪退",
+  "声音小",
+  "APP没有电脑端",
+];
+
 // 型号选项 - 支持二级分类
 export const modelOptions = [
   // 单键盘类

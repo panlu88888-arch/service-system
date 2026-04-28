@@ -12,10 +12,11 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Loader2, Upload, Image as ImageIcon, Clipboard } from "lucide-react";
-import { platforms, afterSalesTypes, modelOptions, defectiveOptions, formatPrice } from "@/config/options";
+import { platforms, afterSalesTypes, modelOptions, defectiveOptions, afterSalesReasonOptions, formatPrice } from "@/config/options";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { DefectiveSelect } from "@/components/ui/defective-select";
 import { ModelSelect } from "@/components/ui/model-select";
+import { CategorySelect } from "@/components/ui/category-select";
 
 interface SmartInputDialogProps {
   open: boolean;
@@ -412,6 +413,13 @@ export default function SmartInputDialog({ open, onOpenChange, onSuccess }: Smar
                         onChange={(val) => setExtractedData((prev) => ({ ...prev, [field.key]: val }))}
                         options={defectiveOptions}
                         placeholder="选择副品"
+                      />
+                    ) : field.key === "afterSalesReason" ? (
+                      <CategorySelect
+                        value={extractedData[field.key] || ""}
+                        onChange={(val) => setExtractedData((prev) => ({ ...prev, [field.key]: val }))}
+                        options={afterSalesReasonOptions}
+                        placeholder="选择售后原因"
                       />
                     ) : (
                       <Input
