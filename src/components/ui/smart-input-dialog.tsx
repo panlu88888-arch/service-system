@@ -31,6 +31,7 @@ interface FieldConfig {
   type?: "date" | "select" | "model" | "options";
   options?: string[];
   readonly?: boolean;
+  required?: boolean;
 }
 
 export default function SmartInputDialog({
@@ -176,6 +177,19 @@ export default function SmartInputDialog({
   };
 
   const handleSave = () => {
+    // 验证必填项
+    const afterSalesType = extractedData.afterSalesType || "";
+    const afterSalesReason = extractedData.afterSalesReason || "";
+
+    if (!afterSalesType || afterSalesType.trim() === "") {
+      alert("请填写售后类型");
+      return;
+    }
+    if (!afterSalesReason || afterSalesReason.trim() === "") {
+      alert("请填写售后原因");
+      return;
+    }
+
     // 使用识别的日期或系统日期
     const finalData = {
       ...extractedData,
@@ -192,7 +206,7 @@ export default function SmartInputDialog({
     setExtractedData({});
   };
 
-  // 字段配置 - 可根据不同模块定制
+  // 字段配置
   const getFields = (): FieldConfig[] => {
     return [
       { key: "date", label: "日期", type: "date" },
@@ -202,8 +216,8 @@ export default function SmartInputDialog({
       { key: "phone", label: "电话" },
       { key: "address", label: "地址" },
       { key: "price", label: "价格" },
-      { key: "afterSalesType", label: "售后类型" },
-      { key: "afterSalesReason", label: "售后原因" },
+      { key: "afterSalesType", label: "售后类型 *", required: true },
+      { key: "afterSalesReason", label: "售后原因 *", required: true },
       { key: "returnLogisticsNo", label: "退回物流单号" },
       { key: "specialNote", label: "特殊备注" },
       { key: "model", label: "型号" },
@@ -338,7 +352,10 @@ export default function SmartInputDialog({
               <div className="grid grid-cols-2 gap-3">
                 {fields.map((field) => (
                   <div key={field.key}>
-                    <label className="text-xs text-gray-500">{field.label}</label>
+                    <label className="text-xs text-gray-500">
+                      {field.label}
+                      {field.required && <span className="text-red-500 ml-1">*</span>}
+                    </label>
                     {field.type === "date" ? (
                       <Input
                         type="date"
@@ -401,7 +418,7 @@ export default function SmartInputDialog({
               </Button>
               <Button
                 onClick={handleSave}
-                disabled={loading || !Object.keys(extractedData).filter(k => k !== '_raw').length}
+                disabled={loading || !extractedData.afterSalesType?.trim() || !extractedData.afterSalesReason?.trim()}
                 className="flex-1 bg-[#1E3A5F]"
               >
                 {successButtonText}

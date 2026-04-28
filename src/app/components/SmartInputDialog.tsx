@@ -147,23 +147,42 @@ export default function SmartInputDialog({ open, onOpenChange, onSuccess }: Smar
   };
 
   const handleSave = async () => {
+    // 验证必填项
+    const afterSalesType = extractedData.afterSalesType || "";
+    const afterSalesReason = extractedData.afterSalesReason || "";
+
+    if (!afterSalesType || afterSalesType.trim() === "") {
+      alert("请填写售后类型");
+      return;
+    }
+    if (!afterSalesReason || afterSalesReason.trim() === "") {
+      alert("请填写售后原因");
+      return;
+    }
+
     setLoading(true);
     try {
-      await fetch("/api/after-sales", {
+      const res = await fetch("/api/after-sales", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           ...extractedData,
-          // 使用系统日期，不允许手动输入
-          date: systemDate,
+          // 使用系统日期
+          date: extractedData.date || systemDate,
         }),
       });
-      onSuccess();
-      setTextInput("");
-      setImageUrl("");
-      setLocalImageUrl("");
-      setExtractedData({});
-      setActiveTab("text");
+
+      if (res.ok) {
+        onSuccess();
+        setTextInput("");
+        setImageUrl("");
+        setLocalImageUrl("");
+        setExtractedData({});
+        setActiveTab("text");
+      } else {
+        const data = await res.json();
+        alert(data.error || "保存失败");
+      }
     } catch (error) {
       console.error("Save failed:", error);
       alert("保存失败");
@@ -180,20 +199,23 @@ export default function SmartInputDialog({ open, onOpenChange, onSuccess }: Smar
 
   // 字段配置
   const fields = [
-    { key: "date", label: "日期", readonly: true },
+    { key: "date", label: "日期" },
     { key: "platform", label: "购货平台" },
     { key: "orderNo", label: "订单编号" },
     { key: "customerName", label: "客户姓名" },
     { key: "phone", label: "电话" },
     { key: "address", label: "地址" },
     { key: "price", label: "价格" },
-    { key: "afterSalesType", label: "售后类型" },
-    { key: "afterSalesReason", label: "售后原因" },
+    { key: "afterSalesType", label: "售后类型 *", required: true },
+    { key: "afterSalesReason", label: "售后原因 *", required: true },
     { key: "returnLogisticsNo", label: "退回物流单号" },
     { key: "specialNote", label: "特殊备注" },
     { key: "model", label: "型号" },
     { key: "defective", label: "副品" },
   ];
+
+  // 检查必填项是否已填写
+  const isRequiredFilled = extractedData.afterSalesType?.trim() && extractedData.afterSalesReason?.trim();
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -322,7 +344,10 @@ export default function SmartInputDialog({ open, onOpenChange, onSuccess }: Smar
               <div className="grid grid-cols-2 gap-3">
                 {fields.map((field) => (
                   <div key={field.key}>
-                    <label className="text-xs text-gray-500">{field.label}</label>
+                    <label className="text-xs text-gray-500">
+                      {field.label}
+                      {field.required && <span className="text-red-500 ml-1">*</span>}
+                    </label>
                     {field.key === "date" ? (
                       // 日期字段可选择，默认为系统日期
                       <Input
@@ -391,7 +416,7 @@ export default function SmartInputDialog({ open, onOpenChange, onSuccess }: Smar
               </Button>
               <Button
                 onClick={handleSave}
-                disabled={loading || !Object.keys(extractedData).filter(k => k !== '_raw').length}
+                disabled={loading || !extractedData.afterSalesType?.trim() || !extractedData.afterSalesReason?.trim()}
                 className="flex-1 bg-[#1E3A5F]"
               >
                 保存订单
