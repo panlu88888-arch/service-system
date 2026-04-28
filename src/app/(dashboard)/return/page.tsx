@@ -77,6 +77,15 @@ const getDateRange = (type: string) => {
       const monthStart = new Date(today);
       monthStart.setDate(monthStart.getDate() - 30);
       return { startDate: formatDate(monthStart), endDate: formatDate(today) };
+    case "thisMonth":
+      // 本月1日到今天
+      const thisMonthStart = new Date(today.getFullYear(), today.getMonth(), 1);
+      return { startDate: formatDate(thisMonthStart), endDate: formatDate(today) };
+    case "lastMonth":
+      // 上月1日到上月最后一天
+      const lastMonthStart = new Date(today.getFullYear(), today.getMonth() - 1, 1);
+      const lastMonthEnd = new Date(today.getFullYear(), today.getMonth(), 0);
+      return { startDate: formatDate(lastMonthStart), endDate: formatDate(lastMonthEnd) };
     default:
       return { startDate: "", endDate: "" };
   }
@@ -396,6 +405,22 @@ export default function ReturnPage() {
               className={timeRange === "month" ? "bg-[#1E3A5F]" : ""}
             >
               最近一月
+            </Button>
+            <Button
+              variant={timeRange === "thisMonth" ? "default" : "outline"}
+              size="sm"
+              onClick={() => handleTimeRangeChange("thisMonth")}
+              className={timeRange === "thisMonth" ? "bg-[#1E3A5F]" : ""}
+            >
+              本月
+            </Button>
+            <Button
+              variant={timeRange === "lastMonth" ? "default" : "outline"}
+              size="sm"
+              onClick={() => handleTimeRangeChange("lastMonth")}
+              className={timeRange === "lastMonth" ? "bg-[#1E3A5F]" : ""}
+            >
+              上月
             </Button>
             <Button
               variant={timeRange === "custom" ? "default" : "outline"}
