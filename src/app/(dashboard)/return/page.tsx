@@ -65,6 +65,8 @@ const getDateRange = (type: string) => {
   const formatDate = (d: Date) => d.toISOString().split("T")[0];
   
   switch (type) {
+    case "today":
+      return { startDate: formatDate(today), endDate: formatDate(today) };
     case "yesterday":
       return { startDate: formatDate(yesterday), endDate: formatDate(yesterday) };
     case "week":
@@ -91,7 +93,8 @@ export default function ReturnPage() {
   const [addDialogOpen, setAddDialogOpen] = useState(false);
   const [editOrder, setEditOrder] = useState<ReturnOrder | null>(null);
   const [activeTab, setActiveTab] = useState("orders");
-  const [timeRange, setTimeRange] = useState("yesterday");
+  const [activePlatformTab, setActivePlatformTab] = useState("all");
+  const [timeRange, setTimeRange] = useState("today");
   const [customRange, setCustomRange] = useState({ start: "", end: "" });
   const [importDialogOpen, setImportDialogOpen] = useState(false);
   const [importData, setImportData] = useState<Partial<ReturnOrder> | null>(null);
@@ -172,7 +175,7 @@ export default function ReturnPage() {
 
   // 初始化默认时间范围
   useEffect(() => {
-    const range = getDateRange("month");
+    const range = getDateRange("today");
     setFilters({ startDate: range.startDate, endDate: range.endDate });
   }, []);
 
@@ -297,8 +300,21 @@ export default function ReturnPage() {
       .sort((a, b) => b.amount - a.amount);
   }, [orders]);
 
-  const paginatedOrders = orders.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
-  const totalPages = Math.ceil(orders.length / PAGE_SIZE);
+  // 根据选中平台过滤订单
+  const filteredOrders = useMemo(() => {
+    if (activePlatformTab === "all") {
+      return orders;
+    }
+    return orders.filter(order => order.platform === activePlatformTab);
+  }, [orders, activePlatformTab]);
+
+  const paginatedOrders = filteredOrders.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
+  const totalPages = Math.ceil(filteredOrders.length / PAGE_SIZE);
+
+  // 当平台切换时重置页码
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [activePlatformTab]);
 
   return (
     <div className="min-h-screen bg-white">
@@ -349,6 +365,14 @@ export default function ReturnPage() {
         <div className="flex items-center gap-4">
           <span className="text-sm text-gray-600">时间范围:</span>
           <div className="flex gap-2">
+            <Button
+              variant={timeRange === "today" ? "default" : "outline"}
+              size="sm"
+              onClick={() => handleTimeRangeChange("today")}
+              className={timeRange === "today" ? "bg-[#1E3A5F]" : ""}
+            >
+              今日
+            </Button>
             <Button
               variant={timeRange === "yesterday" ? "default" : "outline"}
               size="sm"
@@ -438,14 +462,44 @@ export default function ReturnPage() {
 
       {/* Tabs */}
       <Tabs value={activeTab} onValueChange={setActiveTab} defaultValue="orders" className="px-6 pt-4">
-        <TabsList>
-          <TabsTrigger value="orders" className="flex items-center gap-2">
-            <TableIcon className="w-4 h-4" /> 订单列表
-          </TabsTrigger>
-          <TabsTrigger value="summary" className="flex items-center gap-2">
-            <BarChart3 className="w-4 h-4" /> 数据透视
-          </TabsTrigger>
-        </TabsList>
+        <div className="flex items-center justify-between">
+          <TabsList>
+            <TabsTrigger value="orders" className="flex items-center gap-2">
+              <TableIcon className="w-4 h-4" /> 订单列表
+            </TabsTrigger>
+            <TabsTrigger value="summary" className="flex items-center gap-2">
+              <BarChart3 className="w-4 h-4" /> 数据透视
+            </TabsTrigger>
+          </TabsList>
+          
+          {/* 平台快速切换 */}
+          {activeTab === "orders" && (
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className="text-sm text-gray-500">平台:</span>
+              <div className="flex gap-1 flex-wrap">
+                <Button
+                  variant={activePlatformTab === "all" ? "default" : "outline"}
+                  size="sm"
+                  onClick={() => setActivePlatformTab("all")}
+                  className={activePlatformTab === "all" ? "bg-[#1E3A5F]" : ""}
+                >
+                  全部 ({orders.length})
+                </Button>
+                {stats.platformStats.map((s) => (
+                  <Button
+                    key={s.platform}
+                    variant={activePlatformTab === s.platform ? "default" : "outline"}
+                    size="sm"
+                    onClick={() => setActivePlatformTab(s.platform)}
+                    className={activePlatformTab === s.platform ? "bg-[#1E3A5F]" : ""}
+                  >
+                    {s.platform} ({s.count})
+                  </Button>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
 
         <TabsContent value="orders" className="mt-4">
           {/* Filters */}
