@@ -119,14 +119,16 @@ export async function POST(request: NextRequest) {
       worksheet.getColumn(index + 1).width = col.width;
     });
 
-    // Generate buffer
-    const buffer = await workbook.xlsx.writeBuffer();
+    // Generate buffer - use Node.js Buffer for Next.js API routes
+    const buffer = await workbook.xlsx.writeBuffer() as ArrayBuffer;
+    
+    // Convert to base64 for safe transport
+    const base64 = Buffer.from(buffer).toString("base64");
 
-    return new NextResponse(buffer, {
-      headers: {
-        "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-        "Content-Disposition": `attachment; filename="售后订单_${new Date().toISOString().split("T")[0]}.xlsx"`,
-      },
+    return NextResponse.json({
+      success: true,
+      data: base64,
+      filename: `售后订单_${new Date().toISOString().split("T")[0]}.xlsx`,
     });
   } catch (error) {
     console.error("Export error:", error);

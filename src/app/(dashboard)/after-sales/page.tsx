@@ -104,20 +104,37 @@ export default function AfterSalesPage() {
   };
 
   const handleExport = async () => {
-    const res = await fetch("/api/after-sales/export", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        orderIds: selectedRows.size > 0 ? Array.from(selectedRows) : [],
-      }),
-    });
-    const blob = await res.blob();
-    const url = window.URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `售后订单_${new Date().toISOString().split("T")[0]}.xlsx`;
-    a.click();
-    window.URL.revokeObjectURL(url);
+    try {
+      const res = await fetch("/api/after-sales/export", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          orderIds: selectedRows.size > 0 ? Array.from(selectedRows) : [],
+        }),
+      });
+      const result = await res.json();
+      
+      if (result.success && result.data) {
+        // Convert base64 to blob and download
+        const binaryString = atob(result.data);
+        const bytes = new Uint8Array(binaryString.length);
+        for (let i = 0; i < binaryString.length; i++) {
+          bytes[i] = binaryString.charCodeAt(i);
+        }
+        const blob = new Blob([bytes], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+        const url = window.URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = result.filename || `售后订单_${new Date().toISOString().split("T")[0]}.xlsx`;
+        a.click();
+        window.URL.revokeObjectURL(url);
+      } else {
+        alert(result.error || "导出失败");
+      }
+    } catch (error) {
+      console.error("Export error:", error);
+      alert("导出失败，请重试");
+    }
   };
 
   const handleSelectAll = () => {
