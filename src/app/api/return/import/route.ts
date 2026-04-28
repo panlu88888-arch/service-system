@@ -3,6 +3,77 @@ import { insertRecord } from "@/storage/database/supabase-client";
 import { v4 as uuidv4 } from "uuid";
 import * as XLSX from "xlsx";
 
+// 日期标准化函数 - 处理多种日期格式
+function normalizeDate(value: string): string {
+  if (!value) return "";
+  
+  const str = String(value).trim();
+  
+  // 已经是标准格式 YYYY-MM-DD
+  if (/^\d{4}-\d{2}-\d{2}$/.test(str)) {
+    return str;
+  }
+  
+  // 解析各种格式
+  const patterns = [
+    // 25/1/15, 2025/1/15, 2025/01/15
+    { regex: /^(\d{2,4})\/(\d{1,2})\/(\d{1,2})$/, handler: (m: RegExpMatchArray) => {
+      let year = parseInt(m[1]);
+      const month = parseInt(m[2]);
+      const day = parseInt(m[3]);
+      
+      // 如果是2位数年份，补全为4位
+      if (year < 100) {
+        year = year > 50 ? 1900 + year : 2000 + year;
+      }
+      
+      return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+    }},
+    // 25-1-15, 2025-1-15, 2025-01-15
+    { regex: /^(\d{2,4})-(\d{1,2})-(\d{1,2})$/, handler: (m: RegExpMatchArray) => {
+      let year = parseInt(m[1]);
+      const month = parseInt(m[2]);
+      const day = parseInt(m[3]);
+      
+      if (year < 100) {
+        year = year > 50 ? 1900 + year : 2000 + year;
+      }
+      
+      return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+    }},
+    // 25年1月15日, 2025年1月15日
+    { regex: /^(\d{2,4})年(\d{1,2})月(\d{1,2})日$/, handler: (m: RegExpMatchArray) => {
+      let year = parseInt(m[1]);
+      const month = parseInt(m[2]);
+      const day = parseInt(m[3]);
+      
+      if (year < 100) {
+        year = year > 50 ? 1900 + year : 2000 + year;
+      }
+      
+      return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+    }},
+  ];
+  
+  for (const pattern of patterns) {
+    const match = str.match(pattern.regex);
+    if (match) {
+      return pattern.handler(match);
+    }
+  }
+  
+  // 尝试用Date解析
+  try {
+    const date = new Date(str);
+    if (!isNaN(date.getTime())) {
+      return date.toISOString().split('T')[0];
+    }
+  } catch {}
+  
+  // 无法解析，返回原值
+  return str;
+}
+
 // CSV 解析函数
 function parseCSV(text: string): Record<string, string>[] {
   const lines = text.trim().split("\n");
@@ -189,11 +260,14 @@ export async function POST(request: NextRequest) {
 
       try {
         // 使用小写下划线格式与数据库 schema 匹配
+        const refundDate = normalizeDate(record["退款日期"] || "");
+        const arrivalDate = normalizeDate(record["到仓日期"] || "");
+        
         const order: Record<string, unknown> = {
           id: uuidv4(),
           // 退款日期保存到 date 和 refund_date 两个字段
-          date: record["退款日期"] || now.split("T")[0],
-          refund_date: record["退款日期"] || null,
+          date: refundDate || now.split("T")[0],
+          refund_date: refundDate || null,
           platform: record["购货平台"] || "",
           order_no: record["订单编号"] || "",
           customer_name: record["客户姓名"] || "",
@@ -207,7 +281,7 @@ export async function POST(request: NextRequest) {
           return_reason: record["售后原因"] || "",
           remark: record["备注"] || null,
           return_logistics_no: record["退回物流单号"] || "",
-          arrival_date: record["到仓日期"] || null,
+          arrival_date: arrivalDate || null,
           special_note: "",
           refund_status: record["退款状态"] || "待处理",
           defective: record["副品"] || null,
