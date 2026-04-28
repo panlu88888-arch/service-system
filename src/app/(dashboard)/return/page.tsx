@@ -3,7 +3,7 @@
 import { useState, useEffect, useCallback, useMemo } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Search, Trash2, Edit2, ChevronLeft, ChevronRight, Plus, Download, BarChart3, TableIcon, ArrowDownFromLine, Sparkles } from "lucide-react";
+import { Search, Trash2, Edit2, ChevronLeft, ChevronRight, Plus, Download, BarChart3, TableIcon, ArrowDownFromLine, Sparkles, Upload } from "lucide-react";
 import {
   Table,
   TableBody,
@@ -111,6 +111,8 @@ export default function ReturnPage() {
   const [importData, setImportData] = useState<ReturnOrderFormData | null>(null);
   const [smartInputOpen, setSmartInputOpen] = useState(false);
   const [smartInputDefaultData, setSmartInputDefaultData] = useState<Record<string, string>>({});
+  const [importing, setImporting] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   // 从售后订单导入
   const handleImportFromAfterSales = (afterSalesOrder: AfterSalesOrder) => {
@@ -182,6 +184,43 @@ export default function ReturnPage() {
       specialNote: order.specialNote,
     });
     setSmartInputOpen(true);
+  };
+
+  // 批量导入
+  const handleImport = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    if (file.size > 10 * 1024 * 1024) {
+      alert("文件大小不能超过10MB");
+      if (fileInputRef.current) fileInputRef.current.value = "";
+      return;
+    }
+
+    setImporting(true);
+    const formData = new FormData();
+    formData.append("file", file);
+
+    try {
+      const res = await fetch("/api/return/import", {
+        method: "POST",
+        body: formData,
+      });
+      const data = await res.json();
+      if (data.success) {
+        alert(data.message || `成功导入 ${data.imported} 条订单`);
+        fetchOrders();
+      } else {
+        alert(data.error || "导入失败");
+      }
+    } catch (error) {
+      alert("导入失败，请检查文件格式");
+    } finally {
+      setImporting(false);
+      if (fileInputRef.current) {
+        fileInputRef.current.value = "";
+      }
+    }
   };
 
   // 初始化默认时间范围
@@ -355,6 +394,27 @@ export default function ReturnPage() {
             >
               <Download className="w-4 h-4 mr-1" /> 导出汇总
             </Button>
+            <Button
+              variant="outline"
+              className="bg-white/20 border-white/30 text-white hover:bg-white/30"
+              onClick={() => fileInputRef.current?.click()}
+              disabled={importing}
+            >
+              {importing ? (
+                <span className="mr-1">导入中...</span>
+              ) : (
+                <>
+                  <Upload className="w-4 h-4 mr-1" /> 批量导入
+                </>
+              )}
+            </Button>
+            <input
+              type="file"
+              ref={fileInputRef}
+              className="hidden"
+              accept=".xlsx,.xls,.csv"
+              onChange={handleImport}
+            />
             <Button
               variant="outline"
               className="bg-white/20 border-white/30 text-white hover:bg-white/30"

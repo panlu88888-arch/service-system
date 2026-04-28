@@ -237,14 +237,6 @@ export default function AfterSalesPage() {
             </Button>
             <Button
               variant="outline"
-              className="bg-green-500 text-white border-green-500 hover:bg-green-600"
-              onClick={() => window.open("/售后订单批量上传模板.xls", "_blank")}
-            >
-              <Download className="w-4 h-4 mr-1" />
-              下载模板
-            </Button>
-            <Button
-              variant="outline"
               className="bg-white/20 border-white/30 text-white hover:bg-white/30"
               onClick={() => fileInputRef.current?.click()}
               disabled={importing}

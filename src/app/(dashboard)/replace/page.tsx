@@ -99,6 +99,8 @@ export default function ReplacePage() {
   const [importDialogOpen, setImportDialogOpen] = useState(false);
   const [importData, setImportData] = useState<ReplaceOrderFormData | null>(null);
   const [smartInputOpen, setSmartInputOpen] = useState(false);
+  const [importing, setImporting] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const [activeTab, setActiveTab] = useState("orders");
   const [activePlatformTab, setActivePlatformTab] = useState("all");
   const [timeRange, setTimeRange] = useState("today");
@@ -109,6 +111,43 @@ export default function ReplacePage() {
     const range = getDateRange("today");
     setFilters({ startDate: range.startDate, endDate: range.endDate });
   }, []);
+
+  // 批量导入
+  const handleImport = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    if (file.size > 10 * 1024 * 1024) {
+      alert("文件大小不能超过10MB");
+      if (fileInputRef.current) fileInputRef.current.value = "";
+      return;
+    }
+
+    setImporting(true);
+    const formData = new FormData();
+    formData.append("file", file);
+
+    try {
+      const res = await fetch("/api/replace/import", {
+        method: "POST",
+        body: formData,
+      });
+      const data = await res.json();
+      if (data.success) {
+        alert(data.message || `成功导入 ${data.imported} 条订单`);
+        fetchOrders();
+      } else {
+        alert(data.error || "导入失败");
+      }
+    } catch (error) {
+      alert("导入失败，请检查文件格式");
+    } finally {
+      setImporting(false);
+      if (fileInputRef.current) {
+        fileInputRef.current.value = "";
+      }
+    }
+  };
 
   // 时间范围切换
   const handleTimeRangeChange = (range: string) => {
