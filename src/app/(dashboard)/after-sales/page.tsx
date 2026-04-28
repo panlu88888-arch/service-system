@@ -105,11 +105,17 @@ export default function AfterSalesPage() {
   const handleBatchDelete = async () => {
     if (selectedRows.size === 0) return;
     if (!confirm(`确定要删除选中的 ${selectedRows.size} 条订单吗？`)) return;
-    await Promise.all(
-      Array.from(selectedRows).map((id) => fetch(`/api/after-sales/${id}`, { method: "DELETE" }))
-    );
+    
+    // 顺序执行删除，确保每个请求完成后再执行下一个
+    const ids = Array.from(selectedRows);
+    for (const id of ids) {
+      await fetch(`/api/after-sales/${id}`, { method: "DELETE" });
+    }
+    
     setSelectedRows(new Set());
-    fetchOrders();
+    // 删除完成后重新获取数据
+    setOrders([]); // 先清空当前数据
+    await fetchOrders(); // 再重新获取
   };
 
   const handleExport = async () => {
