@@ -23,7 +23,7 @@ import { ImportFromAfterSalesDialog } from "@/components/ui/import-from-after-sa
 import SmartInputDialog from "@/components/ui/smart-input-dialog";
 import { CopyableCell } from "@/components/ui/copyable-cell";
 import { CategorySelect } from "@/components/ui/category-select";
-import { afterSalesReasonOptions } from "@/config/options";
+import { afterSalesReasonOptions, modelOptions } from "@/config/options";
 import { AfterSalesOrder } from "@/types";
 
 const PAGE_SIZE = 10;
@@ -1182,7 +1182,12 @@ function AddReturnDialog({ open, onOpenChange, onSuccess, initialData }: {
             </div>
             <div>
               <label className="text-sm font-medium text-gray-700">产品型号</label>
-              <Input value={formData.model || ""} onChange={(e) => setFormData({ ...formData, model: e.target.value })} placeholder="产品型号" />
+              <CategorySelect
+                value={formData.model || ""}
+                onChange={(value) => setFormData({ ...formData, model: value })}
+                options={modelOptions}
+                placeholder="搜索或选择型号"
+              />
             </div>
             <div>
               <label className="text-sm font-medium text-gray-700">录入员</label>
