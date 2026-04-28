@@ -990,7 +990,7 @@ function AddReturnDialog({ open, onOpenChange, onSuccess, initialData }: {
   onSuccess: () => void;
   initialData?: ReturnOrder;
 }) {
-  const [formData, setFormData] = useState<Partial<ReturnOrder>>({});
+  const [formData, setFormData] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
