@@ -465,36 +465,6 @@ export default function ReturnPage() {
         </div>
       </div>
 
-      {/* Statistics */}
-      <div className="bg-white border-b border-gray-200 px-6 py-4">
-        <div className="flex gap-8 items-start">
-          <div className="flex items-center gap-2">
-            <span className="text-gray-600">退货总订单:</span>
-            <span className="text-[#1E3A5F] font-semibold text-xl">{stats.total}</span>
-          </div>
-          <div className="flex items-center gap-2">
-            <span className="text-gray-600">退款总金额:</span>
-            <span className="text-red-500 font-bold text-xl">¥{stats.totalRefund.toFixed(2)}</span>
-          </div>
-          {/* 平台退款金额汇总 */}
-          <div className="flex-1">
-            <span className="text-gray-600 text-sm block mb-2">各平台退款金额:</span>
-            <div className="flex flex-wrap gap-2">
-              {platformRefundStats.length === 0 ? (
-                <span className="text-gray-400 text-sm">暂无数据</span>
-              ) : (
-                platformRefundStats.slice(0, 6).map((item) => (
-                  <span key={item.platform} className="inline-flex items-center gap-1 bg-gray-100 px-2 py-1 rounded text-sm">
-                    <span className="text-gray-600">{item.platform}:</span>
-                    <span className="text-red-500 font-medium">¥{item.amount.toFixed(2)}</span>
-                  </span>
-                ))
-              )}
-            </div>
-          </div>
-        </div>
-      </div>
-
       {/* Tabs */}
       <Tabs value={activeTab} onValueChange={setActiveTab} defaultValue="orders" className="px-6 pt-4">
         <div className="flex items-center justify-between">
