@@ -717,14 +717,25 @@ export default function ReplacePage() {
           setAddDialogOpen(open);
           if (!open) setImportData(null);
         }}
-        onSuccess={() => { fetchOrders(); setAddDialogOpen(false); setImportData(null); }}
+        onSuccess={async () => { 
+          await fetchOrders(); 
+          setAddDialogOpen(false); 
+          setImportData(null); 
+        }}
         initialData={importData || undefined}
       />
       <ReplaceOrderDialog
         open={editDialogOpen}
-        onOpenChange={setEditDialogOpen}
+        onOpenChange={(open) => {
+          setEditDialogOpen(open);
+          if (!open) setEditOrder(null);
+        }}
         order={editOrder}
-        onSuccess={() => { fetchOrders(); setEditDialogOpen(false); setEditOrder(null); }}
+        onSuccess={async () => { 
+          await fetchOrders(); 
+          setEditDialogOpen(false); 
+          setEditOrder(null); 
+        }}
       />
       {/* 从售后订单导入对话框 */}
       <ImportFromAfterSalesDialog

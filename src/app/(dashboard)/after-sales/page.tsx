@@ -613,8 +613,8 @@ export default function AfterSalesPage() {
       <EditOrderDialog
         order={editOrder}
         onOpenChange={(open) => !open && setEditOrder(null)}
-        onSuccess={() => {
-          fetchOrders();
+        onSuccess={async () => {
+          await fetchOrders();
           setEditOrder(null);
         }}
       />

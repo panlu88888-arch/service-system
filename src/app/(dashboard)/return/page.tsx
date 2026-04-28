@@ -839,9 +839,18 @@ export default function ReturnPage() {
       />
       <ReturnOrderDialog
         open={editDialogOpen}
-        onOpenChange={setEditDialogOpen}
+        onOpenChange={(open) => {
+          setEditDialogOpen(open);
+          if (!open) {
+            setEditOrder(null);
+          }
+        }}
         order={editOrder}
-        onSuccess={() => { fetchOrders(); setEditDialogOpen(false); setEditOrder(null); }}
+        onSuccess={async () => {
+          await fetchOrders();
+          setEditDialogOpen(false);
+          setEditOrder(null);
+        }}
       />
       {/* 从售后订单导入对话框 */}
       <ImportFromAfterSalesDialog
