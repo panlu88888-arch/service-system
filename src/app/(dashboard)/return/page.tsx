@@ -93,6 +93,7 @@ export default function ReturnPage() {
   const [importDialogOpen, setImportDialogOpen] = useState(false);
   const [importData, setImportData] = useState<Partial<ReturnOrder> | null>(null);
   const [smartInputOpen, setSmartInputOpen] = useState(false);
+  const [smartInputDefaultData, setSmartInputDefaultData] = useState<Record<string, string>>({});
 
   // 从售后订单导入
   const handleImportFromAfterSales = (afterSalesOrder: any) => {
@@ -146,6 +147,25 @@ export default function ReturnPage() {
       afterSalesType: data.afterSalesType || "",
     });
     setAddDialogOpen(true);
+  };
+
+  // 基于已有订单打开智能录入
+  const handleSmartInputFromOrder = (order: ReturnOrder) => {
+    setSmartInputDefaultData({
+      date: order.date,
+      platform: order.platform,
+      orderNo: order.orderNo,
+      customerName: order.customerName,
+      phone: order.phone,
+      address: order.address,
+      price: order.price,
+      returnReason: order.returnReason || order.afterSalesReason || "",
+      model: order.model,
+      defective: order.defective || "",
+      afterSalesType: order.afterSalesType,
+      specialNote: order.specialNote,
+    });
+    setSmartInputOpen(true);
   };
 
   // 初始化默认时间范围
@@ -494,6 +514,7 @@ export default function ReturnPage() {
                     <TableHead>退回物流单号</TableHead>
                     <TableHead>到仓日期</TableHead>
                     <TableHead>型号</TableHead>
+                    <TableHead>副品</TableHead>
                     <TableHead>SN码</TableHead>
                     <TableHead>退款状态</TableHead>
                     <TableHead className="w-24">操作</TableHead>
@@ -525,6 +546,7 @@ export default function ReturnPage() {
                         <TableCell className="font-mono text-sm">{order.returnLogisticsNo}</TableCell>
                         <TableCell>{order.arrivalDate || "-"}</TableCell>
                         <TableCell>{order.model}</TableCell>
+                        <TableCell>{order.defective || "-"}</TableCell>
                         <TableCell className="font-mono">{order.snCode || "-"}</TableCell>
                         <TableCell>
                           <span className={`px-2 py-1 rounded text-xs ${
@@ -537,7 +559,10 @@ export default function ReturnPage() {
                           </span>
                         </TableCell>
                         <TableCell>
-                          <div className="flex gap-2">
+                          <div className="flex gap-1">
+                            <button onClick={() => handleSmartInputFromOrder(order)} className="p-1 hover:bg-blue-100 rounded" title="基于此单智能录入">
+                              <Sparkles className="w-4 h-4 text-blue-600" />
+                            </button>
                             <button onClick={() => { setEditOrder(order); setEditDialogOpen(true); }} className="p-1 hover:bg-gray-200 rounded">
                               <Edit2 className="w-4 h-4 text-gray-600" />
                             </button>
@@ -655,6 +680,7 @@ export default function ReturnPage() {
         apiEndpoint="/api/return/smart-input"
         title="退货订单智能录入"
         successButtonText="保存订单"
+        defaultData={smartInputDefaultData}
       />
     </div>
   );

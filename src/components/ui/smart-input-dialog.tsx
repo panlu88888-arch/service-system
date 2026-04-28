@@ -23,6 +23,7 @@ interface SmartInputDialogProps {
   apiEndpoint: string; // API endpoint for extraction
   title: string; // Dialog title
   successButtonText: string; // Button text after extraction
+  defaultData?: Record<string, string>; // Default data to pre-fill
 }
 
 interface FieldConfig {
@@ -41,6 +42,7 @@ export default function SmartInputDialog({
   apiEndpoint,
   title,
   successButtonText,
+  defaultData = {},
 }: SmartInputDialogProps) {
   const [activeTab, setActiveTab] = useState("text");
   const [textInput, setTextInput] = useState("");
@@ -48,6 +50,13 @@ export default function SmartInputDialog({
   const [loading, setLoading] = useState(false);
   const [extractedData, setExtractedData] = useState<Record<string, string>>({});
   const [uploadingImage, setUploadingImage] = useState(false);
+
+  // 当对话框打开或 defaultData 变化时，更新 extractedData
+  useEffect(() => {
+    if (open && Object.keys(defaultData).length > 0) {
+      setExtractedData(defaultData);
+    }
+  }, [open, defaultData]);
   const [localImageUrl, setLocalImageUrl] = useState("");
   const [isDragging, setIsDragging] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);

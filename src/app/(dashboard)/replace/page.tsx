@@ -376,6 +376,7 @@ export default function ReplacePage() {
                 <TableHead>电话</TableHead>
                 <TableHead>地址</TableHead>
                 <TableHead>型号</TableHead>
+                <TableHead>副品</TableHead>
                 <TableHead>售后类型</TableHead>
                 <TableHead>售后原因</TableHead>
                 <TableHead>寄出快递单号</TableHead>
@@ -405,6 +406,7 @@ export default function ReplacePage() {
                     <TableCell>{order.phone}</TableCell>
                     <TableCell className="max-w-[150px] truncate">{order.address}</TableCell>
                     <TableCell>{order.model}</TableCell>
+                    <TableCell>{order.defective || "-"}</TableCell>
                     <TableCell>
                       <span className={`px-2 py-1 rounded text-xs ${
                         order.afterSalesType === "换货" ? "bg-blue-100 text-blue-700" :
