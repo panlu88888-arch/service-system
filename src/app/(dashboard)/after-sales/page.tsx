@@ -66,6 +66,28 @@ export default function AfterSalesPage() {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const importProgress = useRef({ current: 0, total: 1 });
 
+  // 数据库字段映射到前端字段
+  const mapDbToFrontend = (record: Record<string, unknown>): Order => ({
+    id: String(record.id || ""),
+    date: String(record.date || ""),
+    platform: String(record.platform || ""),
+    orderNo: String(record.order_no || ""),
+    customerName: String(record.customer_name || ""),
+    phone: String(record.phone || ""),
+    address: String(record.address || ""),
+    price: String(record.price || ""),
+    afterSalesType: String(record.after_sales_type || ""),
+    afterSalesReason: String(record.after_sales_reason || ""),
+    returnLogisticsNo: String(record.return_logistics_no || ""),
+    specialNote: String(record.special_note || ""),
+    model: String(record.model || ""),
+    defective: "",
+    deliveryTime: String(record.delivery_time || ""),
+    recorder: String(record.recorder || ""),
+    createdAt: String(record.created_at || ""),
+    updatedAt: String(record.updated_at || ""),
+  });
+
   const fetchOrders = useCallback(async () => {
     const params = new URLSearchParams();
     if (filters.search) params.set("search", filters.search);
@@ -77,7 +99,8 @@ export default function AfterSalesPage() {
 
     const res = await fetch(`/api/after-sales?${params.toString()}`);
     const data = await res.json();
-    setOrders(Array.isArray(data.data) ? data.data : []);
+    // 将数据库字段名映射到前端字段名
+    setOrders(Array.isArray(data.data) ? data.data.map(mapDbToFrontend) : []);
     setStatistics(data.statistics || {});
     setRecorders(data.filters?.recorders || []);
   }, [filters]);

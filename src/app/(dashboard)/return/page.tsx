@@ -260,6 +260,33 @@ export default function ReturnPage() {
     setFilters({ startDate: range.startDate, endDate: range.endDate });
   }, []);
 
+  // 数据库字段映射到前端字段
+  const mapDbToFrontend = (record: Record<string, unknown>): ReturnOrder => ({
+    id: String(record.id || ""),
+    date: String(record.date || ""),
+    platform: String(record.platform || ""),
+    orderNo: String(record.order_no || ""),
+    customerName: String(record.customer_name || ""),
+    phone: String(record.phone || ""),
+    address: String(record.address || ""),
+    price: String(record.price || ""),
+    returnReason: String(record.return_reason || ""),
+    afterSalesReason: String(record.return_reason || ""),
+    remark: String(record.special_note || ""),
+    returnLogisticsNo: String(record.return_logistics_no || ""),
+    refundAmount: String(record.refund_amount || record.price || ""),
+    refundStatus: String(record.refund_status || "待处理"),
+    specialNote: String(record.special_note || ""),
+    model: String(record.model || ""),
+    defective: "",
+    recorder: String(record.recorder || ""),
+    refundDate: "",
+    arrivalDate: "",
+    snCode: "",
+    afterSalesType: "退货",
+    createdAt: String(record.created_at || ""),
+  });
+
   const fetchOrders = useCallback(async () => {
     setLoading(true);
     try {
@@ -272,7 +299,9 @@ export default function ReturnPage() {
 
       const res = await fetch(`/api/return?${params.toString()}`);
       const data = await res.json();
-      setOrders(Array.isArray(data.data) ? data.data : []);
+      // 将数据库字段名映射到前端字段名
+      const orders = Array.isArray(data.data) ? data.data.map(mapDbToFrontend) : [];
+      setOrders(orders);
     } finally {
       setLoading(false);
     }

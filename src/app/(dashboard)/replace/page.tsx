@@ -251,6 +251,28 @@ export default function ReplacePage() {
     setAddDialogOpen(true);
   };
 
+  // 数据库字段映射到前端字段
+  const mapDbToFrontend = (record: Record<string, unknown>): ReplaceOrder => ({
+    id: String(record.id || ""),
+    date: String(record.date || ""),
+    platform: String(record.platform || ""),
+    orderNo: String(record.order_no || ""),
+    customerName: String(record.customer_name || ""),
+    phone: String(record.phone || ""),
+    address: String(record.address || ""),
+    price: String(record.price || ""),
+    refundAmount: "",
+    model: String(record.model || ""),
+    defective: "",
+    afterSalesType: String(record.replace_status || ""),
+    afterSalesReason: String(record.replace_reason || ""),
+    deliveryNo: String(record.new_logistics_no || ""),
+    deliveryDate: "",
+    specialNote: String(record.special_note || ""),
+    recorder: String(record.recorder || ""),
+    createdAt: String(record.created_at || ""),
+  });
+
   const fetchOrders = useCallback(async () => {
     setLoading(true);
     const params = new URLSearchParams();
@@ -262,7 +284,8 @@ export default function ReplacePage() {
 
     const res = await fetch(`/api/replace?${params.toString()}`);
     const data = await res.json();
-    setOrders(Array.isArray(data.data) ? data.data : []);
+    // 将数据库字段名映射到前端字段名
+    setOrders(Array.isArray(data.data) ? data.data.map(mapDbToFrontend) : []);
     setLoading(false);
   }, [filters]);
 
