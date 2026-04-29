@@ -4,22 +4,21 @@ import { v4 as uuidv4 } from "uuid";
 
 interface ReturnOrder {
   id: string;
-  refund_date: string | null;
+  date: string | null;
   platform: string | null;
   order_no: string | null;
   customer_name: string | null;
   phone: string | null;
   address: string | null;
   refund_amount: string | null;
-  after_sales_type: string | null;
-  after_sales_reason: string | null;
-  remark: string | null;
+  return_reason: string | null;
   return_logistics_no: string | null;
-  arrival_date: string | null;
   model: string | null;
-  sn_code: string | null;
-  defective: string | null;
+  price: string | null;
+  special_note: string | null;
   refund_status: string | null;
+  recorder: string | null;
+  user_id: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -70,11 +69,11 @@ export async function GET(request: NextRequest) {
   }
 
   if (startDate) {
-    orderList = orderList.filter((o) => o.refund_date && o.refund_date >= startDate);
+    orderList = orderList.filter((o) => o.date && o.date >= startDate);
   }
 
   if (endDate) {
-    orderList = orderList.filter((o) => o.refund_date && o.refund_date <= endDate);
+    orderList = orderList.filter((o) => o.date && o.date <= endDate);
   }
 
   return NextResponse.json({
@@ -94,21 +93,18 @@ export async function POST(request: NextRequest) {
 
   const newOrder: Record<string, unknown> = {
     id: uuidv4(),
-    refund_date: body.refund_date || null,
+    date: body.date || null,
     platform: body.platform || null,
     order_no: body.order_no || null,
     customer_name: body.customer_name || null,
     phone: body.phone || null,
     address: body.address || null,
+    price: body.price || null,
     refund_amount: body.refund_amount || null,
-    after_sales_type: body.after_sales_type || null,
-    after_sales_reason: body.after_sales_reason || null,
-    remark: body.remark || null,
+    return_reason: body.return_reason || body.after_sales_reason || null,
     return_logistics_no: body.return_logistics_no || null,
-    arrival_date: body.arrival_date || null,
     model: body.model || null,
-    sn_code: body.sn_code || null,
-    defective: body.defective || null,
+    special_note: body.special_note || body.remark || null,
     refund_status: body.refund_status || null,
     created_at: new Date().toISOString(),
     updated_at: new Date().toISOString()

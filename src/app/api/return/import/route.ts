@@ -133,8 +133,8 @@ function normalizeRecord(record: Record<string, string>): Record<string, string>
       normalized["订单编号"] = v;
     }
     // 客户姓名
-    if (k === "客户姓名" || k === "姓名") {
-      normalized["客户姓名"] = v;
+    if (k === "姓名") {
+      normalized["姓名"] = v;
     }
     // 电话
     if (k === "电话" || k === "手机" || k === "手机号") {
@@ -246,24 +246,18 @@ export async function POST(request: NextRequest) {
         const order: Record<string, unknown> = {
           id: uuidv4(),
           date: refundDate || now.split("T")[0],
-          refund_date: refundDate || null,
           platform: record["平台"] || "",
           order_no: record["订单编号"] || "",
-          customer_name: record["客户姓名"] || "",
+          customer_name: record["姓名"] || "",
           phone: record["电话"] || "",
           address: record["地址"] || "",
           price: record["退款金额"] || "",
           refund_amount: record["退款金额"] || "",
           model: record["型号"] || "",
-          sn_code: record["SN码"] || null,
-          after_sales_type: record["售后类型"] || "退货",
           return_reason: record["售后原因"] || "",
-          remark: record["备注"] || null,
           return_logistics_no: record["退回物流单号"] || "",
-          arrival_date: arrivalDate || null,
-          special_note: "",
+          special_note: record["备注"] || "",
           refund_status: record["退款状态"] || "待处理",
-          defective: record["副品"] || null,
           recorder: "",
           created_at: now,
           updated_at: now,
