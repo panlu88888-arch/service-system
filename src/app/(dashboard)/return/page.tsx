@@ -272,7 +272,7 @@ export default function ReturnPage() {
 
       const res = await fetch(`/api/return?${params.toString()}`);
       const data = await res.json();
-      setOrders(data.orders || []);
+      setOrders(Array.isArray(data.data) ? data.data : []);
     } finally {
       setLoading(false);
     }

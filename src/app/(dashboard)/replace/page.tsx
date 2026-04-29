@@ -262,7 +262,7 @@ export default function ReplacePage() {
 
     const res = await fetch(`/api/replace?${params.toString()}`);
     const data = await res.json();
-    setOrders(data.orders || []);
+    setOrders(Array.isArray(data.data) ? data.data : []);
     setLoading(false);
   }, [filters]);
 

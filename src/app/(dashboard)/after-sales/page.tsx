@@ -77,7 +77,7 @@ export default function AfterSalesPage() {
 
     const res = await fetch(`/api/after-sales?${params.toString()}`);
     const data = await res.json();
-    setOrders(data.orders || []);
+    setOrders(Array.isArray(data.data) ? data.data : []);
     setStatistics(data.statistics || {});
     setRecorders(data.filters?.recorders || []);
   }, [filters]);
