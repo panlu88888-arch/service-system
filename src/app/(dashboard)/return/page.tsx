@@ -355,7 +355,7 @@ export default function ReturnPage() {
   };
 
   const handleExport = () => {
-    const headers = ["退款日期", "购货平台", "订单编号", "客户姓名", "电话", "地址", "退款金额", "售后类型", "售后原因", "备注", "退回物流单号", "到仓日期", "特殊备注", "型号", "SN码"];
+    const headers = ["退款日期", "平台", "订单编号", "姓名", "电话", "地址", "退款金额", "售后类型", "售后原因", "备注", "退回物流单号", "到仓日期", "特殊备注", "型号", "SN码"];
     const rows = orders.map(order => [
       order.refundDate || "",
       order.platform,
@@ -734,9 +734,9 @@ export default function ReturnPage() {
                     </TableHead>
                     <TableHead className="w-12">#</TableHead>
                     <TableHead>退款日期</TableHead>
-                    <TableHead>购货平台</TableHead>
+                    <TableHead>平台</TableHead>
                     <TableHead>订单编号</TableHead>
-                    <TableHead>客户姓名</TableHead>
+                    <TableHead>姓名</TableHead>
                     <TableHead>电话</TableHead>
                     <TableHead>地址</TableHead>
                     <TableHead>退款金额</TableHead>
@@ -1022,7 +1022,7 @@ function ReturnOrderDialog({ open, onOpenChange, order, onSuccess, initialData }
               />
             </div>
             <div>
-              <label className="text-sm font-medium text-gray-700">购货平台</label>
+              <label className="text-sm font-medium text-gray-700">平台</label>
               <select
                 value={formData.platform || ""}
                 onChange={(e) => setFormData({ ...formData, platform: e.target.value })}
@@ -1043,11 +1043,11 @@ function ReturnOrderDialog({ open, onOpenChange, order, onSuccess, initialData }
               />
             </div>
             <div>
-              <label className="text-sm font-medium text-gray-700">客户姓名</label>
+              <label className="text-sm font-medium text-gray-700">姓名</label>
               <Input
                 value={formData.customerName || ""}
                 onChange={(e) => setFormData({ ...formData, customerName: e.target.value })}
-                placeholder="客户姓名"
+                placeholder="姓名"
                 required
               />
             </div>
@@ -1293,7 +1293,7 @@ function AddReturnDialog({ open, onOpenChange, onSuccess, initialData }: {
               <Input type="date" value={formData.date || ""} onChange={(e) => setFormData({ ...formData, date: e.target.value })} required />
             </div>
             <div>
-              <label className="text-sm font-medium text-gray-700">购货平台</label>
+              <label className="text-sm font-medium text-gray-700">平台</label>
               <select value={formData.platform || ""} onChange={(e) => setFormData({ ...formData, platform: e.target.value })} className="w-full border border-gray-300 rounded px-3 py-2">
                 <option value="">请选择</option>
                 {config?.platforms?.map((p) => <option key={p} value={p}>{p}</option>)}
@@ -1304,8 +1304,8 @@ function AddReturnDialog({ open, onOpenChange, onSuccess, initialData }: {
               <Input value={formData.orderNo || ""} onChange={(e) => setFormData({ ...formData, orderNo: e.target.value })} placeholder="订单编号" required />
             </div>
             <div>
-              <label className="text-sm font-medium text-gray-700">客户姓名</label>
-              <Input value={formData.customerName || ""} onChange={(e) => setFormData({ ...formData, customerName: e.target.value })} placeholder="客户姓名" required />
+              <label className="text-sm font-medium text-gray-700">姓名</label>
+              <Input value={formData.customerName || ""} onChange={(e) => setFormData({ ...formData, customerName: e.target.value })} placeholder="姓名" required />
             </div>
             <div>
               <label className="text-sm font-medium text-gray-700">电话</label>

@@ -221,7 +221,7 @@ export default function SmartInputDialog({
   const getFields = (): FieldConfig[] => {
     const allFields: FieldConfig[] = [
       { key: "date", label: "日期", type: "date" },
-      { key: "platform", label: "购货平台" },
+      { key: "platform", label: "平台" },
       { key: "orderNo", label: "订单编号" },
       { key: "customerName", label: "客户姓名" },
       { key: "phone", label: "电话" },

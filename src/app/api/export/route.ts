@@ -6,9 +6,9 @@ import { Order } from "@/types/order";
 const COLUMNS = [
   { header: "序号", key: "index", width: 8 },
   { header: "日期", key: "date", width: 12 },
-  { header: "购货平台", key: "platform", width: 12 },
+  { header: "平台", key: "platform", width: 12 },
   { header: "订单编号", key: "orderNo", width: 20 },
-  { header: "客户姓名", key: "customerName", width: 12 },
+  { header: "姓名", key: "customerName", width: 12 },
   { header: "电话", key: "phone", width: 15 },
   { header: "地址", key: "address", width: 30 },
   { header: "价格", key: "price", width: 10 },

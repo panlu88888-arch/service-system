@@ -197,7 +197,7 @@ export function ImportFromAfterSalesDialog({
               <div>订单编号：<span className="font-medium">{selectedOrder.orderNo || "-"}</span></div>
               <div>客户姓名：<span className="font-medium">{selectedOrder.customerName || "-"}</span></div>
               <div>联系电话：<span className="font-medium">{selectedOrder.phone || "-"}</span></div>
-              <div>购货平台：<span className="font-medium">{selectedOrder.platform || "-"}</span></div>
+              <div>平台：<span className="font-medium">{selectedOrder.platform || "-"}</span></div>
               <div>产品型号：<span className="font-medium">{selectedOrder.model || "-"}</span></div>
               <div>售后类型：<span className="font-medium">{selectedOrder.afterSalesType || "-"}</span></div>
               <div>价格：<span className="font-medium">{selectedOrder.price || "-"}</span></div>

@@ -124,9 +124,9 @@ function normalizeRecord(record: Record<string, string>): Record<string, string>
     if (k === "退款" || k === "日期" || k === "退款日期" || k === "申请日期") {
       normalized["退款日期"] = v;
     }
-    // 购货平台
-    if (k === "购货平台" || k === "平台") {
-      normalized["购货平台"] = v;
+    // 平台
+    if (k === "平台" || k === "平台") {
+      normalized["平台"] = v;
     }
     // 订单号
     if (k === "订单号" || k === "订单编号") {
@@ -247,7 +247,7 @@ export async function POST(request: NextRequest) {
           id: uuidv4(),
           date: refundDate || now.split("T")[0],
           refund_date: refundDate || null,
-          platform: record["购货平台"] || "",
+          platform: record["平台"] || "",
           order_no: record["订单编号"] || "",
           customer_name: record["客户姓名"] || "",
           phone: record["电话"] || "",

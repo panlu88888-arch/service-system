@@ -442,9 +442,9 @@ export default function AfterSalesPage() {
                 </TableHead>
                 <TableHead className="w-12">#</TableHead>
                 <TableHead>日期</TableHead>
-                <TableHead>购货平台</TableHead>
+                <TableHead>平台</TableHead>
                 <TableHead>订单编号</TableHead>
-                <TableHead>客户姓名</TableHead>
+                <TableHead>姓名</TableHead>
                 <TableHead>电话</TableHead>
                 <TableHead>地址</TableHead>
                 <TableHead>价格</TableHead>

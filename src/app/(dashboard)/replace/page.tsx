@@ -323,7 +323,7 @@ export default function ReplacePage() {
   };
 
   const handleExport = () => {
-    const headers = ["日期", "购货平台", "订单编号", "客户姓名", "电话", "地址", "型号", "售后类型", "售后原因", "寄出快递单号", "出库日期", "特殊备注", "录入员"];
+    const headers = ["日期", "平台", "订单编号", "姓名", "电话", "地址", "型号", "售后类型", "售后原因", "寄出快递单号", "出库日期", "特殊备注", "录入员"];
     const rows = orders.map(order => [
       order.date,
       order.platform,
@@ -626,9 +626,9 @@ export default function ReplacePage() {
                 </TableHead>
                 <TableHead className="w-12">#</TableHead>
                 <TableHead>日期</TableHead>
-                <TableHead>购货平台</TableHead>
+                <TableHead>平台</TableHead>
                 <TableHead>订单编号</TableHead>
-                <TableHead>客户姓名</TableHead>
+                <TableHead>姓名</TableHead>
                 <TableHead>电话</TableHead>
                 <TableHead>地址</TableHead>
                 <TableHead>型号</TableHead>
@@ -880,7 +880,7 @@ function ReplaceOrderDialog({ open, onOpenChange, order, onSuccess, initialData 
               />
             </div>
             <div>
-              <label className="text-sm font-medium text-gray-700">购货平台</label>
+              <label className="text-sm font-medium text-gray-700">平台</label>
               <select
                 value={formData.platform || ""}
                 onChange={(e) => setFormData({ ...formData, platform: e.target.value })}
@@ -901,11 +901,11 @@ function ReplaceOrderDialog({ open, onOpenChange, order, onSuccess, initialData 
               />
             </div>
             <div>
-              <label className="text-sm font-medium text-gray-700">客户姓名</label>
+              <label className="text-sm font-medium text-gray-700">姓名</label>
               <Input
                 value={formData.customerName || ""}
                 onChange={(e) => setFormData({ ...formData, customerName: e.target.value })}
-                placeholder="客户姓名"
+                placeholder="姓名"
                 required
               />
             </div>

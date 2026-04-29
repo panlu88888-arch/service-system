@@ -140,10 +140,10 @@ export default function SettingsPage() {
         )}
 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          {/* 购货平台 */}
+          {/* 平台 */}
           <Card>
             <CardHeader>
-              <CardTitle className="text-base font-medium">购货平台</CardTitle>
+              <CardTitle className="text-base font-medium">平台</CardTitle>
               <p className="text-sm text-gray-500">售后、退货、换货订单中的平台选项</p>
             </CardHeader>
             <CardContent>

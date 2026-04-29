@@ -9,10 +9,8 @@ const MAX_IMPORT_COUNT = 5000;
 const fieldMapping: Record<string, string> = {
   "日期": "date",
   "平台": "platform",
-  "购货平台": "platform",
   "订单编号": "order_no",
   "订单号": "order_no",
-  "客户姓名": "customer_name",
   "姓名": "customer_name",
   "电话": "phone",
   "手机": "phone",

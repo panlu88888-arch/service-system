@@ -99,7 +99,7 @@ export async function POST(request: NextRequest) {
       const order: Record<string, unknown> = {
         id: uuidv4(),
         date: record["日期"] || now.split("T")[0],
-        platform: record["购货平台"] || "",
+        platform: record["平台"] || "",
         order_no: record["订单编号"] || "",
         customer_name: record["客户姓名"] || "",
         phone: record["电话"] || "",
@@ -129,7 +129,7 @@ export async function POST(request: NextRequest) {
 
 export async function GET() {
   // 返回导入模板
-  const template = "日期,购货平台,订单编号,客户姓名,电话,地址,型号,售后类型,售后原因,寄出快递单号,出库日期,特殊备注,录入员\n" +
+  const template = "日期,平台,订单编号,客户姓名,电话,地址,型号,售后类型,售后原因,寄出快递单号,出库日期,特殊备注,录入员\n" +
     `${new Date().toISOString().split("T")[0]},天猫,EXAMPLE001,张三,13800138000,北京市朝阳区XX路XX号,X1型号,换货,产品损坏,,,备注说明,管理员`;
 
   return new NextResponse(template, {

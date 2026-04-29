@@ -140,9 +140,9 @@ export default function EditOrderDialog({ order, onOpenChange, onSuccess }: Edit
   // 移除发货时间字段
   const fields = [
     { key: "date", label: "日期", type: "date", readonly: true },
-    { key: "platform", label: "购货平台" },
+    { key: "platform", label: "平台" },
     { key: "orderNo", label: "订单编号" },
-    { key: "customerName", label: "客户姓名" },
+    { key: "customerName", label: "姓名" },
     { key: "phone", label: "电话" },
     { key: "address", label: "地址" },
     { key: "price", label: "价格" },

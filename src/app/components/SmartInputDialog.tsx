@@ -228,9 +228,9 @@ export default function SmartInputDialog({ open, onOpenChange, onSuccess }: Smar
   // 字段配置
   const fields = [
     { key: "date", label: "日期" },
-    { key: "platform", label: "购货平台" },
+    { key: "platform", label: "平台" },
     { key: "orderNo", label: "订单编号" },
-    { key: "customerName", label: "客户姓名" },
+    { key: "customerName", label: "姓名" },
     { key: "phone", label: "电话" },
     { key: "address", label: "地址" },
     { key: "price", label: "价格" },
@@ -269,7 +269,7 @@ export default function SmartInputDialog({ open, onOpenChange, onSuccess }: Smar
               <Textarea
                 value={textInput}
                 onChange={(e) => setTextInput(e.target.value)}
-                placeholder="请粘贴订单相关信息，如：日期、平台、订单号、客户姓名、电话、地址、价格、售后类型、售后原因等"
+                placeholder="请粘贴订单相关信息，如：日期、平台、订单号、姓名、电话、地址、价格、售后类型、售后原因等"
                 className="min-h-[200px]"
               />
             </div>
