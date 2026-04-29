@@ -1,104 +1,103 @@
 import { NextRequest, NextResponse } from "next/server";
-import { updateRecord, deleteRecord, queryTable } from "@/storage/database/supabase-client";
+import { getSupabaseClient } from "@/storage/database/supabase-client";
+import bcrypt from "bcryptjs";
 
-const isValidEmail = (email: string): boolean => {
-  const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-  return emailRegex.test(email);
-};
+export async function GET(
+  request: NextRequest,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  const supabase = getSupabaseClient();
+  const { id } = await params;
 
-// PUT - 更新用户
+  if (!supabase) {
+    return NextResponse.json({ success: false, error: "Database not initialized" }, { status: 500 });
+  }
+
+  const { data: user, error } = await supabase
+    .from("users")
+    .select("id, username, role, created_at")
+    .eq("id", id)
+    .single();
+
+  if (error) {
+    console.error("Query user error:", error);
+    return NextResponse.json({ success: false, error: "查询失败" }, { status: 500 });
+  }
+
+  return NextResponse.json({ success: true, data: user });
+}
+
 export async function PUT(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  const supabase = getSupabaseClient();
   const { id } = await params;
-  try {
-    const body = await request.json();
-    const { email, displayName, password, roleName, isActive } = body;
+  const body = await request.json();
 
-    // 验证邮箱格式
-    if (email && !isValidEmail(email)) {
-      return NextResponse.json({ success: false, error: "请输入有效的邮箱地址" }, { status: 400 });
-    }
-
-    // 检查邮箱是否被其他用户使用
-    if (email) {
-      const { data: existingUsers } = await queryTable("users");
-      const emailExists = (existingUsers || []).some((u: Record<string, unknown>) => 
-        (u as { email?: string }).email === email && (u as { id?: string }).id !== id
-      );
-      if (emailExists) {
-        return NextResponse.json({ success: false, error: "邮箱已被其他用户使用" }, { status: 400 });
-      }
-    }
-
-    const updateData: Record<string, unknown> = {
-      updated_at: new Date().toISOString(),
-    };
-
-    if (email) updateData.email = email;
-    if (displayName) updateData.display_name = displayName;
-    if (password) updateData.password = password; // 生产环境应该加密
-    if (typeof isActive === "boolean") updateData.is_active = isActive;
-
-    // 更新用户信息
-    const { error } = await updateRecord("users", { id }, updateData);
-
-    if (error) {
-      return NextResponse.json({ success: false, error: "更新用户失败" }, { status: 500 });
-    }
-
-    // 更新角色
-    if (roleName) {
-      const { data: roles } = await queryTable("roles");
-      const role = (roles || []).find((r: Record<string, unknown>) => 
-        (r as { name?: string }).name === roleName
-      );
-
-      if (role) {
-        // 删除旧的角色关联
-        await deleteRecord("user_roles", { user_id: id });
-
-        // 创建新的角色关联
-        const { v4: uuidv4 } = await import("uuid");
-        await import("@/storage/database/supabase-client").then(async ({ insertRecord }) => {
-          await insertRecord("user_roles", {
-            id: uuidv4(),
-            user_id: id,
-            role_id: role.id,
-            created_at: new Date().toISOString(),
-          });
-        });
-      }
-    }
-
-    return NextResponse.json({ success: true, message: "更新成功" });
-  } catch (error) {
-    console.error("Update user error:", error);
-    return NextResponse.json({ success: false, error: "更新用户失败" }, { status: 500 });
+  if (!supabase) {
+    return NextResponse.json({ success: false, error: "Database not initialized" }, { status: 500 });
   }
+
+  const updateData: Record<string, unknown> = {};
+
+  if (body.username) {
+    updateData.username = body.username;
+  }
+
+  if (body.role) {
+    updateData.role = body.role;
+  }
+
+  if (body.password) {
+    updateData.password_hash = await bcrypt.hash(body.password, 10);
+  }
+
+  const { error } = await supabase
+    .from("users")
+    .update(updateData)
+    .eq("id", id);
+
+  if (error) {
+    console.error("Update user error:", error);
+    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+  }
+
+  // Update role if changed
+  if (body.role) {
+    await supabase.from("user_roles").update({
+      role: body.role,
+      permissions: body.role === "admin" ? ["read", "write", "delete", "export", "manage"] :
+                   body.role === "manager" ? ["read", "write", "export"] : ["read"]
+    }).eq("user_id", id);
+  }
+
+  return NextResponse.json({ success: true, message: "用户更新成功" });
 }
 
-// DELETE - 删除用户
 export async function DELETE(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  const supabase = getSupabaseClient();
   const { id } = await params;
-  try {
-    // 删除用户角色关联
-    await deleteRecord("user_roles", { user_id: id });
 
-    // 删除用户
-    const { success, error } = await deleteRecord("users", { id });
-
-    if (!success || error) {
-      return NextResponse.json({ success: false, error: "删除用户失败" }, { status: 500 });
-    }
-
-    return NextResponse.json({ success: true, message: "删除成功" });
-  } catch (error) {
-    console.error("Delete user error:", error);
-    return NextResponse.json({ success: false, error: "删除用户失败" }, { status: 500 });
+  if (!supabase) {
+    return NextResponse.json({ success: false, error: "Database not initialized" }, { status: 500 });
   }
+
+  const { error } = await supabase
+    .from("users")
+    .delete()
+    .eq("id", id);
+
+  if (error) {
+    console.error("Delete user error:", error);
+    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+  }
+
+  // Delete user role
+  await supabase.from("user_roles").delete().eq("user_id", id);
+
+  return NextResponse.json({ success: true, message: "用户删除成功" });
 }

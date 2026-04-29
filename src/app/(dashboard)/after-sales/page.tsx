@@ -476,7 +476,7 @@ export default function AfterSalesPage() {
                         className="rounded"
                       />
                     </TableCell>
-                    <TableCell className="font-medium">{(currentPage - 1) * PAGE_SIZE + index + 1}</TableCell>
+                    <TableCell className="font-medium">{(currentPage - 1) * pageSize + index + 1}</TableCell>
                     <TableCell>{order.date}</TableCell>
                     <TableCell>{order.platform}</TableCell>
                     <TableCell className="font-mono text-sm"><CopyableCell value={order.orderNo} /></TableCell>

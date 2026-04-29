@@ -1,35 +1,31 @@
 import { NextRequest, NextResponse } from "next/server";
-import { queryTable, insertRecord } from "@/storage/database/supabase-client";
+import { getSupabaseClient } from "@/storage/database/supabase-client";
 import { v4 as uuidv4 } from "uuid";
 
 interface ReturnOrder {
   id: string;
-  date: string | null;
+  refund_date: string | null;
   platform: string | null;
   order_no: string | null;
   customer_name: string | null;
   phone: string | null;
   address: string | null;
-  price: string | null;
-  return_reason: string | null;
-  remark: string | null; // 备注
-  return_logistics_no: string | null;
   refund_amount: string | null;
-  refund_status: string | null;
-  special_note: string | null;
+  after_sales_type: string | null;
+  after_sales_reason: string | null;
+  remark: string | null;
+  return_logistics_no: string | null;
+  arrival_date: string | null;
   model: string | null;
-  recorder: string | null;
-  // 新增字段
-  refund_date: string | null; // 退款日期
-  arrival_date: string | null; // 到仓日期
-  sn_code: string | null; // SN码
-  after_sales_type: string | null; // 售后类型
-  defective: string | null; // 副品
+  sn_code: string | null;
+  defective: string | null;
+  refund_status: string | null;
   created_at: string;
   updated_at: string;
 }
 
 export async function GET(request: NextRequest) {
+  const supabase = getSupabaseClient();
   const searchParams = request.nextUrl.searchParams;
 
   const search = searchParams.get("search") || "";
@@ -38,7 +34,14 @@ export async function GET(request: NextRequest) {
   const startDate = searchParams.get("startDate") || "";
   const endDate = searchParams.get("endDate") || "";
 
-  const { data: orders, error } = await queryTable<ReturnOrder>("return_orders");
+  if (!supabase) {
+    return NextResponse.json({ success: false, error: "Database not initialized" }, { status: 500 });
+  }
+
+  const { data: orders, error } = await supabase
+    .from("return_orders")
+    .select("*")
+    .order("created_at", { ascending: false });
 
   if (error) {
     console.error("Query error:", error);
@@ -47,16 +50,14 @@ export async function GET(request: NextRequest) {
 
   let orderList: ReturnOrder[] = (orders || []) as ReturnOrder[];
 
-  // 应用搜索筛选
+  // Apply filters
   if (search) {
     const lowerSearch = search.toLowerCase();
     orderList = orderList.filter(
       (o) =>
         o.order_no?.toLowerCase().includes(lowerSearch) ||
         o.customer_name?.toLowerCase().includes(lowerSearch) ||
-        o.phone?.includes(search) ||
-        o.return_logistics_no?.toLowerCase().includes(lowerSearch) ||
-        o.address?.toLowerCase().includes(lowerSearch)
+        o.phone?.includes(search)
     );
   }
 
@@ -69,84 +70,58 @@ export async function GET(request: NextRequest) {
   }
 
   if (startDate) {
-    orderList = orderList.filter((o) => o.date && o.date >= startDate);
+    orderList = orderList.filter((o) => o.refund_date && o.refund_date >= startDate);
   }
 
   if (endDate) {
-    orderList = orderList.filter((o) => o.date && o.date <= endDate);
+    orderList = orderList.filter((o) => o.refund_date && o.refund_date <= endDate);
   }
 
-  // 转换数据格式
-  const transformedOrders = orderList.map(order => ({
-    id: order.id,
-    date: order.date,
-    platform: order.platform,
-    orderNo: order.order_no,
-    customerName: order.customer_name,
-    phone: order.phone,
-    address: order.address,
-    price: order.price,
-    returnReason: order.return_reason,
-    remark: order.remark,
-    returnLogisticsNo: order.return_logistics_no,
-    refundAmount: order.refund_amount,
-    refundStatus: order.refund_status,
-    specialNote: order.special_note,
-    model: order.model,
-    defective: order.defective,
-    recorder: order.recorder,
-    refundDate: order.refund_date,
-    arrivalDate: order.arrival_date,
-    snCode: order.sn_code,
-    afterSalesType: order.after_sales_type,
-    createdAt: order.created_at,
-  }));
-
-  return NextResponse.json({ orders: transformedOrders });
+  return NextResponse.json({
+    success: true,
+    data: orderList,
+    total: orderList.length
+  });
 }
 
 export async function POST(request: NextRequest) {
-  try {
-    const body = await request.json();
-    const now = new Date().toISOString();
-
-    const order: Record<string, unknown> = {
-      id: uuidv4(),
-      date: body.date || now.split("T")[0],
-      platform: body.platform || "",
-      order_no: body.orderNo || "",
-      customer_name: body.customerName || "",
-      phone: body.phone || "",
-      address: body.address || "",
-      price: body.price || "",
-      return_reason: body.returnReason || "",
-      remark: body.remark || null,
-      return_logistics_no: body.returnLogisticsNo || "",
-      refund_amount: body.refundAmount || "",
-      refund_status: body.refundStatus || "待处理",
-      special_note: body.specialNote || "",
-      model: body.model || "",
-      defective: body.defective || null,
-      recorder: body.recorder || "",
-      // 新增字段
-      refund_date: body.refundDate || null,
-      arrival_date: body.arrivalDate || null,
-      sn_code: body.snCode || null,
-      after_sales_type: body.afterSalesType || null,
-      created_at: now,
-      updated_at: now,
-    };
-
-    const { error } = await insertRecord("return_orders", order);
-
-    if (error) {
-      console.error("Insert error:", error);
-      return NextResponse.json({ success: false, error: "保存失败" }, { status: 500 });
-    }
-
-    return NextResponse.json({ success: true });
-  } catch (error) {
-    console.error("Error:", error);
-    return NextResponse.json({ success: false, error: "保存失败" }, { status: 500 });
+  const supabase = getSupabaseClient();
+  if (!supabase) {
+    return NextResponse.json({ success: false, error: "Database not initialized" }, { status: 500 });
   }
+
+  const body = await request.json();
+
+  const newOrder: Record<string, unknown> = {
+    id: uuidv4(),
+    refund_date: body.refund_date || null,
+    platform: body.platform || null,
+    order_no: body.order_no || null,
+    customer_name: body.customer_name || null,
+    phone: body.phone || null,
+    address: body.address || null,
+    refund_amount: body.refund_amount || null,
+    after_sales_type: body.after_sales_type || null,
+    after_sales_reason: body.after_sales_reason || null,
+    remark: body.remark || null,
+    return_logistics_no: body.return_logistics_no || null,
+    arrival_date: body.arrival_date || null,
+    model: body.model || null,
+    sn_code: body.sn_code || null,
+    defective: body.defective || null,
+    refund_status: body.refund_status || null,
+    created_at: new Date().toISOString(),
+    updated_at: new Date().toISOString()
+  };
+
+  const { error } = await supabase
+    .from("return_orders")
+    .insert(newOrder);
+
+  if (error) {
+    console.error("Insert error:", error);
+    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+  }
+
+  return NextResponse.json({ success: true, message: "订单添加成功" });
 }

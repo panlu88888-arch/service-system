@@ -1,21 +1,146 @@
-// Export all functions from memory-store
-export {
-  queryTable,
-  insertRecord,
-  updateRecord,
-  deleteRecord,
-  getSupabaseClient,
-  usersStore,
-  rolesStore,
-  userRolesStore,
-  afterSalesOrdersStore,
-  returnOrdersStore,
-  replaceOrdersStore,
-  systemConfigStore,
-  type User,
-  type Role,
-  type AfterSalesOrder,
-  type ReturnOrder,
-  type ReplaceOrder,
-  type SystemConfig,
-} from "@/storage/database/memory-store";
+import { createClient, SupabaseClient } from "@supabase/supabase-js";
+import { v4 as uuidv4 } from "uuid";
+
+// Supabase 客户端配置
+const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || "http://localhost:54321";
+const supabaseKey = process.env.SUPABASE_SERVICE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "";
+
+// 创建 Supabase 客户端
+let supabase: SupabaseClient;
+
+try {
+  supabase = createClient(supabaseUrl, supabaseKey);
+} catch (error) {
+  console.error("Failed to create Supabase client:", error);
+  supabase = null as unknown as SupabaseClient;
+}
+
+// 兼容旧代码的导出
+export function getSupabaseClient() {
+  return supabase;
+}
+
+export { supabase };
+export const supabaseAdmin = supabase;
+
+// ============ 通用数据库操作函数 ============
+
+export async function queryTable<T = Record<string, unknown>>(
+  tableName: string,
+  filters?: Record<string, unknown>
+): Promise<T[]> {
+  if (!supabase) {
+    console.warn("Supabase client not initialized");
+    return [];
+  }
+
+  try {
+    let query = supabase.from(tableName).select("*");
+
+    if (filters) {
+      for (const [key, value] of Object.entries(filters)) {
+        if (value !== undefined && value !== null) {
+          query = query.eq(key, value);
+        }
+      }
+    }
+
+    const { data, error } = await query;
+
+    if (error) {
+      console.error(`Query ${tableName} error:`, error);
+      return [];
+    }
+
+    return (data as T[]) || [];
+  } catch (error) {
+    console.error(`Query ${tableName} error:`, error);
+    return [];
+  }
+}
+
+export async function insertRecord(
+  tableName: string,
+  record: Record<string, unknown>
+): Promise<{ success: boolean; error?: string; id?: string }> {
+  if (!supabase) {
+    console.warn("Supabase client not initialized");
+    return { success: false, error: "Database not initialized" };
+  }
+
+  try {
+    const { data, error } = await supabase
+      .from(tableName)
+      .insert(record)
+      .select()
+      .single();
+
+    if (error) {
+      console.error(`Insert ${tableName} error:`, error);
+      return { success: false, error: error.message };
+    }
+
+    return { success: true, id: data?.id };
+  } catch (error) {
+    console.error(`Insert ${tableName} error:`, error);
+    return { success: false, error: error instanceof Error ? error.message : "Unknown error" };
+  }
+}
+
+export async function updateRecord(
+  tableName: string,
+  id: string,
+  updates: Record<string, unknown>
+): Promise<{ success: boolean; error?: string }> {
+  if (!supabase) {
+    console.warn("Supabase client not initialized");
+    return { success: false, error: "Database not initialized" };
+  }
+
+  try {
+    const { error } = await supabase
+      .from(tableName)
+      .update({ ...updates, updated_at: new Date().toISOString() })
+      .eq("id", id);
+
+    if (error) {
+      console.error(`Update ${tableName} error:`, error);
+      return { success: false, error: error.message };
+    }
+
+    return { success: true };
+  } catch (error) {
+    console.error(`Update ${tableName} error:`, error);
+    return { success: false, error: error instanceof Error ? error.message : "Unknown error" };
+  }
+}
+
+export async function deleteRecord(
+  tableName: string,
+  filter: Record<string, unknown>
+): Promise<{ success: boolean; error?: string }> {
+  if (!supabase) {
+    console.warn("Supabase client not initialized");
+    return { success: false, error: "Database not initialized" };
+  }
+
+  try {
+    let query = supabase.from(tableName).delete();
+
+    for (const [key, value] of Object.entries(filter)) {
+      query = query.eq(key, value);
+    }
+
+    const { error } = await query;
+
+    if (error) {
+      console.error(`Delete ${tableName} error:`, error);
+      return { success: false, error: error.message };
+    }
+
+    return { success: true };
+  } catch (error) {
+    console.error(`Delete ${tableName} error:`, error);
+    return { success: false, error: error instanceof Error ? error.message : "Unknown error" };
+  }
+}

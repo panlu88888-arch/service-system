@@ -27,9 +27,19 @@ const defaultConfig = {
 // 获取所有配置
 export async function GET() {
   try {
+    const supabase = getSupabaseClient();
+    console.log("[Config GET] supabase:", supabase ? "exists" : "null");
+    
+    if (!supabase) {
+      console.log("[Config GET] Using default config (supabase not available)");
+      return NextResponse.json({ success: true, data: defaultConfig });
+    }
+    
     const { data: configs, error } = await supabase
       .from("system_config")
       .select("config_key, config_value");
+    
+    console.log("[Config GET] query result - data:", configs?.length, "error:", error);
 
     if (error) {
       console.error("Get config error:", error);
@@ -37,106 +47,79 @@ export async function GET() {
     }
 
     if (!configs || configs.length === 0) {
-      // 初始化默认配置
-      await initDefaultConfig();
+      console.log("[Config GET] No configs in database, using defaults");
       return NextResponse.json({ success: true, data: defaultConfig });
     }
 
-    // 将数据库记录转换为对象
-    const result: Record<string, unknown> = {
-      platforms: [],
-      afterSalesTypes: [],
-      afterSalesReasons: [],
-      models: [],
-      defectives: []
-    };
-
-    configs?.forEach((item: { config_key: string; config_value: unknown }) => {
-      const { config_key, config_value } = item;
-      
-      if (config_key === "models") {
-        result.models = config_value;
-      } else if (config_key === "afterSalesReasons") {
-        result.afterSalesReasons = config_value;
-      } else if (Array.isArray(result[config_key])) {
-        result[config_key] = config_value;
+    // 合并数据库配置
+    const mergedConfig = { ...defaultConfig };
+    for (const item of configs) {
+      if (item.config_key === "platforms") {
+        mergedConfig.platforms = item.config_value || defaultConfig.platforms;
+      } else if (item.config_key === "afterSalesTypes") {
+        mergedConfig.afterSalesTypes = item.config_value || defaultConfig.afterSalesTypes;
+      } else if (item.config_key === "afterSalesReasons") {
+        mergedConfig.afterSalesReasons = item.config_value || defaultConfig.afterSalesReasons;
+      } else if (item.config_key === "models") {
+        mergedConfig.models = item.config_value || defaultConfig.models;
+      } else if (item.config_key === "defectives") {
+        mergedConfig.defectives = item.config_value || defaultConfig.defectives;
       }
-    });
+    }
 
-    return NextResponse.json({ success: true, data: result });
+    return NextResponse.json({ success: true, data: mergedConfig });
   } catch (error) {
     console.error("Get config error:", error);
     return NextResponse.json({ success: true, data: defaultConfig });
   }
 }
 
-// 初始化默认配置
-async function initDefaultConfig() {
-  try {
-    // 插入所有默认配置
-    await supabase.from("system_config").upsert([
-      { config_key: "platforms", config_value: defaultConfig.platforms, description: "购货平台配置" },
-      { config_key: "afterSalesTypes", config_value: defaultConfig.afterSalesTypes, description: "售后类型配置" },
-      { config_key: "models", config_value: defaultConfig.models, description: "产品型号配置" },
-      { config_key: "afterSalesReasons", config_value: defaultConfig.afterSalesReasons, description: "售后原因配置" },
-      { config_key: "defectives", config_value: defaultConfig.defectives, description: "副品配置" }
-    ], { onConflict: "config_key" });
-  } catch (error) {
-    console.error("Init default config error:", error);
-  }
-}
-
 // 保存配置
 export async function POST(request: NextRequest) {
   try {
-    const { config } = await request.json();
-    
-    if (!config) {
-      return NextResponse.json({ success: false, error: "配置数据不能为空" }, { status: 400 });
+    const supabase = getSupabaseClient();
+    const body = await request.json();
+    const { config } = body;
+
+    console.log("[Config POST] Received config:", JSON.stringify(config));
+
+    if (!supabase) {
+      console.error("[Config POST] Supabase not initialized");
+      return NextResponse.json(
+        { success: false, error: "Database not initialized" },
+        { status: 500 }
+      );
     }
 
-    const updates = [];
+    // 保存各个配置项
+    const configKeys = [
+      "platforms",
+      "afterSalesTypes",
+      "afterSalesReasons",
+      "models",
+      "defectives"
+    ];
 
-    // 处理普通配置（数组类型）
-    const simpleKeys = ["platforms", "afterSalesTypes", "defectives"];
-    for (const key of simpleKeys) {
+    for (const key of configKeys) {
       if (config[key] !== undefined) {
-        updates.push({
-          config_key: key,
-          config_value: config[key]
-        });
-      }
-    }
+        // 先删除旧记录
+        await supabase
+          .from("system_config")
+          .delete()
+          .eq("config_key", key);
 
-    // 处理 models（二级结构）
-    if (config.models !== undefined) {
-      updates.push({
-        config_key: "models",
-        config_value: config.models
-      });
-    }
-
-    // 处理 afterSalesReasons（二级结构）
-    if (config.afterSalesReasons !== undefined) {
-      updates.push({
-        config_key: "afterSalesReasons",
-        config_value: config.afterSalesReasons
-      });
-    }
-
-    // 批量更新配置
-    if (updates.length > 0) {
-      for (const update of updates) {
+        // 插入新记录
         const { error } = await supabase
           .from("system_config")
-          .update({ 
-            config_value: update.config_value,
-            updated_at: new Date().toISOString()
-          })
-          .eq("config_key", update.config_key);
+          .insert({
+            config_key: key,
+            config_value: config[key]
+          });
 
         if (error) {
-          console.error(`Update config ${update.config_key} error:`, error);
+          console.error(`[Config POST] Error saving ${key}:`, error);
+        } else {
+          console.log(`[Config POST] ${key} saved successfully`);
         }
       }
     }
@@ -144,6 +127,9 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ success: true, message: "配置保存成功" });
   } catch (error) {
     console.error("Save config error:", error);
-    return NextResponse.json({ success: false, error: "保存配置失败" }, { status: 500 });
+    return NextResponse.json(
+      { success: false, error: "保存失败" },
+      { status: 500 }
+    );
   }
 }

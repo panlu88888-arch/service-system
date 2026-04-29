@@ -1,7 +1,8 @@
 import { pgTable, serial, timestamp, index, unique, varchar, boolean, jsonb, foreignKey } from "drizzle-orm/pg-core"
 import { sql } from "drizzle-orm"
 
-
+// gen_random_uuid 是 PostgreSQL 内置函数
+const genUuid = sql`gen_random_uuid()`;
 
 export const healthCheck = pgTable("health_check", {
 	id: serial().notNull(),
@@ -9,7 +10,7 @@ export const healthCheck = pgTable("health_check", {
 });
 
 export const users = pgTable("users", {
-	id: varchar({ length: 36 }).default(gen_random_uuid()).primaryKey().notNull(),
+	id: varchar({ length: 36 }).default(genUuid).primaryKey().notNull(),
 	username: varchar({ length: 50 }).notNull(),
 	password: varchar({ length: 255 }).notNull(),
 	displayName: varchar("display_name", { length: 100 }).notNull(),
@@ -23,7 +24,7 @@ export const users = pgTable("users", {
 ]);
 
 export const roles = pgTable("roles", {
-	id: varchar({ length: 36 }).default(gen_random_uuid()).primaryKey().notNull(),
+	id: varchar({ length: 36 }).default(genUuid).primaryKey().notNull(),
 	name: varchar({ length: 50 }).notNull(),
 	description: varchar({ length: 255 }),
 	permissions: jsonb().default([]).notNull(),
@@ -33,7 +34,7 @@ export const roles = pgTable("roles", {
 ]);
 
 export const userRoles = pgTable("user_roles", {
-	id: varchar({ length: 36 }).default(gen_random_uuid()).primaryKey().notNull(),
+	id: varchar({ length: 36 }).default(genUuid).primaryKey().notNull(),
 	userId: varchar("user_id", { length: 36 }).notNull(),
 	roleId: varchar("role_id", { length: 36 }).notNull(),
 	createdAt: timestamp("created_at", { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
@@ -54,7 +55,7 @@ export const userRoles = pgTable("user_roles", {
 ]);
 
 export const afterSalesOrders = pgTable("after_sales_orders", {
-	id: varchar({ length: 36 }).default(gen_random_uuid()).primaryKey().notNull(),
+	id: varchar({ length: 36 }).default(genUuid).primaryKey().notNull(),
 	date: varchar({ length: 20 }),
 	platform: varchar({ length: 50 }),
 	orderNo: varchar("order_no", { length: 100 }),
@@ -84,7 +85,7 @@ export const afterSalesOrders = pgTable("after_sales_orders", {
 ]);
 
 export const returnOrders = pgTable("return_orders", {
-	id: varchar({ length: 36 }).default(gen_random_uuid()).primaryKey().notNull(),
+	id: varchar({ length: 36 }).default(genUuid).primaryKey().notNull(),
 	date: varchar({ length: 20 }),
 	platform: varchar({ length: 50 }),
 	orderNo: varchar("order_no", { length: 100 }),
@@ -114,7 +115,7 @@ export const returnOrders = pgTable("return_orders", {
 ]);
 
 export const replaceOrders = pgTable("replace_orders", {
-	id: varchar({ length: 36 }).default(gen_random_uuid()).primaryKey().notNull(),
+	id: varchar({ length: 36 }).default(genUuid).primaryKey().notNull(),
 	date: varchar({ length: 20 }),
 	platform: varchar({ length: 50 }),
 	orderNo: varchar("order_no", { length: 100 }),

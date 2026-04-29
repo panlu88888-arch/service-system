@@ -42,6 +42,7 @@ interface ReturnOrder {
   price: string;
   returnReason: string;
   afterSalesReason: string;
+  remark: string;
   returnLogisticsNo: string;
   refundAmount: string;
   refundStatus: string;
@@ -387,7 +388,7 @@ export default function ReturnPage() {
     total: orders.length,
     pending: orders.filter(o => o.refundStatus === "待处理").length,
     completed: orders.filter(o => o.refundStatus === "已完成").length,
-    platformStats: config?.platforms?.map(p => ({
+    platformStats: (config?.platforms || []).map(p => ({
       platform: p,
       count: orders.filter(o => o.platform === p).length
     })).filter(s => s.count > 0),

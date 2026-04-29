@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { insertRecord } from "@/storage/database/supabase-client";
+import { getSupabaseClient } from "@/storage/database/supabase-client";
 import { v4 as uuidv4 } from "uuid";
 import * as XLSX from "xlsx";
 
@@ -87,9 +87,14 @@ function mapFields(record: Record<string, string>): Record<string, string> {
 }
 
 export async function POST(request: NextRequest) {
+  const supabase = getSupabaseClient();
   let imported = 0;
   let skipped = 0;
   let total = 0;
+
+  if (!supabase) {
+    return NextResponse.json({ success: false, error: "Database not initialized" }, { status: 500 });
+  }
 
   try {
     const formData = await request.formData();
@@ -153,11 +158,10 @@ export async function POST(request: NextRequest) {
         updated_at: now,
       };
 
-      const result = await insertRecord("after_sales_orders", order);
-      console.log(`[Import] Insert result for ${order.order_no}:`, result.error ? result.error.message : "success");
+      const { error } = await supabase.from("after_sales_orders").insert(order);
       
-      if (result.error) {
-        console.error(`[Import] Error inserting record ${i}:`, result.error);
+      if (error) {
+        console.error(`[Import] Error inserting record ${i}:`, error);
         skipped++;
       } else {
         imported++;

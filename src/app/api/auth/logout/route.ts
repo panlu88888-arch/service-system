@@ -1,27 +1,29 @@
-import { NextRequest, NextResponse } from "next/server";
-import { clearTokenCookie } from "../login/route";
+import { NextResponse } from "next/server";
+import { cookies } from "next/headers";
+import { getSupabaseClient } from "@/storage/database/supabase-client";
 
-export async function POST(request: NextRequest) {
-  const response = NextResponse.json({ success: true });
+export async function POST() {
+  const supabase = getSupabaseClient();
 
-  // Clear cookie
-  const cookie = clearTokenCookie();
-  response.cookies.set(cookie.name, cookie.value, cookie.options as Parameters<typeof response.cookies.set>[2]);
+  try {
+    // Get token from cookie
+    const cookieStore = await cookies();
+    const token = cookieStore.get("auth_token")?.value;
 
-  return response;
-}
+    if (token && supabase) {
+      // Delete token from database
+      await supabase
+        .from("user_tokens")
+        .delete()
+        .eq("token", token);
+    }
 
-export async function GET(request: NextRequest) {
-  const { getCurrentUser } = await import("../login/route");
-  const user = await getCurrentUser(request);
+    // Clear cookie
+    cookieStore.delete("auth_token");
 
-  if (!user) {
-    return NextResponse.json({ success: false, authenticated: false }, { status: 401 });
+    return NextResponse.json({ success: true, message: "登出成功" });
+  } catch (error) {
+    console.error("Logout error:", error);
+    return NextResponse.json({ success: false, error: "登出失败" }, { status: 500 });
   }
-
-  return NextResponse.json({
-    success: true,
-    authenticated: true,
-    user,
-  });
 }

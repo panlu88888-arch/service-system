@@ -1,61 +1,77 @@
 import { NextRequest, NextResponse } from "next/server";
-import { updateRecord, deleteRecord } from "@/storage/database/supabase-client";
+import { getSupabaseClient } from "@/storage/database/supabase-client";
 
-export async function DELETE(
+export async function GET(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  const supabase = getSupabaseClient();
   const { id } = await params;
 
-  const { success, error } = await deleteRecord("return_orders", { id });
-
-  if (!success || error) {
-    return NextResponse.json({ success: false, error: "删除失败" }, { status: 500 });
+  if (!supabase) {
+    return NextResponse.json({ success: false, error: "Database not initialized" }, { status: 500 });
   }
 
-  return NextResponse.json({ success: true });
+  const { data: order, error } = await supabase
+    .from("return_orders")
+    .select("*")
+    .eq("id", id)
+    .single();
+
+  if (error) {
+    console.error("Query error:", error);
+    return NextResponse.json({ success: false, error: "查询失败" }, { status: 500 });
+  }
+
+  return NextResponse.json({ success: true, data: order });
 }
 
 export async function PUT(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  const supabase = getSupabaseClient();
   const { id } = await params;
-  try {
-    const body = await request.json();
-    const now = new Date().toISOString();
 
-    const updateData = {
-      date: body.date,
-      platform: body.platform,
-      order_no: body.orderNo,
-      customer_name: body.customerName,
-      phone: body.phone,
-      address: body.address,
-      price: body.price,
-      return_reason: body.returnReason,
-      return_logistics_no: body.returnLogisticsNo,
-      refund_amount: body.refundAmount,
-      refund_status: body.refundStatus,
-      special_note: body.specialNote,
-      model: body.model,
-      recorder: body.recorder,
-      // 新增字段
-      refund_date: body.refundDate,
-      arrival_date: body.arrivalDate,
-      sn_code: body.snCode,
-      after_sales_type: body.afterSalesType,
-      updated_at: now,
-    };
-
-    const { error } = await updateRecord("return_orders", { id }, updateData);
-
-    if (error) {
-      return NextResponse.json({ success: false, error: "更新失败" }, { status: 500 });
-    }
-
-    return NextResponse.json({ success: true });
-  } catch (error) {
-    return NextResponse.json({ success: false, error: "更新失败" }, { status: 500 });
+  if (!supabase) {
+    return NextResponse.json({ success: false, error: "Database not initialized" }, { status: 500 });
   }
+
+  const body = await request.json();
+
+  const { error } = await supabase
+    .from("return_orders")
+    .update({ ...body, updated_at: new Date().toISOString() })
+    .eq("id", id);
+
+  if (error) {
+    console.error("Update error:", error);
+    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+  }
+
+  return NextResponse.json({ success: true, message: "订单更新成功" });
+}
+
+export async function DELETE(
+  request: NextRequest,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  const supabase = getSupabaseClient();
+  const { id } = await params;
+
+  if (!supabase) {
+    return NextResponse.json({ success: false, error: "Database not initialized" }, { status: 500 });
+  }
+
+  const { error } = await supabase
+    .from("return_orders")
+    .delete()
+    .eq("id", id);
+
+  if (error) {
+    console.error("Delete error:", error);
+    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+  }
+
+  return NextResponse.json({ success: true, message: "订单删除成功" });
 }
