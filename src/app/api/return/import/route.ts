@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { insertRecord } from "@/storage/database/supabase-client";
+import { getSupabaseClient } from "@/storage/database/supabase-client";
 import { v4 as uuidv4 } from "uuid";
 import * as XLSX from "xlsx";
 
@@ -190,10 +190,16 @@ function normalizeRecord(record: Record<string, string>): Record<string, string>
 }
 
 export async function POST(request: NextRequest) {
+  const supabase = getSupabaseClient();
+
+  if (!supabase) {
+    return NextResponse.json({ success: false, error: "Database not initialized" }, { status: 500 });
+  }
+
   try {
     const formData = await request.formData();
     const file = formData.get("file") as File;
-
+  
     if (!file) {
       return NextResponse.json({ success: false, error: "未上传文件" }, { status: 400 });
     }
@@ -263,10 +269,10 @@ export async function POST(request: NextRequest) {
           updated_at: now,
         };
 
-        const { error } = await insertRecord("return_orders", order);
+        const { error } = await supabase.from("return_orders").insert(order);
         if (error) {
           if (errors.length < 5) {
-            errors.push(`第${i + 2}行: ${error}`);
+            errors.push(`第${i + 2}行: ${error.message}`);
           }
         } else {
           imported++;

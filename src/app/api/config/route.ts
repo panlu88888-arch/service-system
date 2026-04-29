@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseClient } from "@/storage/database/supabase-client";
 
-// 默认配置数据
+// 默认配置数据（数组格式，前端期望的格式）
 const defaultConfig = {
   platforms: [
     "天猫", "京东POP", "京东自营", "抖音", "抖音企业店", "拼多多视感店",
@@ -23,6 +23,23 @@ const defaultConfig = {
   ],
   defectives: ["是", "否"]
 };
+
+// 对象转数组格式（数据库存储的是对象，前端需要数组格式）
+function convertReasonsToArray(obj: Record<string, unknown>): Array<{ name: string; children: string[] }> {
+  if (Array.isArray(obj)) return obj;
+  return Object.entries(obj).map(([name, children]) => ({
+    name,
+    children: Array.isArray(children) ? children as string[] : []
+  }));
+}
+
+function convertModelsToArray(obj: Record<string, unknown>): Array<{ name: string; children: string[] }> {
+  if (Array.isArray(obj)) return obj;
+  return Object.entries(obj).map(([name, children]) => ({
+    name,
+    children: Array.isArray(children) ? children as string[] : []
+  }));
+}
 
 // 获取所有配置
 export async function GET() {
@@ -51,7 +68,7 @@ export async function GET() {
       return NextResponse.json({ success: true, data: defaultConfig });
     }
 
-    // 合并数据库配置
+    // 合并数据库配置，并转换格式
     const mergedConfig = { ...defaultConfig };
     for (const item of configs) {
       if (item.config_key === "platforms") {
@@ -59,9 +76,11 @@ export async function GET() {
       } else if (item.config_key === "afterSalesTypes") {
         mergedConfig.afterSalesTypes = item.config_value || defaultConfig.afterSalesTypes;
       } else if (item.config_key === "afterSalesReasons") {
-        mergedConfig.afterSalesReasons = item.config_value || defaultConfig.afterSalesReasons;
+        // 转换售后原因格式：对象 -> 数组
+        mergedConfig.afterSalesReasons = convertReasonsToArray(item.config_value as Record<string, unknown>);
       } else if (item.config_key === "models") {
-        mergedConfig.models = item.config_value || defaultConfig.models;
+        // 转换型号格式：对象 -> 数组
+        mergedConfig.models = convertModelsToArray(item.config_value as Record<string, unknown>);
       } else if (item.config_key === "defectives") {
         mergedConfig.defectives = item.config_value || defaultConfig.defectives;
       }

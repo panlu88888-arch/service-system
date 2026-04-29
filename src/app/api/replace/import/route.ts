@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { insertRecord, queryTable } from "@/storage/database/supabase-client";
+import { getSupabaseClient } from "@/storage/database/supabase-client";
 import { v4 as uuidv4 } from "uuid";
 import * as XLSX from "xlsx";
 
@@ -58,6 +58,12 @@ function parseExcel(buffer: Buffer): Record<string, string>[] {
 }
 
 export async function POST(request: NextRequest) {
+  const supabase = getSupabaseClient();
+
+  if (!supabase) {
+    return NextResponse.json({ success: false, error: "Database not initialized" }, { status: 500 });
+  }
+
   try {
     const formData = await request.formData();
     const file = formData.get("file") as File;
@@ -110,7 +116,7 @@ export async function POST(request: NextRequest) {
         updated_at: now,
       };
 
-      const { error } = await insertRecord("replace_orders", order);
+      const { error } = await supabase.from("replace_orders").insert(order);
       if (!error) imported++;
     }
 
