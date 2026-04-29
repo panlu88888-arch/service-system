@@ -90,23 +90,30 @@ function parseExcel(buffer: Buffer): Record<string, string>[] {
 }
 
 // 兼容多种表头格式 - 映射到数据库字段名
-function normalizeRecord(record: Record<string, string>): Record<string, string> {
+function normalizeRecord(record: Record<string, unknown>): Record<string, string> {
   const normalized: Record<string, string> = {};
   
   for (const [key, value] of Object.entries(record)) {
     const k = key.trim();
     let v = "";
     
-    // 处理日期数字（Excel序列号）
+    // 处理日期数字（Excel序列号）- 只有日期相关字段才解析
+    const isDateField = k === "退款" || k === "日期" || k === "退款日期" || k === "申请日期" || k === "到仓日期" || k === "到仓时间";
+    
     if (typeof value === 'number') {
-      v = parseDate(value);
+      if (isDateField) {
+        v = parseDate(value);
+      } else {
+        // 数字类型的金额等直接转字符串
+        v = value.toString();
+      }
     } else {
-      v = (value || "").toString().trim();
+      v = (value as string || "").toString().trim();
     }
     
     // 退款日期 -> date
     if (k === "退款" || k === "日期" || k === "退款日期" || k === "申请日期") {
-      normalized["date"] = parseDate(v);
+      normalized["date"] = v;
     }
     // 平台 / 购货平台 -> platform
     else if (k === "平台" || k === "购货平台") {
@@ -128,13 +135,25 @@ function normalizeRecord(record: Record<string, string>): Record<string, string>
     else if (k === "地址" || k === "收货地址") {
       normalized["address"] = v;
     }
-    // 退款金额 / 金额 / 价格 -> price
+    // 退款金额 / 金额 / 价格 -> refund_amount
     else if (k === "退款金额" || k === "金额" || k === "价格") {
-      normalized["price"] = v;
+      normalized["refund_amount"] = v;
     }
     // 售后原因 / 退货原因 -> return_reason
     else if (k === "售后原因" || k === "退货原因" || k === "原因") {
       normalized["return_reason"] = v;
+    }
+    // 副品 -> defective
+    else if (k === "副品") {
+      normalized["defective"] = v;
+    }
+    // SN码 / SN码 -> sn_code
+    else if (k === "SN码" || k === "SN") {
+      normalized["sn_code"] = v;
+    }
+    // 到仓日期 / 到仓时间 -> arrival_date
+    else if (k === "到仓日期" || k === "到仓时间") {
+      normalized["arrival_date"] = parseDate(v);
     }
     // 备注 -> special_note
     else if (k === "备注") {
@@ -208,12 +227,16 @@ export async function POST(request: NextRequest) {
       customer_name: record.customer_name || null,
       phone: record.phone || null,
       address: record.address || null,
-      price: record.price ? parseFloat(record.price) : null,
+      price: record.price || null,
+      refund_amount: record.refund_amount || null,
       return_reason: record.return_reason || null,
-      special_note: record.special_note || null,
       return_logistics_no: record.return_logistics_no || null,
+      arrival_date: record.arrival_date || null,
       model: record.model || null,
+      defective: record.defective || null,
+      sn_code: record.sn_code || null,
       refund_status: record.refund_status || "待处理",
+      special_note: record.special_note || null,
     }));
 
     // 批量插入
