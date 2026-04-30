@@ -143,6 +143,10 @@ function normalizeRecord(record: Record<string, unknown>): Record<string, string
     if (k === "退款" || k === "日期" || k === "退款日期" || k === "申请日期") {
       normalized["date"] = v;
     }
+    // 到仓日期 -> arrival_date
+    else if (k === "到仓日期" || k === "到仓时间") {
+      normalized["arrival_date"] = v;
+    }
     // 平台 / 购货平台 -> platform
     else if (k === "平台" || k === "购货平台") {
       normalized["platform"] = v;
