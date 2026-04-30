@@ -248,7 +248,7 @@ export default function ReplacePage() {
     afterSalesType: String(record.replace_status || ""),
     afterSalesReason: String(record.replace_reason || ""),
     deliveryNo: String(record.new_logistics_no || ""),
-    deliveryDate: "",
+    deliveryDate: String(record.delivery_date || ""),
     specialNote: String(record.special_note || ""),
     recorder: String(record.recorder || ""),
     createdAt: String(record.created_at || ""),
@@ -936,8 +936,22 @@ function ReplaceOrderDialog({ open, onOpenChange, order, onSuccess, initialData 
     e.preventDefault();
     setSaving(true);
 
-    // 将驼峰格式转换为下划线格式
-    const formatKey = (key: string) => key.replace(/([A-Z])/g, "_$1").toLowerCase();
+    // 字段名映射：前端字段名 -> 数据库字段名
+    const fieldMapping: Record<string, string> = {
+      afterSalesType: "replace_status",
+      afterSalesReason: "replace_reason",
+      deliveryNo: "new_logistics_no",
+      deliveryDate: "delivery_date",
+    };
+
+    // 将驼峰格式转换为下划线格式，并做字段名映射
+    const formatKey = (key: string) => {
+      if (fieldMapping[key]) {
+        return fieldMapping[key];
+      }
+      return key.replace(/([A-Z])/g, "_$1").toLowerCase();
+    };
+
     const submitData: Record<string, string> = {};
     Object.keys(formData).forEach((key) => {
       submitData[formatKey(key)] = formData[key];
