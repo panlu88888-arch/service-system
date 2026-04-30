@@ -34,6 +34,25 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ success: false, error: "用户名或密码错误" }, { status: 401 });
   }
 
+  // Get user role from user_roles table
+  let roleName = "user";
+  const { data: userRoles } = await supabase
+    .from("user_roles")
+    .select("role_id")
+    .eq("user_id", user.id)
+    .single();
+  
+  if (userRoles?.role_id) {
+    const { data: role } = await supabase
+      .from("roles")
+      .select("name")
+      .eq("id", userRoles.role_id)
+      .single();
+    if (role?.name) {
+      roleName = role.name;
+    }
+  }
+
   // Verify password (database stores plaintext passwords)
   const validPassword = user.password === password;
 
@@ -68,7 +87,8 @@ export async function POST(request: NextRequest) {
       user: {
         id: user.id,
         username: user.username,
-        role: user.role
+        displayName: user.display_name,
+        role: { name: roleName }
       },
       token
     }
