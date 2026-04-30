@@ -18,6 +18,11 @@ interface ReturnOrder {
   special_note: string | null;
   refund_status: string | null;
   recorder: string | null;
+  after_sales_reason: string | null;
+  remark: string | null;
+  arrival_date: string | null;
+  defective: string | null;
+  sn_code: string | null;
   user_id: string | null;
   created_at: string;
   updated_at: string;

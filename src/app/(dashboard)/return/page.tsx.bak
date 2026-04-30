@@ -1,0 +1,1224 @@
+"use client";
+
+import { useState, useEffect, useCallback, useMemo, useRef } from "react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Search, Trash2, Edit2, ChevronLeft, ChevronRight, Plus, Download, BarChart3, TableIcon, ArrowDownFromLine, Sparkles, Upload, FileText, Loader2 } from "lucide-react";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { ImportFromAfterSalesDialog } from "@/components/ui/import-from-after-sales-dialog";
+import SmartInputDialog from "@/components/ui/smart-input-dialog";
+import { CopyableCell } from "@/components/ui/copyable-cell";
+import { ReasonSelect } from "@/components/ui/reason-select";
+import { ModelSelect } from "@/components/ui/model-select";
+import { useConfig } from "@/contexts/config-context";
+import { AfterSalesOrder } from "@/types";
+
+// 默认每页条数
+const DEFAULT_PAGE_SIZE = 20;
+const PAGE_SIZE_OPTIONS = [20, 50, 100];
+
+interface ReturnOrder {
+  id: string;
+  date: string;
+  platform: string;
+  orderNo: string;
+  customerName: string;
+  phone: string;
+  address: string;
+  price: string;
+  returnReason: string;
+  afterSalesReason: string;
+  remark: string;
+  returnLogisticsNo: string;
+  refundAmount: string;
+  refundStatus: string;
+  specialNote: string;
+  model: string;
+  defective: string;
+  recorder: string;
+  refundDate: string;
+  arrivalDate: string;
+  snCode: string;
+  afterSalesType: string;
+  createdAt: string;
+}
+
+const refundStatuses = ["待处理", "处理中", "已完成", "已拒绝"];
+
+// 时间工具函数
+const getDateRange = (type: string) => {
+  const today = new Date();
+  const yesterday = new Date(today);
+  yesterday.setDate(yesterday.getDate() - 1);
+  
+  const formatDate = (d: Date) => d.toISOString().split("T")[0];
+  
+  switch (type) {
+    case "today":
+      return { startDate: formatDate(today), endDate: formatDate(today) };
+    case "yesterday":
+      return { startDate: formatDate(yesterday), endDate: formatDate(yesterday) };
+    case "week":
+      const weekStart = new Date(today);
+      weekStart.setDate(weekStart.getDate() - 7);
+      return { startDate: formatDate(weekStart), endDate: formatDate(today) };
+    case "month":
+      const monthStart = new Date(today);
+      monthStart.setDate(monthStart.getDate() - 30);
+      return { startDate: formatDate(monthStart), endDate: formatDate(today) };
+    case "thisMonth":
+      // 本月1日到今天
+      const thisMonthStart = new Date(today.getFullYear(), today.getMonth(), 1);
+      return { startDate: formatDate(thisMonthStart), endDate: formatDate(today) };
+    case "lastMonth":
+      // 上月1日到上月最后一天
+      const lastMonthStart = new Date(today.getFullYear(), today.getMonth() - 1, 1);
+      const lastMonthEnd = new Date(today.getFullYear(), today.getMonth(), 0);
+      return { startDate: formatDate(lastMonthStart), endDate: formatDate(lastMonthEnd) };
+    default:
+      return { startDate: "", endDate: "" };
+  }
+};
+
+export default function ReturnPage() {
+  const { config } = useConfig();
+  const [orders, setOrders] = useState<ReturnOrder[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [searchInput, setSearchInput] = useState("");
+  const [filters, setFilters] = useState<Record<string, string>>({});
+  const [currentPage, setCurrentPage] = useState(1);
+  const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
+  const [selectedRows, setSelectedRows] = useState<Set<string>>(new Set());
+  const [editDialogOpen, setEditDialogOpen] = useState(false);
+  const [addDialogOpen, setAddDialogOpen] = useState(false);
+  const [editOrder, setEditOrder] = useState<ReturnOrder | null>(null);
+  const [activeTab, setActiveTab] = useState("orders");
+  const [activePlatformTab, setActivePlatformTab] = useState("all");
+  const [activeStatusTab, setActiveStatusTab] = useState("all");
+  const [timeRange, setTimeRange] = useState("thisMonth");
+  const [customRange, setCustomRange] = useState({ start: "", end: "" });
+  const [importDialogOpen, setImportDialogOpen] = useState(false);
+  const [importData, setImportData] = useState<Record<string, string> | null>(null);
+  const [smartInputOpen, setSmartInputOpen] = useState(false);
+  const [batchDeleting, setBatchDeleting] = useState(false);
+  const [smartInputDefaultData, setSmartInputDefaultData] = useState<Record<string, string>>({});
+  const [importing, setImporting] = useState(false);
+  const [analysisTimeType, setAnalysisTimeType] = useState("thisMonth");
+  const [analysisCustomRange, setAnalysisCustomRange] = useState({ start: "", end: "" });
+  const [analysisData, setAnalysisData] = useState<{ total: number; reasons: Array<{ reason: string; count: number; percentage: string }> } | null>(null);
+  const [analysisLoading, setAnalysisLoading] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  // 获取分析日期范围
+  const getAnalysisDateRange = (type: string) => {
+    const now = new Date();
+    let start = "", end = "";
+    if (type === "thisMonth") {
+      start = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-01`;
+      end = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+    } else if (type === "custom" && analysisCustomRange.start && analysisCustomRange.end) {
+      start = analysisCustomRange.start;
+      end = analysisCustomRange.end;
+    }
+    return { start, end };
+  };
+
+  // 获取分析数据
+  const fetchAnalysis = useCallback(async () => {
+    if (activeTab !== "analysis") return;
+    setAnalysisLoading(true);
+    try {
+      const range = getAnalysisDateRange(analysisTimeType);
+      const params = new URLSearchParams();
+      if (range.start) params.append("startDate", range.start);
+      if (range.end) params.append("endDate", range.end);
+
+      const res = await fetch(`/api/return/analytics?${params}`);
+      const data = await res.json();
+      if (data.success) {
+        setAnalysisData(data.data);
+      }
+    } catch (error) {
+      console.error("获取分析数据失败:", error);
+    } finally {
+      setAnalysisLoading(false);
+    }
+  }, [activeTab, analysisTimeType, analysisCustomRange]);
+
+  useEffect(() => {
+    if (activeTab === "analysis") {
+      fetchAnalysis();
+    }
+  }, [activeTab, fetchAnalysis]);
+
+  // 将 config.models 转换为 ModelSelect 需要的格式
+  const modelOptions = config?.models?.map(item => ({
+    label: item.name,
+    value: item.name,
+    children: item.children?.map(child => ({
+      label: child,
+      value: child
+    }))
+  })) || [];
+
+  // 将 config.afterSalesReasons 转换为 ReasonSelect 需要的格式
+  const reasonOptions = config?.afterSalesReasons?.map(item => ({
+    label: item.name,
+    value: item.name,
+    children: item.children?.map(child => ({
+      label: child,
+      value: child
+    }))
+  })) || [];
+
+  // 从售后订单导入
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const handleImportFromAfterSales = (afterSalesOrder: any) => {
+    // 提取价格数字（去除 ¥ 符号）
+    const extractPrice = (priceStr: string | null | undefined): string => {
+      if (!priceStr) return "";
+      const match = priceStr.toString().match(/[\d.]+/);
+      return match ? match[0] : "";
+    };
+
+    // 设置导入数据并打开新增对话框
+    // 退款金额默认原订单价格，售后类型和售后原因默认原订单数据（可手动修改）
+    const importDataObj: Record<string, string> = {
+      date: afterSalesOrder.date || "",
+      platform: afterSalesOrder.platform || "",
+      orderNo: afterSalesOrder.orderNo || "",
+      customerName: afterSalesOrder.customerName || "",
+      phone: afterSalesOrder.phone || "",
+      address: afterSalesOrder.address || "",
+      price: afterSalesOrder.price || "",
+      refundAmount: extractPrice(afterSalesOrder.price),
+      afterSalesReason: afterSalesOrder.afterSalesReason || "",
+      afterSalesType: afterSalesOrder.afterSalesType || "退货",
+      returnLogisticsNo: afterSalesOrder.returnLogisticsNo || "",
+      specialNote: afterSalesOrder.specialNote || "",
+      model: afterSalesOrder.model || "",
+      defective: afterSalesOrder.defective || "",
+      recorder: afterSalesOrder.recorder || "",
+    };
+    setImportData(importDataObj);
+    setImportDialogOpen(false);
+    setAddDialogOpen(true);
+  };
+
+  // 智能录入成功回调
+  const handleSmartInputSuccess = (data: Record<string, string>) => {
+    setImportData({
+      date: data.date || new Date().toISOString().split("T")[0],
+      platform: data.platform || "",
+      orderNo: data.orderNo || "",
+      customerName: data.customerName || "",
+      phone: data.phone || "",
+      address: data.address || "",
+      refundAmount: data.refundAmount || "",
+      afterSalesReason: data.afterSalesReason || "",
+      returnLogisticsNo: data.returnLogisticsNo || "",
+      refundStatus: data.refundStatus || "待处理",
+      specialNote: data.specialNote || "",
+      model: data.model || "",
+      defective: data.defective || "",
+      afterSalesType: data.afterSalesType || "退货",
+    });
+    setAddDialogOpen(true);
+  };
+
+  // 基于已有订单打开智能录入
+  const handleSmartInputFromOrder = (order: ReturnOrder) => {
+    setSmartInputDefaultData({
+      date: order.date,
+      platform: order.platform,
+      orderNo: order.orderNo,
+      customerName: order.customerName,
+      phone: order.phone,
+      address: order.address,
+      price: order.price,
+      returnReason: order.returnReason || order.afterSalesReason || "",
+      model: order.model,
+      defective: order.defective || "",
+      afterSalesType: order.afterSalesType,
+      specialNote: order.specialNote,
+    });
+    setSmartInputOpen(true);
+  };
+
+  // 批量导入
+  const handleImport = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    if (file.size > 10 * 1024 * 1024) {
+      alert("文件大小不能超过10MB");
+      if (fileInputRef.current) fileInputRef.current.value = "";
+      return;
+    }
+
+    setImporting(true);
+    const formData = new FormData();
+    formData.append("file", file);
+
+    try {
+      const res = await fetch("/api/return/import", {
+        method: "POST",
+        body: formData,
+      });
+      const data = await res.json();
+      
+      // 清空文件输入
+      if (fileInputRef.current) {
+        fileInputRef.current.value = "";
+      }
+      
+      if (data.success) {
+        // 导入成功后清除时间筛选，显示全部数据
+        setFilters({});
+        setTimeRange("");
+        // 重新获取数据
+        await fetchOrders();
+        alert(data.message || `成功导入 ${data.imported} 条订单`);
+      } else {
+        alert(data.error || "导入失败");
+      }
+    } catch (error) {
+      alert("导入失败，请检查文件格式");
+    } finally {
+      setImporting(false);
+    }
+  };
+
+  // 初始化时间范围为"本月"
+  useEffect(() => {
+    const range = getDateRange("thisMonth");
+    setFilters((prev) => ({ ...prev, startDate: range.startDate, endDate: range.endDate }));
+    setTimeRange("thisMonth");
+  }, []);
+
+  // 数据库字段映射到前端字段
+  const mapDbToFrontend = (record: Record<string, unknown>): ReturnOrder => ({
+    id: String(record.id || ""),
+    date: String(record.date || ""),
+    platform: String(record.platform || ""),
+    orderNo: String(record.order_no || ""),
+    customerName: String(record.customer_name || ""),
+    phone: String(record.phone || ""),
+    address: String(record.address || ""),
+    price: String(record.price || ""),
+    returnReason: String(record.return_reason || ""),
+    afterSalesReason: String(record.return_reason || ""),
+    remark: String(record.remark || ""),
+    returnLogisticsNo: String(record.return_logistics_no || ""),
+    refundAmount: String(record.refund_amount || record.price || ""),
+    refundStatus: String(record.refund_status || "待处理"),
+    specialNote: String(record.remark || ""),
+    model: String(record.model || ""),
+    defective: String(record.defective || ""),
+    recorder: String(record.recorder || ""),
+    refundDate: String(record.date || ""),  // 退款日期使用 date 字段
+    arrivalDate: String(record.arrival_date || ""),
+    snCode: String(record.sn_code || ""),
+    afterSalesType: String(record.after_sales_type || "退货"),
+    createdAt: String(record.created_at || ""),
+  });
+
+  const fetchOrders = useCallback(async () => {
+    setLoading(true);
+    try {
+      const params = new URLSearchParams();
+      if (filters.search) params.set("search", filters.search);
+      if (filters.platform) params.set("platform", filters.platform);
+      if (filters.refundStatus) params.set("refundStatus", filters.refundStatus);
+      if (filters.startDate) params.set("startDate", filters.startDate);
+      if (filters.endDate) params.set("endDate", filters.endDate);
+
+      const res = await fetch(`/api/return?${params.toString()}`);
+      const data = await res.json();
+      // 将数据库字段名映射到前端字段名
+      const orders = Array.isArray(data.data) ? data.data.map(mapDbToFrontend) : [];
+      setOrders(orders);
+    } finally {
+      setLoading(false);
+    }
+  }, [filters]);
+
+  useEffect(() => {
+    fetchOrders();
+  }, [fetchOrders]);
+
+  // 处理时间范围切换
+  const handleTimeRangeChange = (type: string) => {
+    setTimeRange(type);
+    if (type === "custom") {
+      setFilters((prev) => ({ ...prev, startDate: customRange.start, endDate: customRange.end }));
+    } else if (type !== "") {
+      const range = getDateRange(type);
+      setFilters((prev) => ({ ...prev, startDate: range.startDate, endDate: range.endDate }));
+    }
+  };
+
+  // 处理自定义日期变化
+  const handleCustomDateChange = () => {
+    if (customRange.start && customRange.end) {
+      setFilters((prev) => ({ ...prev, startDate: customRange.start, endDate: customRange.end }));
+    }
+  };
+
+  const handleSearch = () => {
+    setFilters((prev) => ({ ...prev, search: searchInput }));
+    setCurrentPage(1);
+  };
+
+  const handleDelete = async (id: string) => {
+    if (!confirm("确定要删除这条订单吗？")) return;
+    await fetch(`/api/return/${id}`, { method: "DELETE" });
+    fetchOrders();
+  };
+
+  const handleBatchDelete = async () => {
+    if (selectedRows.size === 0) return;
+    if (!confirm(`确定要删除选中的 ${selectedRows.size} 条订单吗？`)) return;
+    
+    setBatchDeleting(true);
+    try {
+      const ids = Array.from(selectedRows);
+      
+      // 调用批量删除API
+      const res = await fetch("/api/return/batch-delete", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ids }),
+      });
+      const data = await res.json();
+      
+      if (data.success) {
+        setSelectedRows(new Set());
+        setOrders([]);
+        await fetchOrders();
+      } else {
+        alert(data.error || "删除失败");
+      }
+    } finally {
+      setBatchDeleting(false);
+    }
+  };
+
+  const handleSelectAll = () => {
+    if (selectedRows.size === paginatedOrders.length) {
+      setSelectedRows(new Set());
+    } else {
+      setSelectedRows(new Set(paginatedOrders.map((o) => o.id)));
+    }
+  };
+
+  const handleSelectRow = (id: string) => {
+    const newSet = new Set(selectedRows);
+    if (newSet.has(id)) newSet.delete(id);
+    else newSet.add(id);
+    setSelectedRows(newSet);
+  };
+
+  const handleExport = () => {
+    const headers = ["退款日期", "平台", "订单编号", "姓名", "电话", "地址", "退款金额", "售后类型", "售后原因", "备注", "退回物流单号", "到仓日期", "特殊备注", "型号", "SN码"];
+    const rows = orders.map(order => [
+      order.refundDate || "",
+      order.platform,
+      order.orderNo,
+      order.customerName,
+      order.phone,
+      order.address,
+      order.refundAmount,
+      order.afterSalesType || order.returnReason,
+      order.returnReason,
+      order.remark || "",
+      order.returnLogisticsNo,
+      order.arrivalDate || "",
+      order.specialNote,
+      order.model,
+      order.snCode || "",
+    ]);
+
+    const csvContent = [headers.join(","), ...rows.map(row => row.join(","))].join("\n");
+    const blob = new Blob(["\ufeff" + csvContent], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `退货订单汇总_${new Date().toISOString().split("T")[0]}.csv`;
+    link.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const stats = {
+    total: orders.length,
+    pending: orders.filter(o => o.refundStatus === "待处理").length,
+    completed: orders.filter(o => o.refundStatus === "已完成").length,
+    platformStats: (config?.platforms || []).map(p => ({
+      platform: p,
+      count: orders.filter(o => o.platform === p).length
+    })).filter(s => s.count > 0),
+    reasonStats: orders.reduce((acc, o) => {
+      const reason = o.returnReason || "未知";
+      acc[reason] = (acc[reason] || 0) + 1;
+      return acc;
+    }, {} as Record<string, number>),
+    totalRefund: orders.reduce((sum, o) => sum + (parseFloat(o.refundAmount) || 0), 0),
+  };
+
+  // 平台退款金额汇总
+  const platformRefundStats = useMemo(() => {
+    const statsMap: Record<string, number> = {};
+    orders.forEach(order => {
+      const platform = order.platform || "未知";
+      const amount = parseFloat(order.refundAmount) || 0;
+      statsMap[platform] = (statsMap[platform] || 0) + amount;
+    });
+    return Object.entries(statsMap)
+      .map(([platform, amount]) => ({ platform, amount }))
+      .sort((a, b) => b.amount - a.amount);
+  }, [orders]);
+
+  // 根据选中平台和状态过滤订单
+  const filteredOrders = useMemo(() => {
+    let result = orders;
+    
+    // 按平台过滤
+    if (activePlatformTab !== "all") {
+      result = result.filter(order => order.platform === activePlatformTab);
+    }
+    
+    // 按状态过滤
+    if (activeStatusTab !== "all") {
+      result = result.filter(order => order.refundStatus === activeStatusTab);
+    }
+    
+    return result;
+  }, [orders, activePlatformTab, activeStatusTab]);
+
+  const paginatedOrders = filteredOrders.slice((currentPage - 1) * pageSize, currentPage * pageSize);
+  const totalPages = Math.ceil(filteredOrders.length / pageSize);
+
+  // 当平台或状态切换时重置页码
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [activePlatformTab, activeStatusTab]);
+
+  return (
+    <div className="min-h-screen bg-gray-50">
+      {/* Header */}
+      <div className="bg-blue-600 text-white px-5 py-4">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <svg className="w-6 h-6 text-orange-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 15v-1a4 4 0 00-4-4H8m0 0l3 3m-3-3l3-3m9 14V5a2 2 0 00-2-2H6a2 2 0 00-2 2v16l4-2 4 2 4-2 4 2z" />
+            </svg>
+            <h1 className="text-xl font-semibold">退货订单管理</h1>
+          </div>
+          <div className="flex items-center gap-3">
+            <Button
+              variant="outline"
+              className="bg-white/20 border-white/30 text-white hover:bg-white/30"
+              onClick={handleExport}
+            >
+              <Download className="w-4 h-4 mr-1" /> 导出汇总
+            </Button>
+            <Button
+              variant="outline"
+              className="bg-white/20 border-white/30 text-white hover:bg-white/30"
+              onClick={() => fileInputRef.current?.click()}
+              disabled={importing}
+            >
+              {importing ? (
+                <span className="mr-1">导入中...</span>
+              ) : (
+                <>
+                  <Upload className="w-4 h-4 mr-1" /> 批量导入
+                </>
+              )}
+            </Button>
+            <Button
+              variant="outline"
+              className="bg-white/20 border-white/30 text-white hover:bg-white/30"
+              onClick={() => window.open('/退货订单导入模板.xlsx', '_blank')}
+              title="下载导入模板"
+            >
+              <FileText className="w-4 h-4 mr-1" /> 模板
+            </Button>
+            <input
+              type="file"
+              ref={fileInputRef}
+              className="hidden"
+              accept=".xlsx,.xls,.csv"
+              onChange={handleImport}
+            />
+            <Button
+              variant="outline"
+              className="bg-white/20 border-white/30 text-white hover:bg-white/30"
+              onClick={() => setImportDialogOpen(true)}
+            >
+              <ArrowDownFromLine className="w-4 h-4 mr-1" /> 从售后导入
+            </Button>
+            <Button
+              variant="outline"
+              className="bg-white/20 border-white/30 text-white hover:bg-white/30"
+              onClick={() => setSmartInputOpen(true)}
+            >
+              <Sparkles className="w-4 h-4 mr-1" /> 智能录入
+            </Button>
+            <Button
+              variant="outline"
+              className="bg-white/20 border-white/30 text-white hover:bg-white/30"
+              onClick={() => setAddDialogOpen(true)}
+            >
+              <Plus className="w-4 h-4 mr-1" /> 新增订单
+            </Button>
+          </div>
+        </div>
+      </div>
+
+      {/* Time Range Filter */}
+      <div className="bg-white border-b border-gray-200 px-6 py-3">
+        <div className="flex items-center gap-4">
+          <span className="text-sm text-gray-600">时间范围:</span>
+          <div className="flex gap-2">
+            <Button
+              variant={timeRange === "today" ? "default" : "outline"}
+              size="sm"
+              onClick={() => handleTimeRangeChange("today")}
+              className={timeRange === "today" ? "bg-blue-500" : ""}
+            >
+              今日
+            </Button>
+            <Button
+              variant={timeRange === "yesterday" ? "default" : "outline"}
+              size="sm"
+              onClick={() => handleTimeRangeChange("yesterday")}
+              className={timeRange === "yesterday" ? "bg-blue-500" : ""}
+            >
+              昨天
+            </Button>
+            <Button
+              variant={timeRange === "week" ? "default" : "outline"}
+              size="sm"
+              onClick={() => handleTimeRangeChange("week")}
+              className={timeRange === "week" ? "bg-blue-500" : ""}
+            >
+              最近一周
+            </Button>
+            <Button
+              variant={timeRange === "month" ? "default" : "outline"}
+              size="sm"
+              onClick={() => handleTimeRangeChange("month")}
+              className={timeRange === "month" ? "bg-blue-500" : ""}
+            >
+              最近一月
+            </Button>
+            <Button
+              variant={timeRange === "thisMonth" ? "default" : "outline"}
+              size="sm"
+              onClick={() => handleTimeRangeChange("thisMonth")}
+              className={timeRange === "thisMonth" ? "bg-blue-500" : ""}
+            >
+              本月
+            </Button>
+            <Button
+              variant={timeRange === "lastMonth" ? "default" : "outline"}
+              size="sm"
+              onClick={() => handleTimeRangeChange("lastMonth")}
+              className={timeRange === "lastMonth" ? "bg-blue-500" : ""}
+            >
+              上月
+            </Button>
+            <Button
+              variant={timeRange === "custom" ? "default" : "outline"}
+              size="sm"
+              onClick={() => handleTimeRangeChange("custom")}
+              className={timeRange === "custom" ? "bg-blue-500" : ""}
+            >
+              自定义
+            </Button>
+            {timeRange === "custom" && (
+              <div className="flex items-center gap-2 ml-2">
+                <Input
+                  type="date"
+                  value={customRange.start}
+                  onChange={(e) => setCustomRange({ ...customRange, start: e.target.value })}
+                  className="w-36 text-sm"
+                />
+                <span className="text-gray-400">-</span>
+                <Input
+                  type="date"
+                  value={customRange.end}
+                  onChange={(e) => setCustomRange({ ...customRange, end: e.target.value })}
+                  className="w-36 text-sm"
+                />
+                <Button size="sm" onClick={handleCustomDateChange}>确定</Button>
+              </div>
+            )}
+          </div>
+          <span className="text-sm text-gray-500 ml-4">
+            {filters.startDate} 至 {filters.endDate}
+          </span>
+        </div>
+      </div>
+
+      {/* Tabs */}
+      <Tabs value={activeTab} onValueChange={setActiveTab} defaultValue="orders" className="px-6 pt-4">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-4">
+            <TabsList>
+              <TabsTrigger value="orders" className="flex items-center gap-2">
+                <TableIcon className="w-4 h-4" /> 订单列表
+              </TabsTrigger>
+              <TabsTrigger value="analysis" className="flex items-center gap-2">
+
+      </Tabs>
+
+      {/* Dialogs */}
+      <ReturnOrderDialog
+        open={addDialogOpen}
+        onOpenChange={(open) => {
+          setAddDialogOpen(open);
+          if (!open) setImportData(null); // 关闭时清除导入数据
+        }}
+        onSuccess={() => { fetchOrders(); setAddDialogOpen(false); setImportData(null); }}
+        initialData={importData || undefined}
+      />
+      <ReturnOrderDialog
+        open={editDialogOpen}
+        onOpenChange={(open) => {
+          setEditDialogOpen(open);
+          if (!open) {
+            setEditOrder(null);
+          }
+        }}
+        order={editOrder}
+        onSuccess={async () => {
+          await fetchOrders();
+          setEditDialogOpen(false);
+          setEditOrder(null);
+        }}
+      />
+      {/* 从售后订单导入对话框 */}
+      <ImportFromAfterSalesDialog
+        open={importDialogOpen}
+        onOpenChange={setImportDialogOpen}
+        onImport={handleImportFromAfterSales}
+      />
+      {/* 智能录入对话框 */}
+      <SmartInputDialog
+        open={smartInputOpen}
+        onOpenChange={setSmartInputOpen}
+        onSuccess={handleSmartInputSuccess}
+        apiEndpoint="/api/return/smart-input"
+        title="退货订单智能录入"
+        successButtonText="保存订单"
+        defaultData={smartInputDefaultData}
+        excludeFields={["price", "returnReason", "deliveryNo", "deliveryDate"]}
+      />
+    </div>
+  );
+}
+
+type ReturnOrderFormData = Record<string, string>;
+
+function ReturnOrderDialog({ open, onOpenChange, order, onSuccess, initialData }: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  order?: ReturnOrder | null;
+  onSuccess: () => void;
+  initialData?: ReturnOrderFormData;
+}) {
+  const { config } = useConfig();
+  const [formData, setFormData] = useState<Record<string, string>>({
+    date: new Date().toISOString().split("T")[0],
+    refundStatus: "待处理",
+  });
+  const [saving, setSaving] = useState(false);
+
+  // 将 config.afterSalesReasons 转换为 ReasonSelect 需要的格式
+  const reasonOptions = config?.afterSalesReasons?.map(item => ({
+    label: item.name,
+    value: item.name,
+    children: item.children?.map(child => ({
+      label: child,
+      value: child
+    }))
+  })) || [];
+
+  // 将 config.models 转换为 ModelSelect 需要的格式
+  const modelOptions = config?.models?.map(item => ({
+    label: item.name,
+    value: item.name,
+    children: item.children?.map(child => ({
+      label: child,
+      value: child
+    }))
+  })) || [];
+
+  useEffect(() => {
+    if (order) {
+      // 编辑模式
+      setFormData({
+        date: order.date,
+        platform: order.platform,
+        orderNo: order.orderNo,
+        customerName: order.customerName,
+        phone: order.phone,
+        address: order.address,
+        price: order.price,
+        returnReason: order.returnReason,
+        remark: order.remark || "",
+        returnLogisticsNo: order.returnLogisticsNo,
+        refundAmount: order.refundAmount,
+        refundStatus: order.refundStatus,
+        specialNote: order.specialNote,
+        model: order.model,
+        recorder: order.recorder,
+        refundDate: order.refundDate || "",
+        arrivalDate: order.arrivalDate || "",
+        snCode: order.snCode || "",
+        afterSalesType: order.afterSalesType || "",
+      });
+    } else if (initialData) {
+      // 从售后订单导入模式
+      setFormData({
+        date: initialData.date || new Date().toISOString().split("T")[0],
+        platform: initialData.platform || "",
+        orderNo: initialData.orderNo || "",
+        customerName: initialData.customerName || "",
+        phone: initialData.phone || "",
+        address: initialData.address || "",
+        price: initialData.price || "",
+        returnReason: initialData.afterSalesReason || "",
+        remark: "",
+        returnLogisticsNo: initialData.returnLogisticsNo || "",
+        refundAmount: initialData.refundAmount || initialData.price || "", // 优先使用导入的退款金额
+        refundStatus: "待处理",
+        specialNote: initialData.specialNote || "",
+        model: initialData.model || "",
+        recorder: initialData.recorder || "",
+        refundDate: "",
+        arrivalDate: "",
+        snCode: "",
+        afterSalesType: initialData.afterSalesType || "",
+      });
+    } else {
+      // 新增模式
+      setFormData({ date: new Date().toISOString().split("T")[0], refundStatus: "待处理" });
+    }
+  }, [order, initialData, open]);
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSaving(true);
+
+    const url = order ? `/api/return/${order.id}` : "/api/return";
+    const method = order ? "PUT" : "POST";
+
+    try {
+      const res = await fetch(url, {
+        method,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(formData),
+      });
+
+      if (res.ok) {
+        onSuccess();
+      } else {
+        const data = await res.json();
+        alert(data.error || "保存失败");
+      }
+    } catch (error) {
+      alert("保存失败");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-2xl max-h-[80vh] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle>{order ? "编辑退货订单" : "新增退货订单"}</DialogTitle>
+        </DialogHeader>
+        <form onSubmit={handleSubmit} className="space-y-4">
+          <div className="grid grid-cols-3 gap-4">
+            <div>
+              <label className="text-sm font-medium text-gray-700">日期</label>
+              <Input
+                type="date"
+                value={formData.date || ""}
+                onChange={(e) => setFormData({ ...formData, date: e.target.value })}
+                required
+              />
+            </div>
+            <div>
+              <label className="text-sm font-medium text-gray-700">平台</label>
+              <select
+                value={formData.platform || ""}
+                onChange={(e) => setFormData({ ...formData, platform: e.target.value })}
+                className="w-full border border-gray-300 rounded px-3 py-2"
+                required
+              >
+                <option value="">请选择</option>
+                {config?.platforms?.map((p) => <option key={p} value={p}>{p}</option>)}
+              </select>
+            </div>
+            <div>
+              <label className="text-sm font-medium text-gray-700">订单编号</label>
+              <Input
+                value={formData.orderNo || ""}
+                onChange={(e) => setFormData({ ...formData, orderNo: e.target.value })}
+                placeholder="订单编号"
+                required
+              />
+            </div>
+            <div>
+              <label className="text-sm font-medium text-gray-700">姓名</label>
+              <Input
+                value={formData.customerName || ""}
+                onChange={(e) => setFormData({ ...formData, customerName: e.target.value })}
+                placeholder="姓名"
+                required
+              />
+            </div>
+            <div>
+              <label className="text-sm font-medium text-gray-700">电话</label>
+              <Input
+                value={formData.phone || ""}
+                onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
+                placeholder="电话"
+                required
+              />
+            </div>
+            <div>
+              <label className="text-sm font-medium text-gray-700">退款金额</label>
+              <Input
+                type="number"
+                step="0.01"
+                value={formData.refundAmount || ""}
+                onChange={(e) => setFormData({ ...formData, refundAmount: e.target.value })}
+                placeholder="退款金额"
+              />
+            </div>
+            <div>
+              <label className="text-sm font-medium text-gray-700">退款日期</label>
+              <Input
+                type="date"
+                value={formData.refundDate || ""}
+                onChange={(e) => setFormData({ ...formData, refundDate: e.target.value })}
+              />
+            </div>
+            <div>
+              <label className="text-sm font-medium text-gray-700">到仓日期</label>
+              <Input
+                type="date"
+                value={formData.arrivalDate || ""}
+                onChange={(e) => setFormData({ ...formData, arrivalDate: e.target.value })}
+              />
+            </div>
+            <div>
+              <label className="text-sm font-medium text-gray-700">SN码</label>
+              <Input
+                value={formData.snCode || ""}
+                onChange={(e) => setFormData({ ...formData, snCode: e.target.value })}
+                placeholder="SN码"
+              />
+            </div>
+            <div>
+              <label className="text-sm font-medium text-gray-700">售后类型</label>
+              <select
+                value={formData.afterSalesType || ""}
+                onChange={(e) => setFormData({ ...formData, afterSalesType: e.target.value })}
+                className="w-full border border-gray-300 rounded px-3 py-2"
+              >
+                <option value="">请选择</option>
+                {config?.afterSalesTypes?.map((t) => <option key={t} value={t}>{t}</option>)}
+              </select>
+            </div>
+            <div>
+              <label className="text-sm font-medium text-gray-700">退款状态</label>
+              <select
+                value={formData.refundStatus || ""}
+                onChange={(e) => setFormData({ ...formData, refundStatus: e.target.value })}
+                className="w-full border border-gray-300 rounded px-3 py-2"
+                required
+              >
+                {refundStatuses.map((s) => <option key={s} value={s}>{s}</option>)}
+              </select>
+            </div>
+            <div>
+              <label className="text-sm font-medium text-gray-700">退回物流单号</label>
+              <Input
+                value={formData.returnLogisticsNo || ""}
+                onChange={(e) => setFormData({ ...formData, returnLogisticsNo: e.target.value })}
+                placeholder="物流单号"
+              />
+            </div>
+          </div>
+          <div>
+            <label className="text-sm font-medium text-gray-700">地址</label>
+            <Input
+              value={formData.address || ""}
+              onChange={(e) => setFormData({ ...formData, address: e.target.value })}
+              placeholder="地址"
+              required
+            />
+          </div>
+          <div>
+            <label className="text-sm font-medium text-gray-700">售后原因</label>
+            <ReasonSelect
+              value={formData.returnReason || ""}
+              onChange={(val) => setFormData({ ...formData, returnReason: val })}
+              options={reasonOptions}
+              placeholder="选择或输入售后原因"
+            />
+          </div>
+          <div>
+            <label className="text-sm font-medium text-gray-700">备注</label>
+            <Input
+              value={formData.remark || ""}
+              onChange={(e) => setFormData({ ...formData, remark: e.target.value })}
+              placeholder="备注"
+            />
+          </div>
+          <div>
+            <label className="text-sm font-medium text-gray-700">型号</label>
+            <Input
+              value={formData.model || ""}
+              onChange={(e) => setFormData({ ...formData, model: e.target.value })}
+              placeholder="型号"
+            />
+          </div>
+          <div>
+            <label className="text-sm font-medium text-gray-700">特殊备注</label>
+            <Input
+              value={formData.specialNote || ""}
+              onChange={(e) => setFormData({ ...formData, specialNote: e.target.value })}
+              placeholder="特殊备注"
+            />
+          </div>
+          <div className="flex justify-end gap-3 pt-4">
+            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+              取消
+            </Button>
+            <Button type="submit" disabled={saving}>
+              {saving ? "保存中..." : "保存"}
+            </Button>
+          </div>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+// 从售后订单导入对话框
+function AddReturnDialog({ open, onOpenChange, onSuccess, initialData }: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  onSuccess: () => void;
+  initialData?: ReturnOrder;
+}) {
+  const { config } = useConfig();
+  const [formData, setFormData] = useState<Record<string, string>>({});
+  const [saving, setSaving] = useState(false);
+
+  // 将 config.afterSalesReasons 转换为 ReasonSelect 需要的格式
+  const reasonOptions = config?.afterSalesReasons?.map(item => ({
+    label: item.name,
+    value: item.name,
+    children: item.children?.map(child => ({
+      label: child,
+      value: child
+    }))
+  })) || [];
+
+  // 将 config.models 转换为 ModelSelect 需要的格式
+  const modelOptions = config?.models?.map(item => ({
+    label: item.name,
+    value: item.name,
+    children: item.children?.map(child => ({
+      label: child,
+      value: child
+    }))
+  })) || [];
+
+  useEffect(() => {
+    if (open) {
+      if (initialData?.id) {
+        // 编辑模式 - 将 ReturnOrder 转换为 Record<string, string>
+        const orderRecord: Record<string, string> = {
+          refundDate: (initialData as unknown as ReturnOrder).refundDate || "",
+          platform: (initialData as unknown as ReturnOrder).platform || "",
+          orderNo: (initialData as unknown as ReturnOrder).orderNo || "",
+          customerName: (initialData as unknown as ReturnOrder).customerName || "",
+          phone: (initialData as unknown as ReturnOrder).phone || "",
+          address: (initialData as unknown as ReturnOrder).address || "",
+          price: (initialData as unknown as ReturnOrder).price || "",
+          refundAmount: (initialData as unknown as ReturnOrder).refundAmount || "",
+          model: (initialData as unknown as ReturnOrder).model || "",
+          snCode: (initialData as unknown as ReturnOrder).snCode || "",
+          afterSalesType: (initialData as unknown as ReturnOrder).afterSalesType || "",
+          returnReason: (initialData as unknown as ReturnOrder).returnReason || "",
+          remark: (initialData as unknown as ReturnOrder).remark || "",
+          returnLogisticsNo: (initialData as unknown as ReturnOrder).returnLogisticsNo || "",
+          arrivalDate: (initialData as unknown as ReturnOrder).arrivalDate || "",
+          specialNote: (initialData as unknown as ReturnOrder).specialNote || "",
+          defective: (initialData as unknown as ReturnOrder).defective || "",
+          refundStatus: (initialData as unknown as ReturnOrder).refundStatus || "",
+        };
+        setFormData(orderRecord);
+      } else if (initialData) {
+        // 从售后订单导入模式
+        setFormData({
+          ...initialData,
+          returnReason: initialData.returnReason || "",
+          remark: "",
+          returnLogisticsNo: "",
+          refundAmount: initialData.price || "",
+          refundStatus: "待处理",
+          refundDate: "",
+          arrivalDate: "",
+          snCode: "",
+          afterSalesType: initialData.afterSalesType || "",
+        });
+      } else {
+        // 新增模式
+        setFormData({
+          date: new Date().toISOString().split("T")[0],
+          refundStatus: "待处理",
+        });
+      }
+    }
+  }, [open, initialData]);
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSaving(true);
+    try {
+      const res = await fetch("/api/return", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(formData),
+      });
+      if (res.ok) {
+        onSuccess();
+        onOpenChange(false);
+      }
+    } catch (error) {
+      console.error("Save failed:", error);
+    }
+    setSaving(false);
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle>{initialData?.id ? "编辑订单" : "新增退货订单"}</DialogTitle>
+        </DialogHeader>
+        <form onSubmit={handleSubmit} className="space-y-4">
+          <div className="grid grid-cols-3 gap-4">
+            <div>
+              <label className="text-sm font-medium text-gray-700">日期</label>
+              <Input type="date" value={formData.date || ""} onChange={(e) => setFormData({ ...formData, date: e.target.value })} required />
+            </div>
+            <div>
+              <label className="text-sm font-medium text-gray-700">平台</label>
+              <select value={formData.platform || ""} onChange={(e) => setFormData({ ...formData, platform: e.target.value })} className="w-full border border-gray-300 rounded px-3 py-2">
+                <option value="">请选择</option>
+                {config?.platforms?.map((p) => <option key={p} value={p}>{p}</option>)}
+              </select>
+            </div>
+            <div>
+              <label className="text-sm font-medium text-gray-700">订单编号</label>
+              <Input value={formData.orderNo || ""} onChange={(e) => setFormData({ ...formData, orderNo: e.target.value })} placeholder="订单编号" required />
+            </div>
+            <div>
+              <label className="text-sm font-medium text-gray-700">姓名</label>
+              <Input value={formData.customerName || ""} onChange={(e) => setFormData({ ...formData, customerName: e.target.value })} placeholder="姓名" required />
+            </div>
+            <div>
+              <label className="text-sm font-medium text-gray-700">电话</label>
+              <Input value={formData.phone || ""} onChange={(e) => setFormData({ ...formData, phone: e.target.value })} placeholder="电话" />
+            </div>
+            <div>
+              <label className="text-sm font-medium text-gray-700">价格</label>
+              <Input value={formData.price || ""} onChange={(e) => setFormData({ ...formData, price: e.target.value })} placeholder="价格" />
+            </div>
+            <div>
+              <label className="text-sm font-medium text-gray-700">退货原因</label>
+              <ReasonSelect
+                value={formData.returnReason || ""}
+                onChange={(val) => setFormData({ ...formData, returnReason: val })}
+                options={reasonOptions}
+                placeholder="选择或输入退货原因"
+              />
+            </div>
+            <div>
+              <label className="text-sm font-medium text-gray-700">备注</label>
+              <Input value={formData.remark || ""} onChange={(e) => setFormData({ ...formData, remark: e.target.value })} placeholder="备注" />
+            </div>
+            <div>
+              <label className="text-sm font-medium text-gray-700">退回物流单号</label>
+              <Input value={formData.returnLogisticsNo || ""} onChange={(e) => setFormData({ ...formData, returnLogisticsNo: e.target.value })} placeholder="退回物流单号" />
+            </div>
+            <div>
+              <label className="text-sm font-medium text-gray-700">退款金额</label>
+              <Input value={formData.refundAmount || ""} onChange={(e) => setFormData({ ...formData, refundAmount: e.target.value })} placeholder="退款金额" />
+            </div>
+            <div>
+              <label className="text-sm font-medium text-gray-700">退款状态</label>
+              <select value={formData.refundStatus || "待处理"} onChange={(e) => setFormData({ ...formData, refundStatus: e.target.value })} className="w-full border border-gray-300 rounded px-3 py-2">
+                {refundStatuses.map((s) => <option key={s} value={s}>{s}</option>)}
+              </select>
+            </div>
+            <div>
+              <label className="text-sm font-medium text-gray-700">产品型号</label>
+              <ModelSelect
+                value={formData.model || ""}
+                onChange={(value) => setFormData({ ...formData, model: value })}
+                options={modelOptions}
+                placeholder="搜索或选择型号"
+              />
+            </div>
+            <div>
+              <label className="text-sm font-medium text-gray-700">录入员</label>
+              <Input value={formData.recorder || ""} onChange={(e) => setFormData({ ...formData, recorder: e.target.value })} placeholder="录入员" />
+            </div>
+          </div>
+          <div>
+            <label className="text-sm font-medium text-gray-700">地址</label>
+            <Input value={formData.address || ""} onChange={(e) => setFormData({ ...formData, address: e.target.value })} placeholder="地址" />
+          </div>
+          <div>
+            <label className="text-sm font-medium text-gray-700">特殊备注</label>
+            <Input value={formData.specialNote || ""} onChange={(e) => setFormData({ ...formData, specialNote: e.target.value })} placeholder="特殊备注" />
+          </div>
+          <div className="flex justify-end gap-3 pt-4">
+            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>取消</Button>
+            <Button type="submit" disabled={saving}>{saving ? "保存中..." : "保存"}</Button>
+          </div>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+// 子组件
+

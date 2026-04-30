@@ -3,7 +3,7 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Search, Trash2, Edit2, ChevronLeft, ChevronRight, Plus, Download, BarChart3, TableIcon, ArrowDownFromLine, Sparkles, Upload, FileText } from "lucide-react";
+import { Search, Trash2, Edit2, ChevronLeft, ChevronRight, Plus, Download, BarChart3, TableIcon, ArrowDownFromLine, Sparkles, Upload, FileText, Loader2 } from "lucide-react";
 import {
   Table,
   TableBody,
@@ -117,7 +117,54 @@ export default function ReturnPage() {
   const [batchDeleting, setBatchDeleting] = useState(false);
   const [smartInputDefaultData, setSmartInputDefaultData] = useState<Record<string, string>>({});
   const [importing, setImporting] = useState(false);
+  const [analysisTimeType, setAnalysisTimeType] = useState("month");
+  const [analysisStartDate, setAnalysisStartDate] = useState("");
+  const [analysisEndDate, setAnalysisEndDate] = useState("");
+  const [analysisData, setAnalysisData] = useState<{ total: number; reasons: Array<{ reason: string; count: number; percentage: string }> } | null>(null);
+  const [analysisLoading, setAnalysisLoading] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  // 获取分析日期范围
+  const getAnalysisDateRange = (type: string) => {
+    const now = new Date();
+    let start = "", end = "";
+    if (type === "thisMonth") {
+      start = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-01`;
+      end = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+    } else if (type === "custom" && analysisStartDate && analysisEndDate) {
+      start = analysisStartDate;
+      end = analysisEndDate;
+    }
+    return { start, end };
+  };
+
+  // 获取分析数据
+  const fetchAnalysis = useCallback(async () => {
+    if (activeTab !== "analysis") return;
+    setAnalysisLoading(true);
+    try {
+      const range = getAnalysisDateRange(analysisTimeType);
+      const params = new URLSearchParams();
+      if (range.start) params.append("startDate", range.start);
+      if (range.end) params.append("endDate", range.end);
+
+      const res = await fetch(`/api/return/analytics?${params}`);
+      const data = await res.json();
+      if (data.success) {
+        setAnalysisData(data.data);
+      }
+    } catch (error) {
+      console.error("获取分析数据失败:", error);
+    } finally {
+      setAnalysisLoading(false);
+    }
+  }, [activeTab, analysisTimeType, analysisStartDate, analysisEndDate]);
+
+  useEffect(() => {
+    if (activeTab === "analysis") {
+      fetchAnalysis();
+    }
+  }, [activeTab, fetchAnalysis]);
 
   // 将 config.models 转换为 ModelSelect 需要的格式
   const modelOptions = config?.models?.map(item => ({
@@ -629,227 +676,6 @@ export default function ReturnPage() {
           </span>
         </div>
       </div>
-
-      {/* Tabs */}
-      <Tabs value={activeTab} onValueChange={setActiveTab} defaultValue="orders" className="px-6 pt-4">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-4">
-            <TabsList>
-              <TabsTrigger value="orders" className="flex items-center gap-2">
-                <TableIcon className="w-4 h-4" /> 订单列表
-              </TabsTrigger>
-            </TabsList>
-            
-            {/* 状态筛选 */}
-            <div className="flex items-center gap-2">
-              <span className="text-sm text-gray-500">状态:</span>
-              <div className="flex gap-1">
-                <Button
-                  variant={activeStatusTab === "all" ? "default" : "outline"}
-                  size="sm"
-                  onClick={() => setActiveStatusTab("all")}
-                  className={activeStatusTab === "all" ? "bg-blue-500" : ""}
-                >
-                  全部
-                </Button>
-                {refundStatuses.map((status) => {
-                  const count = orders.filter(o => o.refundStatus === status).length;
-                  return (
-                    <Button
-                      key={status}
-                      variant={activeStatusTab === status ? "default" : "outline"}
-                      size="sm"
-                      onClick={() => setActiveStatusTab(status)}
-                      className={activeStatusTab === status ? "bg-blue-500" : ""}
-                    >
-                      {status} ({count})
-                    </Button>
-                  );
-                })}
-              </div>
-            </div>
-          </div>
-          
-
-        </div>
-
-        <TabsContent value="orders" className="mt-4">
-          {/* Filters */}
-          <div className="bg-white border-b border-gray-200 px-6 py-4">
-            <div className="flex items-center justify-between gap-4 flex-wrap">
-              <div className="flex items-center gap-3 flex-1">
-                <div className="relative flex-1 max-w-md">
-                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
-                  <Input
-                    placeholder="搜索订单号、手机号、退回物流单号..."
-                    value={searchInput}
-                    onChange={(e) => setSearchInput(e.target.value)}
-                    onKeyDown={(e) => e.key === "Enter" && handleSearch()}
-                    className="pl-10 border-gray-300"
-                  />
-                </div>
-                <Button onClick={handleSearch} variant="outline" className="border-gray-300">
-                  搜索
-                </Button>
-              </div>
-              <div className="flex items-center gap-3 flex-wrap">
-                <select
-                  value={filters.platform || ""}
-                  onChange={(e) => { setFilters((p) => ({ ...p, platform: e.target.value })); setCurrentPage(1); }}
-                  className="border border-gray-300 rounded px-3 py-2 text-sm"
-                >
-                  <option value="">全部平台</option>
-                  {config?.platforms?.map((p) => <option key={p} value={p}>{p}</option>)}
-                </select>
-                <select
-                  value={filters.refundStatus || ""}
-                  onChange={(e) => { setFilters((p) => ({ ...p, refundStatus: e.target.value })); setCurrentPage(1); }}
-                  className="border border-gray-300 rounded px-3 py-2 text-sm"
-                >
-                  <option value="">全部状态</option>
-                  {refundStatuses.map((s) => <option key={s} value={s}>{s}</option>)}
-                </select>
-                <Button
-                  variant="ghost"
-                  onClick={() => { setFilters({}); setSearchInput(""); setCurrentPage(1); }}
-                  className="text-gray-500"
-                >
-                  清除筛选
-                </Button>
-                {selectedRows.size > 0 && (
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={handleBatchDelete}
-                    disabled={batchDeleting}
-                    className="text-red-600 hover:text-red-700 hover:bg-red-50 ml-2"
-                  >
-                    <Trash2 className="w-4 h-4 mr-1" />
-                    {batchDeleting ? "删除中..." : `批量删除(${selectedRows.size})`}
-                  </Button>
-                )}
-              </div>
-            </div>
-          </div>
-
-          {/* Table */}
-          <div className="p-6">
-            <div className="border border-gray-200 rounded-lg overflow-hidden">
-              <Table>
-                <TableHeader>
-                  <TableRow className="bg-gray-50">
-                    <TableHead className="w-10">
-                      <input type="checkbox" checked={paginatedOrders.length > 0 && selectedRows.size === paginatedOrders.length} onChange={handleSelectAll} className="rounded" />
-                    </TableHead>
-                    <TableHead className="w-12">#</TableHead>
-                    <TableHead>退款日期</TableHead>
-                    <TableHead>平台</TableHead>
-                    <TableHead>订单编号</TableHead>
-                    <TableHead>姓名</TableHead>
-                    <TableHead>电话</TableHead>
-                    <TableHead>地址</TableHead>
-                    <TableHead>退款金额</TableHead>
-                    <TableHead>售后类型</TableHead>
-                    <TableHead>售后原因</TableHead>
-                    <TableHead>备注</TableHead>
-                    <TableHead>退回物流单号</TableHead>
-                    <TableHead>到仓日期</TableHead>
-                    <TableHead>型号</TableHead>
-                    <TableHead>副品</TableHead>
-                    <TableHead>SN码</TableHead>
-                    <TableHead>退款状态</TableHead>
-                    <TableHead className="w-24">操作</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {paginatedOrders.length === 0 ? (
-                    <TableRow>
-                      <TableCell colSpan={18} className="text-center py-8 text-gray-500">
-                        {loading ? "加载中..." : "暂无数据"}
-                      </TableCell>
-                    </TableRow>
-                  ) : (
-                    paginatedOrders.map((order, index) => (
-                      <TableRow key={order.id} className={index % 2 === 1 ? "bg-gray-50/50" : ""}>
-                        <TableCell>
-                          <input type="checkbox" checked={selectedRows.has(order.id)} onChange={() => handleSelectRow(order.id)} className="rounded" />
-                        </TableCell>
-                        <TableCell>{(currentPage - 1) * pageSize + index + 1}</TableCell>
-                        <TableCell>{order.refundDate || "-"}</TableCell>
-                        <TableCell>{order.platform}</TableCell>
-                        <TableCell className="font-mono text-sm"><CopyableCell value={order.orderNo} /></TableCell>
-                        <TableCell><CopyableCell value={order.customerName} /></TableCell>
-                        <TableCell><CopyableCell value={order.phone} /></TableCell>
-                        <TableCell className="max-w-[150px] truncate"><CopyableCell value={order.address} /></TableCell>
-                        <TableCell className="text-orange-500 font-medium">¥{order.refundAmount}</TableCell>
-                        <TableCell>{order.afterSalesType || "-"}</TableCell>
-                        <TableCell className="max-w-[120px] truncate">{order.returnReason}</TableCell>
-                        <TableCell className="max-w-[100px] truncate text-gray-600 text-sm">{order.remark || "-"}</TableCell>
-                        <TableCell className="font-mono text-sm"><CopyableCell value={order.returnLogisticsNo} /></TableCell>
-                        <TableCell>{order.arrivalDate || "-"}</TableCell>
-                        <TableCell>{order.model}</TableCell>
-                        <TableCell>{order.defective || "-"}</TableCell>
-                        <TableCell className="font-mono">{order.snCode || "-"}</TableCell>
-                        <TableCell>
-                          <span className={`px-2 py-1 rounded text-xs ${
-                            order.refundStatus === "已完成" ? "bg-green-100 text-green-700" :
-                            order.refundStatus === "处理中" ? "bg-blue-100 text-blue-700" :
-                            order.refundStatus === "已拒绝" ? "bg-red-100 text-red-700" :
-                            "bg-gray-100 text-gray-700"
-                          }`}>
-                            {order.refundStatus}
-                          </span>
-                        </TableCell>
-                        <TableCell>
-                          <div className="flex gap-1">
-                            <button onClick={() => handleSmartInputFromOrder(order)} className="p-1 hover:bg-blue-100 rounded" title="基于此单智能录入">
-                              <Sparkles className="w-4 h-4 text-blue-600" />
-                            </button>
-                            <button onClick={() => { setEditOrder(order); setEditDialogOpen(true); }} className="p-1 hover:bg-gray-200 rounded">
-                              <Edit2 className="w-4 h-4 text-gray-600" />
-                            </button>
-                            <button onClick={() => handleDelete(order.id)} className="p-1 hover:bg-red-100 rounded">
-                              <Trash2 className="w-4 h-4 text-red-500" />
-                            </button>
-                          </div>
-                        </TableCell>
-                      </TableRow>
-                    ))
-                  )}
-                </TableBody>
-              </Table>
-            </div>
-
-            {/* Pagination */}
-            <div className="flex items-center justify-between mt-4 flex-wrap gap-3">
-              <div className="flex items-center gap-3">
-                <span className="text-sm text-gray-600">共 {orders.length} 条记录</span>
-                <select
-                  value={pageSize}
-                  onChange={(e) => { setPageSize(Number(e.target.value)); setCurrentPage(1); }}
-                  className="border border-gray-300 rounded px-2 py-1 text-sm"
-                >
-                  {PAGE_SIZE_OPTIONS.map((size) => (
-                    <option key={size} value={size}>
-                      {size}条/页
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div className="flex gap-2">
-                <Button variant="outline" size="sm" onClick={() => setCurrentPage((p) => Math.max(1, p - 1))} disabled={currentPage === 1}>
-                  <ChevronLeft className="w-4 h-4" /> 上一页
-                </Button>
-                <span className="px-3 py-2 text-sm">第 {currentPage}/{totalPages} 页</span>
-                <Button variant="outline" size="sm" onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))} disabled={currentPage === totalPages}>
-                  下一页 <ChevronRight className="w-4 h-4" />
-                </Button>
-              </div>
-            </div>
-          </div>
-        </TabsContent>
-
-      </Tabs>
 
       {/* Dialogs */}
       <ReturnOrderDialog
