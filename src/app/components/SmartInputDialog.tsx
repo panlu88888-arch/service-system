@@ -24,13 +24,15 @@ interface SmartInputDialogProps {
   onOpenChange: (open: boolean) => void;
   onSuccess: (data?: Record<string, string>) => void;
   mode?: "direct" | "return"; // direct: 直接保存到售后订单, return: 仅返回数据
+  autoApply?: boolean; // 是否识别后自动应用数据（无需点击应用按钮）
 }
 
 export default function SmartInputDialog({ 
   open, 
   onOpenChange, 
   onSuccess, 
-  mode = "direct" 
+  mode = "direct",
+  autoApply = false
 }: SmartInputDialogProps) {
   const { config } = useConfig();
   const [activeTab, setActiveTab] = useState("text");
@@ -169,6 +171,14 @@ export default function SmartInputDialog({
           setExtractedData({ _raw: data.data });
         } else {
           setExtractedData(data.data || {});
+        }
+        // autoApply 模式：识别成功后自动应用数据
+        if (autoApply && data.data && Object.keys(data.data).length > 0) {
+          onSuccess(data.data);
+          onOpenChange(false);
+          setTextInput("");
+          setImageUrl("");
+          setExtractedData({});
         }
       } else {
         alert(data.error || "识别失败");

@@ -1107,13 +1107,12 @@ export default function ReturnPage() {
         open={smartInputOpen}
         onOpenChange={setSmartInputOpen}
         mode="return"
+        autoApply={true}
         onSuccess={(data) => {
           if (data && Object.keys(data).length > 0) {
-            // 将识别的数据填充到表单
             setImportData(data);
             setAddDialogOpen(true);
           }
-          setSmartInputOpen(false);
         }}
       />
     </div>
