@@ -21,7 +21,7 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { ImportFromAfterSalesDialog } from "@/components/ui/import-from-after-sales-dialog";
-import SmartInputDialog from "@/components/ui/smart-input-dialog";
+
 import { CopyableCell } from "@/components/ui/copyable-cell";
 import { ReasonSelect } from "@/components/ui/reason-select";
 import { ModelSelect } from "@/components/ui/model-select";
@@ -137,9 +137,7 @@ export default function ReturnPage() {
   const [customRange, setCustomRange] = useState({ start: "", end: "" });
   const [importDialogOpen, setImportDialogOpen] = useState(false);
   const [importData, setImportData] = useState<Record<string, string> | null>(null);
-  const [smartInputOpen, setSmartInputOpen] = useState(false);
   const [batchDeleting, setBatchDeleting] = useState(false);
-  const [smartInputDefaultData, setSmartInputDefaultData] = useState<Record<string, string>>({});
   const [importing, setImporting] = useState(false);
   const [analysisTimeType, setAnalysisTimeType] = useState("month");
   const [analysisStartDate, setAnalysisStartDate] = useState("");
@@ -300,25 +298,6 @@ export default function ReturnPage() {
       afterSalesType: data.afterSalesType || "退货",
     });
     setAddDialogOpen(true);
-  };
-
-  // 基于已有订单打开智能录入
-  const handleSmartInputFromOrder = (order: ReturnOrder) => {
-    setSmartInputDefaultData({
-      date: order.date,
-      platform: order.platform,
-      orderNo: order.orderNo,
-      customerName: order.customerName,
-      phone: order.phone,
-      address: order.address,
-      price: order.price,
-      returnReason: order.returnReason || order.afterSalesReason || "",
-      model: order.model,
-      defective: order.defective || "",
-      afterSalesType: order.afterSalesType,
-      specialNote: order.specialNote,
-    });
-    setSmartInputOpen(true);
   };
 
   // 批量导入
@@ -614,14 +593,6 @@ export default function ReturnPage() {
                 </>
               )}
             </Button>
-            <Button
-              variant="outline"
-              className="bg-white/20 border-white/30 text-white hover:bg-white/30"
-              onClick={() => window.open('/退货订单导入模板.xlsx', '_blank')}
-              title="下载导入模板"
-            >
-              <FileText className="w-4 h-4 mr-1" /> 模板
-            </Button>
             <input
               type="file"
               ref={fileInputRef}
@@ -635,13 +606,6 @@ export default function ReturnPage() {
               onClick={() => setImportDialogOpen(true)}
             >
               <ArrowDownFromLine className="w-4 h-4 mr-1" /> 从售后导入
-            </Button>
-            <Button
-              variant="outline"
-              className="bg-white/20 border-white/30 text-white hover:bg-white/30"
-              onClick={() => setSmartInputOpen(true)}
-            >
-              <Sparkles className="w-4 h-4 mr-1" /> 智能录入
             </Button>
             <Button
               variant="outline"
@@ -1125,17 +1089,6 @@ export default function ReturnPage() {
         onOpenChange={setImportDialogOpen}
         onImport={handleImportFromAfterSales}
       />
-      {/* 智能录入对话框 */}
-      <SmartInputDialog
-        open={smartInputOpen}
-        onOpenChange={setSmartInputOpen}
-        onSuccess={handleSmartInputSuccess}
-        apiEndpoint="/api/return/smart-input"
-        title="退货订单智能录入"
-        successButtonText="保存订单"
-        defaultData={smartInputDefaultData}
-        excludeFields={["price", "returnReason", "deliveryNo", "deliveryDate"]}
-      />
     </div>
   );
 }
@@ -1260,7 +1213,9 @@ function ReturnOrderDialog({ open, onOpenChange, order, onSuccess, initialData }
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-2xl max-h-[80vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>{order ? "编辑退货订单" : "新增退货订单"}</DialogTitle>
+          <div className="flex items-center justify-between">
+            <DialogTitle>{order ? "编辑退货订单" : "新增退货订单"}</DialogTitle>
+          </div>
         </DialogHeader>
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="grid grid-cols-3 gap-4">
@@ -1535,9 +1490,9 @@ function AddReturnDialog({ open, onOpenChange, onSuccess, initialData }: {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
-        <DialogHeader>
-          <DialogTitle>{initialData?.id ? "编辑订单" : "新增退货订单"}</DialogTitle>
-        </DialogHeader>
+        <div className="px-6 py-4 border-b">
+          <DialogTitle className="text-lg font-semibold">{initialData?.id ? "编辑订单" : "新增退货订单"}</DialogTitle>
+        </div>
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="grid grid-cols-3 gap-4">
             <div>
