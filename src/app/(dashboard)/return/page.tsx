@@ -19,6 +19,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { ImportFromAfterSalesDialog } from "@/components/ui/import-from-after-sales-dialog";
 import SmartInputDialog from "@/components/ui/smart-input-dialog";
 import { CopyableCell } from "@/components/ui/copyable-cell";
@@ -26,6 +27,28 @@ import { ReasonSelect } from "@/components/ui/reason-select";
 import { ModelSelect } from "@/components/ui/model-select";
 import { useConfig } from "@/contexts/config-context";
 import { AfterSalesOrder } from "@/types";
+
+// 列定义
+const ALL_COLUMNS = [
+  { key: "refundDate", label: "退款日期", default: true },
+  { key: "platform", label: "平台", default: true },
+  { key: "orderNo", label: "订单编号", default: true },
+  { key: "customerName", label: "客户姓名", default: true },
+  { key: "phone", label: "电话", default: true },
+  { key: "address", label: "地址", default: false },
+  { key: "refundAmount", label: "退款金额", default: false },
+  { key: "afterSalesType", label: "售后类型", default: false },
+  { key: "returnReason", label: "售后原因", default: false },
+  { key: "remark", label: "备注", default: false },
+  { key: "returnLogisticsNo", label: "退回物流单号", default: false },
+  { key: "arrivalDate", label: "到仓日期", default: false },
+  { key: "model", label: "型号", default: false },
+  { key: "snCode", label: "SN码", default: false },
+  { key: "defective", label: "副品", default: false },
+  { key: "refundStatus", label: "退款状态", default: false },
+] as const;
+
+type ColumnKey = typeof ALL_COLUMNS[number]["key"];
 
 // 默认每页条数
 const DEFAULT_PAGE_SIZE = 20;
@@ -122,6 +145,43 @@ export default function ReturnPage() {
   const [analysisEndDate, setAnalysisEndDate] = useState("");
   const [analysisData, setAnalysisData] = useState<{ total: number; reasons: Array<{ reason: string; count: number; percentage: string }> } | null>(null);
   const [analysisLoading, setAnalysisLoading] = useState(false);
+  const [columnSelectorOpen, setColumnSelectorOpen] = useState(false);
+  
+  // 列可见性状态 - 默认全部显示
+  const [visibleColumns, setVisibleColumns] = useState<Set<string>>(() => {
+    if (typeof window !== "undefined") {
+      const saved = localStorage.getItem("return_columns");
+      if (saved) {
+        return new Set(JSON.parse(saved));
+      }
+    }
+    return new Set(ALL_COLUMNS.filter(c => c.default).map(c => c.key));
+  });
+
+  // 保存列配置到 localStorage
+  const saveColumnConfig = (columns: Set<string>) => {
+    localStorage.setItem("return_columns", JSON.stringify([...columns]));
+    setVisibleColumns(columns);
+  };
+
+  // 切换列可见性
+  const toggleColumn = (key: string) => {
+    const newColumns = new Set(visibleColumns);
+    if (newColumns.has(key)) {
+      if (newColumns.size > 1) { // 至少保留一列
+        newColumns.delete(key);
+      }
+    } else {
+      newColumns.add(key);
+    }
+    saveColumnConfig(newColumns);
+  };
+
+  // 显示全部列
+  const showAllColumns = () => {
+    saveColumnConfig(new Set(ALL_COLUMNS.map(c => c.key)));
+  };
+
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   // 获取分析日期范围
@@ -587,6 +647,42 @@ export default function ReturnPage() {
             >
               <Plus className="w-4 h-4 mr-1" /> 新增订单
             </Button>
+            <Popover open={columnSelectorOpen} onOpenChange={setColumnSelectorOpen}>
+              <PopoverTrigger asChild>
+                <Button
+                  variant="outline"
+                  className="bg-white/20 border-white/30 text-white hover:bg-white/30"
+                >
+                  <TableIcon className="w-4 h-4 mr-1" /> 显示指标
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent className="w-80 p-4" align="end">
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between">
+                    <h3 className="font-medium">选择显示列</h3>
+                    <Button variant="ghost" size="sm" onClick={showAllColumns} className="text-xs h-6">
+                      显示全部
+                    </Button>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    {ALL_COLUMNS.map((col) => (
+                      <label
+                        key={col.key}
+                        className="flex items-center gap-2 text-sm cursor-pointer hover:bg-gray-50 px-2 py-1 rounded"
+                      >
+                        <input
+                          type="checkbox"
+                          checked={visibleColumns.has(col.key)}
+                          onChange={() => toggleColumn(col.key)}
+                          className="rounded"
+                        />
+                        <span className="truncate">{col.label}</span>
+                      </label>
+                    ))}
+                  </div>
+                </div>
+              </PopoverContent>
+            </Popover>
           </div>
         </div>
       </div>
@@ -777,7 +873,7 @@ export default function ReturnPage() {
               <table className="w-full">
                 <thead className="bg-gray-100 border-b border-gray-200">
                   <tr>
-                    <th className="px-4 py-3 text-left text-sm font-medium text-gray-600">
+                    <th className="px-4 py-3 text-left text-sm font-medium text-gray-600 w-10">
                       <input
                         type="checkbox"
                         checked={paginatedOrders.length > 0 && selectedRows.size === paginatedOrders.length}
@@ -785,42 +881,43 @@ export default function ReturnPage() {
                         className="rounded"
                       />
                     </th>
-                    <th className="px-4 py-3 text-left text-sm font-medium text-gray-600">退款日期</th>
-                    <th className="px-4 py-3 text-left text-sm font-medium text-gray-600">平台</th>
-                    <th className="px-4 py-3 text-left text-sm font-medium text-gray-600">订单编号</th>
-                    <th className="px-4 py-3 text-left text-sm font-medium text-gray-600">客户姓名</th>
-                    <th className="px-4 py-3 text-left text-sm font-medium text-gray-600">电话</th>
-                    <th className="px-4 py-3 text-left text-sm font-medium text-gray-600">地址</th>
-                    <th className="px-4 py-3 text-left text-sm font-medium text-gray-600">退款金额</th>
-                    <th className="px-4 py-3 text-left text-sm font-medium text-gray-600">售后类型</th>
-                    <th className="px-4 py-3 text-left text-sm font-medium text-gray-600">售后原因</th>
-                    <th className="px-4 py-3 text-left text-sm font-medium text-gray-600">备注</th>
-                    <th className="px-4 py-3 text-left text-sm font-medium text-gray-600">退回物流单号</th>
-                    <th className="px-4 py-3 text-left text-sm font-medium text-gray-600">到仓日期</th>
-                    <th className="px-4 py-3 text-left text-sm font-medium text-gray-600">型号</th>
-                    <th className="px-4 py-3 text-left text-sm font-medium text-gray-600">SN码</th>
-                    <th className="px-4 py-3 text-left text-sm font-medium text-gray-600">退款状态</th>
-                    <th className="px-4 py-3 text-left text-sm font-medium text-gray-600">操作</th>
+                    {visibleColumns.has("refundDate") && <th className="px-4 py-3 text-left text-sm font-medium text-gray-600">退款日期</th>}
+                    {visibleColumns.has("platform") && <th className="px-4 py-3 text-left text-sm font-medium text-gray-600">平台</th>}
+                    {visibleColumns.has("orderNo") && <th className="px-4 py-3 text-left text-sm font-medium text-gray-600">订单编号</th>}
+                    {visibleColumns.has("customerName") && <th className="px-4 py-3 text-left text-sm font-medium text-gray-600">客户姓名</th>}
+                    {visibleColumns.has("phone") && <th className="px-4 py-3 text-left text-sm font-medium text-gray-600">电话</th>}
+                    {visibleColumns.has("address") && <th className="px-4 py-3 text-left text-sm font-medium text-gray-600">地址</th>}
+                    {visibleColumns.has("refundAmount") && <th className="px-4 py-3 text-left text-sm font-medium text-gray-600">退款金额</th>}
+                    {visibleColumns.has("afterSalesType") && <th className="px-4 py-3 text-left text-sm font-medium text-gray-600">售后类型</th>}
+                    {visibleColumns.has("returnReason") && <th className="px-4 py-3 text-left text-sm font-medium text-gray-600">售后原因</th>}
+                    {visibleColumns.has("remark") && <th className="px-4 py-3 text-left text-sm font-medium text-gray-600">备注</th>}
+                    {visibleColumns.has("returnLogisticsNo") && <th className="px-4 py-3 text-left text-sm font-medium text-gray-600">退回物流单号</th>}
+                    {visibleColumns.has("arrivalDate") && <th className="px-4 py-3 text-left text-sm font-medium text-gray-600">到仓日期</th>}
+                    {visibleColumns.has("model") && <th className="px-4 py-3 text-left text-sm font-medium text-gray-600">型号</th>}
+                    {visibleColumns.has("snCode") && <th className="px-4 py-3 text-left text-sm font-medium text-gray-600">SN码</th>}
+                    {visibleColumns.has("defective") && <th className="px-4 py-3 text-left text-sm font-medium text-gray-600">副品</th>}
+                    {visibleColumns.has("refundStatus") && <th className="px-4 py-3 text-left text-sm font-medium text-gray-600">退款状态</th>}
+                    <th className="px-4 py-3 text-left text-sm font-medium text-gray-600 w-20">操作</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-100">
                   {loading ? (
                     <tr>
-                      <td colSpan={18} className="px-4 py-12 text-center text-gray-500">
+                      <td colSpan={visibleColumns.size + 2} className="px-4 py-12 text-center text-gray-500">
                         <Loader2 className="w-8 h-8 animate-spin mx-auto" />
                         <span className="ml-2">加载中...</span>
                       </td>
                     </tr>
                   ) : paginatedOrders.length === 0 ? (
                     <tr>
-                      <td colSpan={18} className="px-4 py-12 text-center text-gray-500">
+                      <td colSpan={visibleColumns.size + 2} className="px-4 py-12 text-center text-gray-500">
                         暂无数据
                       </td>
                     </tr>
                   ) : (
                     paginatedOrders.map((order) => (
                       <tr key={order.id} className="hover:bg-gray-50">
-                        <td className="px-4 py-3">
+                        <td className="px-4 py-3 w-10">
                           <input
                             type="checkbox"
                             checked={selectedRows.has(order.id)}
@@ -828,31 +925,22 @@ export default function ReturnPage() {
                             className="rounded"
                           />
                         </td>
-                        <td className="px-4 py-3 text-sm text-gray-700">{order.refundDate || order.date}</td>
-                        <td className="px-4 py-3 text-sm text-gray-700">{order.platform}</td>
-                        <td className="px-4 py-3 text-sm">
-                          <CopyableCell value={order.orderNo} />
-                        </td>
-                        <td className="px-4 py-3 text-sm text-gray-700">{order.customerName}</td>
-                        <td className="px-4 py-3 text-sm">
-                          <CopyableCell value={order.phone} />
-                        </td>
-                        <td className="px-4 py-3 text-sm text-gray-500 max-w-[200px] truncate">{order.address}</td>
-                        <td className="px-4 py-3 text-sm text-red-600 font-medium">
-                          {order.refundAmount ? `¥${order.refundAmount}` : "-"}
-                        </td>
-                        <td className="px-4 py-3 text-sm text-gray-700">{order.afterSalesType || order.returnReason}</td>
-                        <td className="px-4 py-3 text-sm text-gray-700">{order.returnReason}</td>
-                        <td className="px-4 py-3 text-sm text-gray-500 max-w-[120px] truncate" title={order.remark}>{order.remark || "-"}</td>
-                        <td className="px-4 py-3 text-sm">
-                          <CopyableCell value={order.returnLogisticsNo || "-"} />
-                        </td>
-                        <td className="px-4 py-3 text-sm text-gray-700">{order.arrivalDate || "-"}</td>
-                        <td className="px-4 py-3 text-sm text-gray-700">{order.model || "-"}</td>
-                        <td className="px-4 py-3 text-sm">
-                          <CopyableCell value={order.snCode || "-"} />
-                        </td>
-                        <td className="px-4 py-3 text-sm">
+                        {visibleColumns.has("refundDate") && <td className="px-4 py-3 text-sm text-gray-700">{order.refundDate || order.date}</td>}
+                        {visibleColumns.has("platform") && <td className="px-4 py-3 text-sm text-gray-700">{order.platform}</td>}
+                        {visibleColumns.has("orderNo") && <td className="px-4 py-3 text-sm"><CopyableCell value={order.orderNo} /></td>}
+                        {visibleColumns.has("customerName") && <td className="px-4 py-3 text-sm text-gray-700">{order.customerName}</td>}
+                        {visibleColumns.has("phone") && <td className="px-4 py-3 text-sm"><CopyableCell value={order.phone} /></td>}
+                        {visibleColumns.has("address") && <td className="px-4 py-3 text-sm text-gray-500 max-w-[200px] truncate">{order.address}</td>}
+                        {visibleColumns.has("refundAmount") && <td className="px-4 py-3 text-sm text-red-600 font-medium">{order.refundAmount ? `¥${order.refundAmount}` : "-"}</td>}
+                        {visibleColumns.has("afterSalesType") && <td className="px-4 py-3 text-sm text-gray-700">{order.afterSalesType || order.returnReason}</td>}
+                        {visibleColumns.has("returnReason") && <td className="px-4 py-3 text-sm text-gray-700">{order.returnReason}</td>}
+                        {visibleColumns.has("remark") && <td className="px-4 py-3 text-sm text-gray-500 max-w-[120px] truncate" title={order.remark}>{order.remark || "-"}</td>}
+                        {visibleColumns.has("returnLogisticsNo") && <td className="px-4 py-3 text-sm"><CopyableCell value={order.returnLogisticsNo || "-"} /></td>}
+                        {visibleColumns.has("arrivalDate") && <td className="px-4 py-3 text-sm text-gray-700">{order.arrivalDate || "-"}</td>}
+                        {visibleColumns.has("model") && <td className="px-4 py-3 text-sm text-gray-700">{order.model || "-"}</td>}
+                        {visibleColumns.has("snCode") && <td className="px-4 py-3 text-sm"><CopyableCell value={order.snCode || "-"} /></td>}
+                        {visibleColumns.has("defective") && <td className="px-4 py-3 text-sm text-gray-700">{order.defective || "-"}</td>}
+                        {visibleColumns.has("refundStatus") && <td className="px-4 py-3 text-sm">
                           <span className={`px-2 py-1 rounded-full text-xs font-medium ${
                             order.refundStatus === "已完成" ? "bg-green-100 text-green-700" :
                             order.refundStatus === "处理中" ? "bg-blue-100 text-blue-700" :
@@ -861,8 +949,8 @@ export default function ReturnPage() {
                           }`}>
                             {order.refundStatus}
                           </span>
-                        </td>
-                        <td className="px-4 py-3">
+                        </td>}
+                        <td className="px-4 py-3 w-20">
                           <div className="flex items-center gap-2">
                             <Button
                               variant="ghost"
