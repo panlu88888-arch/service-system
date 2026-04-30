@@ -1094,7 +1094,7 @@ function ReplaceOrderDialog({ open, onOpenChange, order, onSuccess, initialData 
               <select
                 value={formData.platform || ""}
                 onChange={(e) => setFormData({ ...formData, platform: e.target.value })}
-                className="w-full border border-gray-300 rounded px-3 py-2"
+                className="w-full border border-gray-300 rounded px-3 py-2 text-sm"
                 required
               >
                 <option value="">请选择</option>
@@ -1172,7 +1172,7 @@ function ReplaceOrderDialog({ open, onOpenChange, order, onSuccess, initialData 
               <select
                 value={formData.afterSalesType || ""}
                 onChange={(e) => setFormData({ ...formData, afterSalesType: e.target.value })}
-                className="w-full border border-gray-300 rounded px-3 py-2"
+                className="w-full border border-gray-300 rounded px-3 py-2 text-sm"
                 required
               >
                 <option value="">请选择</option>

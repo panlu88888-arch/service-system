@@ -99,14 +99,14 @@ export function ModelSelect({
             }}
             onFocus={() => setIsOpen(true)}
             placeholder={value || placeholder}
-            className="pl-8 h-9 text-sm"
+            className="pl-8 h-10 text-sm"
           />
         </div>
         {value && (
           <button
             type="button"
             onClick={handleClear}
-            className="px-2 text-gray-500 hover:text-gray-700 h-9 flex items-center"
+            className="px-2 text-gray-500 hover:text-gray-700 h-10 flex items-center"
           >
             <X className="w-4 h-4" />
           </button>
