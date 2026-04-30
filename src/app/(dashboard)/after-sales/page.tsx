@@ -261,7 +261,7 @@ export default function AfterSalesPage() {
     if (file?.type.startsWith("image/")) await handleSmartInputImageFile(file);
   };
 
-  // 智能识别处理
+  // 智能识别处理 - 直接设置表单数据
   const handleSmartInput = async () => {
     if (!smartInputText.trim() && !smartInputImage.trim()) {
       alert("请输入订单文本或上传图片");
@@ -276,12 +276,11 @@ export default function AfterSalesPage() {
       });
       const data = await res.json();
       if (data.success && data.data) {
-        setAddOrderDefaultData(data.data);
-        setAddOrderOpen(true);
+        // 直接在弹窗内设置表单数据
+        setAddOrderDefaultData(prev => ({ ...prev, ...data.data }));
         setSmartInputText("");
         setSmartInputImage("");
         setSmartInputLocalImage("");
-        setSmartInputOpen(false);
       } else {
         alert(data.error || "识别失败");
       }

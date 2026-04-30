@@ -4,7 +4,7 @@ import { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { Search, Trash2, Edit2, ChevronLeft, ChevronRight, Plus, Download, Upload, ArrowDownFromLine, Sparkles, TableIcon, BarChart3, ScanLine, Clipboard, X } from "lucide-react";
+import { Search, Trash2, Edit2, ChevronLeft, ChevronRight, Plus, Download, Upload, ArrowDownFromLine, Sparkles, TableIcon, BarChart3, ScanLine, Clipboard, X, Image as ImageIcon } from "lucide-react";
 import {
   Table,
   TableBody,
@@ -898,6 +898,43 @@ function ReplaceOrderDialog({ open, onOpenChange, order, onSuccess, initialData 
   const [smartInputImage, setSmartInputImage] = useState("");
   const [smartInputLoading, setSmartInputLoading] = useState(false);
   const [smartInputOpen, setSmartInputOpen] = useState(false);
+  const [isDragging, setIsDragging] = useState(false);
+  const smartInputFileRef = useRef<HTMLInputElement>(null);
+
+  // 粘贴图片处理
+  useEffect(() => {
+    const handlePaste = (e: ClipboardEvent) => {
+      const items = e.clipboardData?.items;
+      if (!items) return;
+      for (const item of items) {
+        if (item.type.startsWith("image/")) {
+          const file = item.getAsFile();
+          if (file) {
+            const reader = new FileReader();
+            reader.onload = (ev) => setSmartInputImage(ev.target?.result as string);
+            reader.readAsDataURL(file);
+          }
+          break;
+        }
+      }
+    };
+    if (open) {
+      document.addEventListener("paste", handlePaste);
+    }
+    return () => document.removeEventListener("paste", handlePaste);
+  }, [open]);
+
+  // 拖拽处理
+  const handleDrop = (e: React.DragEvent) => {
+    e.preventDefault();
+    setIsDragging(false);
+    const file = e.dataTransfer.files[0];
+    if (file && file.type.startsWith("image/")) {
+      const reader = new FileReader();
+      reader.onload = (ev) => setSmartInputImage(ev.target?.result as string);
+      reader.readAsDataURL(file);
+    }
+  };
 
   // 将 config.afterSalesReasons 转换为 ReasonSelect 需要的格式
   const reasonOptions = config?.afterSalesReasons?.map(item => ({
@@ -1016,22 +1053,32 @@ function ReplaceOrderDialog({ open, onOpenChange, order, onSuccess, initialData 
           <DialogTitle>{order ? "编辑补寄换货订单" : "新增补寄换货订单"}</DialogTitle>
         </DialogHeader>
         {/* 智能识别输入区域 */}
-        <div className="border rounded-lg p-4 bg-gradient-to-r from-blue-50 to-indigo-50">
+        <div
+          className={`border-2 border-dashed rounded-lg p-4 transition-colors ${
+            isDragging ? "border-blue-500 bg-blue-50" : "border-blue-200 bg-gradient-to-r from-blue-50 to-indigo-50"
+          }`}
+          onDragOver={(e) => { e.preventDefault(); setIsDragging(true); }}
+          onDragLeave={() => setIsDragging(false)}
+          onDrop={handleDrop}
+        >
           <div className="flex items-center gap-2 mb-3">
             <ScanLine className="w-5 h-5 text-blue-600" />
             <span className="font-medium text-blue-900">智能识别</span>
+            <span className="text-xs text-blue-500 ml-auto">支持粘贴截图 (Ctrl+V)</span>
           </div>
           <div className="space-y-2">
             <Textarea
-              placeholder="粘贴订单文本（支持文字和图片URL）"
+              placeholder="粘贴订单文本或图片URL"
               value={smartInputText}
               onChange={(e) => setSmartInputText(e.target.value)}
               className="min-h-[60px] bg-white"
             />
             <div className="flex items-center gap-2">
-              <Input
+              <input
+                ref={smartInputFileRef}
                 type="file"
                 accept="image/*"
+                className="hidden"
                 onChange={(e) => {
                   const file = e.target.files?.[0];
                   if (file) {
@@ -1039,9 +1086,19 @@ function ReplaceOrderDialog({ open, onOpenChange, order, onSuccess, initialData 
                     reader.onload = (ev) => setSmartInputImage(ev.target?.result as string);
                     reader.readAsDataURL(file);
                   }
+                  e.target.value = "";
                 }}
-                className="flex-1"
               />
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => smartInputFileRef.current?.click()}
+                className="flex-shrink-0"
+              >
+                <ImageIcon className="w-4 h-4 mr-1" />
+                上传图片
+              </Button>
               <Button type="button" onClick={handleSmartInput} disabled={smartInputLoading}>
                 {smartInputLoading ? "识别中..." : "开始识别"}
               </Button>
@@ -1052,7 +1109,7 @@ function ReplaceOrderDialog({ open, onOpenChange, order, onSuccess, initialData 
                 <button
                   type="button"
                   onClick={() => setSmartInputImage("")}
-                  className="absolute -top-2 -right-2 w-5 h-5 bg-red-500 text-white rounded-full text-xs"
+                  className="absolute -top-2 -right-2 w-5 h-5 bg-red-500 text-white rounded-full text-xs flex items-center justify-center"
                 >
                   ×
                 </button>
