@@ -43,8 +43,8 @@ export default function LoginPage() {
         return;
       }
 
-      // Save user info to localStorage
-      localStorage.setItem("user", JSON.stringify(data.user));
+      // Save user info to localStorage (API returns { success, data: { user, token } })
+      localStorage.setItem("user", JSON.stringify(data.data.user));
       
       // Redirect to dashboard
       router.push("/");
