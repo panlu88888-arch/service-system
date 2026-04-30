@@ -120,11 +120,11 @@ function normalizeRecord(record: Record<string, unknown>): Record<string, string
     if (typeof value === 'number') {
       if (isDateField) {
         // Excel 日期序列号转换为日期字符串
-        // Excel 日期从 1900-01-01 开始，但存在闰年 bug（1900年被错误视为闰年）
-        // 正确公式：1900-01-01 + (序列号 - 2) 天
-        const excelEpoch = new Date('1900-01-01');
-        excelEpoch.setDate(excelEpoch.getDate() + value - 2);
-        v = excelEpoch.toISOString().split('T')[0];
+        // Excel 日期从 1900-01-01 开始（序列号 1），存在闰年 bug
+        // 正确公式：Unix 时间戳 = (Excel序列号 - 25569) * 86400 * 1000
+        const timestamp = (value - 25569) * 86400 * 1000;
+        const date = new Date(timestamp);
+        v = date.toISOString().split('T')[0];
       } else {
         // 数字类型的金额等直接转字符串
         v = value.toString();
