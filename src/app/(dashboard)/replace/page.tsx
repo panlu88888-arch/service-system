@@ -23,12 +23,19 @@ import { ImportFromAfterSalesDialog } from "@/components/ui/import-from-after-sa
 import { CopyableCell } from "@/components/ui/copyable-cell";
 import { ReasonSelect } from "@/components/ui/reason-select";
 import { ModelSelect } from "@/components/ui/model-select";
+import { DefectiveSelect } from "@/components/ui/defective-select";
 import { useConfig } from "@/contexts/config-context";
 import { AfterSalesOrder } from "@/types";
 
 // 默认每页条数
 const DEFAULT_PAGE_SIZE = 20;
 const PAGE_SIZE_OPTIONS = [20, 50, 100];
+
+// 副品选项
+const defectiveOptions = [
+  { label: "否", value: "否" },
+  { label: "是", value: "是" },
+];
 
 // 时间工具函数
 const getDateRange = (type: string) => {
@@ -812,6 +819,7 @@ function ReplaceOrderDialog({ open, onOpenChange, order, onSuccess, initialData 
         address: order.address,
         price: order.price,
         model: order.model,
+        defective: order.defective,
         afterSalesType: order.afterSalesType,
         afterSalesReason: order.afterSalesReason,
         deliveryNo: order.deliveryNo,
@@ -830,6 +838,7 @@ function ReplaceOrderDialog({ open, onOpenChange, order, onSuccess, initialData 
         address: initialData.address || "",
         price: initialData.price || "",
         model: initialData.model || "",
+        defective: initialData.defective || "",
         afterSalesType: initialData.afterSalesType || "换货",
         afterSalesReason: initialData.afterSalesReason || "",
         deliveryNo: "",
@@ -838,7 +847,11 @@ function ReplaceOrderDialog({ open, onOpenChange, order, onSuccess, initialData 
         recorder: initialData.recorder || "",
       });
     } else {
-      setFormData({ date: new Date().toISOString().split("T")[0], afterSalesType: "换货" });
+      setFormData({ 
+        date: new Date().toISOString().split("T")[0], 
+        afterSalesType: "换货",
+        defective: "",
+      });
     }
   }, [order, initialData, open]);
 
@@ -1124,7 +1137,10 @@ function ReplaceOrderDialog({ open, onOpenChange, order, onSuccess, initialData 
                 className="w-full border border-gray-300 rounded px-3 py-2"
                 required
               >
-                {config?.afterSalesTypes?.map((t) => <option key={t} value={t}>{t}</option>)}
+                <option value="">请选择</option>
+                {(config?.afterSalesTypes || ["退款", "换货", "维修", "拒收退回"]).map((t) => (
+                  <option key={t} value={t}>{t}</option>
+                ))}
               </select>
             </div>
             <div>
@@ -1169,6 +1185,15 @@ function ReplaceOrderDialog({ open, onOpenChange, order, onSuccess, initialData 
               onChange={(val) => setFormData({ ...formData, afterSalesReason: val })}
               options={reasonOptions}
               placeholder="选择或输入售后原因"
+            />
+          </div>
+          <div>
+            <label className="text-sm font-medium text-gray-700">副品</label>
+            <DefectiveSelect
+              value={formData.defective || ""}
+              onChange={(val) => setFormData({ ...formData, defective: val })}
+              options={defectiveOptions}
+              placeholder="选择副品"
             />
           </div>
           <div>
