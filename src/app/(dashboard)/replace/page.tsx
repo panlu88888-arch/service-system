@@ -1109,6 +1109,20 @@ function ReplaceOrderDialog({ open, onOpenChange, order, onSuccess, initialData 
                 required
               />
             </div>
+          </div>
+
+          {/* 型号 - 单独一行，跨越整行以便下拉显示 */}
+          <div>
+            <label className="text-sm font-medium text-gray-700">型号</label>
+            <ModelSelect
+              value={formData.model || ""}
+              onChange={(val) => setFormData({ ...formData, model: val })}
+              options={modelOptions}
+              placeholder="选择型号"
+            />
+          </div>
+
+          <div className="grid grid-cols-3 gap-4">
             <div>
               <label className="text-sm font-medium text-gray-700">姓名</label>
               <Input
@@ -1141,15 +1155,8 @@ function ReplaceOrderDialog({ open, onOpenChange, order, onSuccess, initialData 
                 ))}
               </select>
             </div>
-            <div>
-              <label className="text-sm font-medium text-gray-700">型号</label>
-              <ModelSelect
-                value={formData.model || ""}
-                onChange={(val) => setFormData({ ...formData, model: val })}
-                options={modelOptions}
-                placeholder="选择型号"
-              />
-            </div>
+          </div>
+          <div className="grid grid-cols-3 gap-4">
             <div>
               <label className="text-sm font-medium text-gray-700">寄出快递单号</label>
               <Input
@@ -1164,6 +1171,15 @@ function ReplaceOrderDialog({ open, onOpenChange, order, onSuccess, initialData 
                 type="date"
                 value={formData.deliveryDate || ""}
                 onChange={(e) => setFormData({ ...formData, deliveryDate: e.target.value })}
+              />
+            </div>
+            <div>
+              <label className="text-sm font-medium text-gray-700">副品</label>
+              <DefectiveSelect
+                value={formData.defective || ""}
+                onChange={(val) => setFormData({ ...formData, defective: val })}
+                options={defectiveOptions}
+                placeholder="选择副品"
               />
             </div>
           </div>
@@ -1183,15 +1199,6 @@ function ReplaceOrderDialog({ open, onOpenChange, order, onSuccess, initialData 
               onChange={(val) => setFormData({ ...formData, afterSalesReason: val })}
               options={reasonOptions}
               placeholder="选择或输入售后原因"
-            />
-          </div>
-          <div>
-            <label className="text-sm font-medium text-gray-700">副品</label>
-            <DefectiveSelect
-              value={formData.defective || ""}
-              onChange={(val) => setFormData({ ...formData, defective: val })}
-              options={defectiveOptions}
-              placeholder="选择副品"
             />
           </div>
           <div>
