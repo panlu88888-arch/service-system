@@ -39,9 +39,16 @@ export async function PUT(
 
   const body = await request.json();
 
+  // Convert camelCase to snake_case for storage
+  const updates: Record<string, unknown> = { updated_at: new Date().toISOString() };
+  for (const [key, value] of Object.entries(body)) {
+    const snakeKey = key.replace(/([A-Z])/g, "_$1").toLowerCase();
+    updates[snakeKey] = value;
+  }
+
   const { error } = await supabase
     .from("replace_orders")
-    .update({ ...body, updated_at: new Date().toISOString() })
+    .update(updates)
     .eq("id", id);
 
   if (error) {

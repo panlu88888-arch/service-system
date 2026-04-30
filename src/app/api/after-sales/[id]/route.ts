@@ -39,9 +39,16 @@ export async function PUT(
 
   const body = await request.json();
 
+  // 将驼峰格式转换为下划线格式
+  const snakeCaseData: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(body)) {
+    const snakeKey = key.replace(/([A-Z])/g, '_$1').toLowerCase();
+    snakeCaseData[snakeKey] = value;
+  }
+
   const { error } = await supabase
     .from("after_sales_orders")
-    .update({ ...body, updated_at: new Date().toISOString() })
+    .update({ ...snakeCaseData, updated_at: new Date().toISOString() })
     .eq("id", id);
 
   if (error) {
