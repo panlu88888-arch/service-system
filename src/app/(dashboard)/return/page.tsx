@@ -27,7 +27,9 @@ import SmartInputDialog from "@/app/components/SmartInputDialog";
 import { CopyableCell } from "@/components/ui/copyable-cell";
 import { ReasonSelect } from "@/components/ui/reason-select";
 import { ModelSelect } from "@/components/ui/model-select";
+import { DefectiveSelect } from "@/components/ui/defective-select";
 import { useConfig } from "@/contexts/config-context";
+import { convertDefectivesToOptions } from "@/config/options";
 import { AfterSalesOrder } from "@/types";
 
 // 列定义
@@ -252,6 +254,9 @@ export default function ReturnPage() {
       value: child
     }))
   })) || [];
+
+  // 将 config.defectives 转换为 DefectiveSelect 需要的格式
+  const defectiveOptions = convertDefectivesToOptions(config?.defectives);
 
   // 从售后订单导入
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -1146,6 +1151,9 @@ function ReturnOrderDialog({ open, onOpenChange, order, onSuccess, initialData }
     }))
   })) || [];
 
+  // 将 config.defectives 转换为 DefectiveSelect 需要的格式
+  const defectiveOptions = convertDefectivesToOptions(config?.defectives);
+
   useEffect(() => {
     if (order) {
       // 编辑模式
@@ -1570,14 +1578,12 @@ function ReturnOrderDialog({ open, onOpenChange, order, onSuccess, initialData }
           </div>
           <div>
             <label className="text-sm font-medium text-gray-700">副品</label>
-            <select
+            <DefectiveSelect
               value={formData.defective || ""}
-              onChange={(e) => setFormData({ ...formData, defective: e.target.value })}
-              className="w-full border border-gray-300 rounded px-3 py-2"
-            >
-              <option value="">否</option>
-              <option value="是">是</option>
-            </select>
+              onChange={(value) => setFormData({ ...formData, defective: value })}
+              options={defectiveOptions}
+              placeholder="搜索或选择副品"
+            />
           </div>
           <div>
             <label className="text-sm font-medium text-gray-700">特殊备注</label>
@@ -1631,6 +1637,9 @@ function AddReturnDialog({ open, onOpenChange, onSuccess, initialData }: {
       value: child
     }))
   })) || [];
+
+  // 将 config.defectives 转换为 DefectiveSelect 需要的格式
+  const defectiveOptions = convertDefectivesToOptions(config?.defectives);
 
   useEffect(() => {
     if (open) {
