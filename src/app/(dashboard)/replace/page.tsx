@@ -25,17 +25,12 @@ import { ReasonSelect } from "@/components/ui/reason-select";
 import { ModelSelect } from "@/components/ui/model-select";
 import { DefectiveSelect } from "@/components/ui/defective-select";
 import { useConfig } from "@/contexts/config-context";
+import { convertDefectivesToOptions } from "@/config/options";
 import { AfterSalesOrder } from "@/types";
 
 // 默认每页条数
 const DEFAULT_PAGE_SIZE = 20;
 const PAGE_SIZE_OPTIONS = [20, 50, 100];
-
-// 副品选项
-const defectiveOptions = [
-  { label: "否", value: "否" },
-  { label: "是", value: "是" },
-];
 
 // 时间工具函数
 const getDateRange = (type: string) => {
@@ -797,6 +792,9 @@ function ReplaceOrderDialog({ open, onOpenChange, order, onSuccess, initialData 
       value: child
     }))
   })) || [];
+
+  // 将 config.defectives 转换为 DefectiveSelect 需要的格式
+  const defectiveOptions = convertDefectivesToOptions(config?.defectives || []);
 
   // 将 config.models 转换为 ModelSelect 需要的格式
   const modelOptions = config?.models?.map(item => ({

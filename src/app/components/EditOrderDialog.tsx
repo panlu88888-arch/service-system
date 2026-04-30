@@ -10,7 +10,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Loader2, Search, X } from "lucide-react";
-import { defectiveOptions, formatPrice } from "@/config/options";
+import { defectiveOptions as defaultDefectiveOptions, formatPrice, convertDefectivesToOptions } from "@/config/options";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { DefectiveSelect } from "@/components/ui/defective-select";
 import { ModelSelect } from "@/components/ui/model-select";
@@ -70,6 +70,9 @@ export default function EditOrderDialog({ order, onOpenChange, onSuccess }: Edit
       value: child
     }))
   })) || [];
+
+  // 将 config.defectives 转换为 DefectiveSelect 需要的格式
+  const defectiveOptions = convertDefectivesToOptions(config?.defectives || []);
 
   useEffect(() => {
     if (order) {

@@ -12,7 +12,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Loader2, Upload, Image as ImageIcon, Clipboard } from "lucide-react";
-import { defectiveOptions, formatPrice } from "@/config/options";
+import { defectiveOptions as defaultDefectiveOptions, formatPrice, convertDefectivesToOptions } from "@/config/options";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { DefectiveSelect } from "@/components/ui/defective-select";
 import { ModelSelect } from "@/components/ui/model-select";
@@ -67,6 +67,9 @@ export default function SmartInputDialog({
       value: child
     }))
   })) || [];
+
+  // 将 config.defectives 转换为 DefectiveSelect 需要的格式
+  const defectiveOptions = convertDefectivesToOptions(config?.defectives || []);
 
   // 从配置获取动态选项
   const platformOptions = config?.platforms || [];

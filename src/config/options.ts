@@ -73,6 +73,36 @@ export const defectiveValues = [
   "白色鼓棒",
 ];
 
+// 从配置数据转换副品选项为选择器格式
+export interface DefectiveConfigItem {
+  name: string;
+  children: string[];
+}
+
+export function convertDefectivesToOptions(defectives: DefectiveConfigItem[] | string[] | undefined) {
+  if (!defectives || defectives.length === 0) {
+    return defectiveOptions; // 返回默认值
+  }
+  
+  // 兼容旧数据格式（字符串数组）
+  if (typeof defectives[0] === 'string') {
+    return (defectives as string[]).map(name => ({
+      label: name,
+      value: name,
+      children: []
+    }));
+  }
+  
+  return (defectives as DefectiveConfigItem[]).map(item => ({
+    label: item.name,
+    value: item.name,
+    children: item.children?.map(child => ({
+      label: child,
+      value: child
+    })) || []
+  }));
+}
+
 // 售后原因选项 - 支持二级分类
 export const afterSalesReasonOptions = [
   // 七天无理由

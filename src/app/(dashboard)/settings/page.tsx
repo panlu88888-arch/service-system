@@ -20,7 +20,7 @@ interface ReasonItem {
 interface ConfigData {
   platforms: string[];
   afterSalesTypes: string[];
-  defectives: string[];
+  defectives: ModelItem[];
   models: ModelItem[];
   afterSalesReasons: ReasonItem[];
 }
@@ -214,29 +214,13 @@ export default function SettingsPage() {
             </CardContent>
           </Card>
 
-          {/* 售后原因 - 跳转到二级页面 */}
+          {/* 副品 - 跳转到二级页面 */}
           <Card className="cursor-pointer hover:shadow-lg transition-shadow">
-            <Link href="/settings/reasons">
+            <Link href="/settings/defectives">
               <CardHeader className="flex flex-row items-center justify-between">
                 <div>
-                  <CardTitle className="text-base font-medium">售后原因</CardTitle>
-                  <p className="text-sm text-gray-500">客户申请售后的原因（{config.afterSalesReasons.length} 项）</p>
-                </div>
-                <div className="flex items-center gap-2 text-blue-600">
-                  <span className="text-sm">管理</span>
-                  <ChevronRight className="w-5 h-5" />
-                </div>
-              </CardHeader>
-            </Link>
-          </Card>
-
-          {/* 产品型号 - 跳转到二级页面 */}
-          <Card className="cursor-pointer hover:shadow-lg transition-shadow">
-            <Link href="/settings/models">
-              <CardHeader className="flex flex-row items-center justify-between">
-                <div>
-                  <CardTitle className="text-base font-medium">产品型号</CardTitle>
-                  <p className="text-sm text-gray-500">商品的产品型号选项（{config.models.length} 项）</p>
+                  <CardTitle className="text-base font-medium">副品</CardTitle>
+                  <p className="text-sm text-gray-500">副品选项配置（{config.defectives.length} 项）</p>
                 </div>
                 <div className="flex items-center gap-2 text-blue-600">
                   <span className="text-sm">管理</span>
