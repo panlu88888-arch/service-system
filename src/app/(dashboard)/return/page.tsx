@@ -3,7 +3,7 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Search, Trash2, Edit2, ChevronLeft, ChevronRight, Plus, Download, BarChart3, TableIcon, ArrowDownFromLine, Sparkles, Upload, FileText, Loader2 } from "lucide-react";
+import { Search, Trash2, Edit2, ChevronLeft, ChevronRight, Plus, Download, BarChart3, TableIcon, ArrowDownFromLine, Sparkles, Upload, FileText, Loader2, ScanLine, ImageIcon } from "lucide-react";
 import {
   Table,
   TableBody,
@@ -17,10 +17,12 @@ import {
   DialogContent,
   DialogHeader,
   DialogTitle,
+  DialogDescription,
 } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { ImportFromAfterSalesDialog } from "@/components/ui/import-from-after-sales-dialog";
+import SmartInputDialog from "@/app/components/SmartInputDialog";
 
 import { CopyableCell } from "@/components/ui/copyable-cell";
 import { ReasonSelect } from "@/components/ui/reason-select";
@@ -133,6 +135,8 @@ export default function ReturnPage() {
   const [activeTab, setActiveTab] = useState("orders");
   const [activePlatformTab, setActivePlatformTab] = useState("all");
   const [activeStatusTab, setActiveStatusTab] = useState("all");
+  const [smartInputOpen, setSmartInputOpen] = useState(false);
+  const [smartInputDefaultData, setSmartInputDefaultData] = useState<Record<string, string>>({});
   const [timeRange, setTimeRange] = useState("thisMonth");
   const [customRange, setCustomRange] = useState({ start: "", end: "" });
   const [importDialogOpen, setImportDialogOpen] = useState(false);
@@ -1067,6 +1071,9 @@ export default function ReturnPage() {
         }}
         onSuccess={() => { fetchOrders(); setAddDialogOpen(false); setImportData(null); }}
         initialData={importData || undefined}
+        smartInputOpen={smartInputOpen}
+        setSmartInputOpen={setSmartInputOpen}
+        setSmartInputDefaultData={setSmartInputDefaultData}
       />
       <ReturnOrderDialog
         open={editDialogOpen}
@@ -1089,18 +1096,34 @@ export default function ReturnPage() {
         onOpenChange={setImportDialogOpen}
         onImport={handleImportFromAfterSales}
       />
+      {/* 智能识别对话框 */}
+      <SmartInputDialog
+        open={smartInputOpen}
+        onOpenChange={setSmartInputOpen}
+        onSuccess={() => {
+          // 将识别的数据填充到表单
+          if (Object.keys(smartInputDefaultData).length > 0) {
+            setImportData(smartInputDefaultData);
+            setAddDialogOpen(true);
+          }
+          setSmartInputOpen(false);
+        }}
+      />
     </div>
   );
 }
 
 type ReturnOrderFormData = Record<string, string>;
 
-function ReturnOrderDialog({ open, onOpenChange, order, onSuccess, initialData }: {
+function ReturnOrderDialog({ open, onOpenChange, order, onSuccess, initialData, smartInputOpen, setSmartInputOpen, setSmartInputDefaultData }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   order?: ReturnOrder | null;
   onSuccess: () => void;
   initialData?: ReturnOrderFormData;
+  smartInputOpen?: boolean;
+  setSmartInputOpen?: (open: boolean) => void;
+  setSmartInputDefaultData?: (data: Record<string, string>) => void;
 }) {
   const { config } = useConfig();
   const [formData, setFormData] = useState<Record<string, string>>({
@@ -1209,12 +1232,27 @@ function ReturnOrderDialog({ open, onOpenChange, order, onSuccess, initialData }
     }
   };
 
+  const onSmartInputOpen = (data: ReturnOrderFormData) => {
+    setSmartInputOpen?.(true);
+    setSmartInputDefaultData?.(data);
+  };
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-2xl max-h-[80vh] overflow-y-auto">
         <DialogHeader>
           <div className="flex items-center justify-between">
             <DialogTitle>{order ? "编辑退货订单" : "新增退货订单"}</DialogTitle>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => onSmartInputOpen?.(formData)}
+              className="flex items-center gap-1"
+            >
+              <ScanLine className="w-4 h-4" />
+              智能识别
+            </Button>
           </div>
         </DialogHeader>
         <form onSubmit={handleSubmit} className="space-y-4">
@@ -1580,6 +1618,4 @@ function AddReturnDialog({ open, onOpenChange, onSuccess, initialData }: {
     </Dialog>
   );
 }
-
-// 子组件
 
