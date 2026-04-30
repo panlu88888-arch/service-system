@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getSupabaseClient } from "@/storage/database/supabase-client";
+import { queryTable, insertRecord } from "@/storage/database/memory-store";
 import { v4 as uuidv4 } from "uuid";
 
 interface ReturnOrder {
@@ -19,6 +19,7 @@ interface ReturnOrder {
   refund_status: string | null;
   recorder: string | null;
   after_sales_reason: string | null;
+  after_sales_type: string | null;
   remark: string | null;
   arrival_date: string | null;
   defective: string | null;
@@ -29,7 +30,6 @@ interface ReturnOrder {
 }
 
 export async function GET(request: NextRequest) {
-  const supabase = getSupabaseClient();
   const searchParams = request.nextUrl.searchParams;
 
   const search = searchParams.get("search") || "";
@@ -38,14 +38,7 @@ export async function GET(request: NextRequest) {
   const startDate = searchParams.get("startDate") || "";
   const endDate = searchParams.get("endDate") || "";
 
-  if (!supabase) {
-    return NextResponse.json({ success: false, error: "Database not initialized" }, { status: 500 });
-  }
-
-  const { data: orders, error } = await supabase
-    .from("return_orders")
-    .select("*")
-    .order("created_at", { ascending: false });
+  const { data: orders, error } = await queryTable<ReturnOrder>("return_orders");
 
   if (error) {
     console.error("Query error:", error);
@@ -89,11 +82,6 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
-  const supabase = getSupabaseClient();
-  if (!supabase) {
-    return NextResponse.json({ success: false, error: "Database not initialized" }, { status: 500 });
-  }
-
   const body = await request.json();
 
   const newOrder: Record<string, unknown> = {
@@ -111,13 +99,16 @@ export async function POST(request: NextRequest) {
     model: body.model || null,
     special_note: body.special_note || body.remark || null,
     refund_status: body.refund_status || null,
+    after_sales_type: body.after_sales_type || null,
+    defective: body.defective || null,
+    sn_code: body.sn_code || null,
+    arrival_date: body.arrival_date || null,
+    recorder: body.recorder || null,
     created_at: new Date().toISOString(),
     updated_at: new Date().toISOString()
   };
 
-  const { error } = await supabase
-    .from("return_orders")
-    .insert(newOrder);
+  const { error } = await insertRecord("return_orders", newOrder);
 
   if (error) {
     console.error("Insert error:", error);

@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getSupabaseClient } from "@/storage/database/supabase-client";
+import { insertRecord } from "@/storage/database/memory-store";
 import { v4 as uuidv4 } from "uuid";
 import * as XLSX from "xlsx";
 
@@ -150,28 +150,20 @@ function normalizeRecord(record: Record<string, unknown>): Record<string, string
     else if (k === "退款金额" || k === "金额" || k === "价格") {
       normalized["refund_amount"] = v;
     }
-    // 售后原因 / 退货原因 -> return_reason
+    // 售后类型 / 退货类型 -> after_sales_type
+    else if (k === "售后类型" || k === "退货类型") {
+      normalized["after_sales_type"] = v;
+    }
+    // 售后原因 / 退货原因 / 原因 -> return_reason
     else if (k === "售后原因" || k === "退货原因" || k === "原因") {
       normalized["return_reason"] = v;
     }
-    // 副品 -> defective
-    else if (k === "副品") {
-      normalized["defective"] = v;
-    }
-    // SN码 / SN码 -> sn_code
-    else if (k === "SN码" || k === "SN") {
-      normalized["sn_code"] = v;
-    }
-    // 到仓日期 / 到仓时间 -> arrival_date
-    else if (k === "到仓日期" || k === "到仓时间") {
-      normalized["arrival_date"] = parseDate(v);
-    }
-    // 备注 -> special_note
-    else if (k === "备注") {
+    // 备注 / 特殊备注 -> special_note
+    else if (k === "备注" || k === "特殊备注") {
       normalized["special_note"] = v;
     }
-    // 退回物流单号 / 物流单号 / 快递单号 -> return_logistics_no
-    else if (k === "退回物流单号" || k === "物流单号" || k === "快递单号") {
+    // 退回物流单号 -> return_logistics_no
+    else if (k === "退回物流单号" || k === "退回单号" || k === "退货单号") {
       normalized["return_logistics_no"] = v;
     }
     // 型号 / 产品型号 -> model
@@ -188,12 +180,6 @@ function normalizeRecord(record: Record<string, unknown>): Record<string, string
 }
 
 export async function POST(request: NextRequest) {
-  const supabase = getSupabaseClient();
-
-  if (!supabase) {
-    return NextResponse.json({ success: false, error: "Database not initialized" }, { status: 500 });
-  }
-
   try {
     const formData = await request.formData();
     const file = formData.get("file") as File;
@@ -229,39 +215,36 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ success: false, error: "没有找到有效的订单数据（订单号不能为空）" }, { status: 400 });
     }
 
-    // 准备插入数据 - 只使用数据库存在的字段
-    const insertData = validRecords.map(record => ({
-      id: uuidv4(),
-      date: record.date || null,
-      platform: record.platform || null,
-      order_no: record.order_no || null,
-      customer_name: record.customer_name || null,
-      phone: record.phone || null,
-      address: record.address || null,
-      price: record.price || null,
-      refund_amount: record.refund_amount || null,
-      return_reason: record.return_reason || null,
-      return_logistics_no: record.return_logistics_no || null,
-      arrival_date: record.arrival_date || null,
-      model: record.model || null,
-      defective: record.defective || null,
-      sn_code: record.sn_code || null,
-      refund_status: record.refund_status || "待处理",
-      special_note: record.special_note || null,
-    }));
+    // 逐条插入数据
+    let imported = 0;
+    for (const record of validRecords) {
+      const insertData = {
+        id: uuidv4(),
+        date: record.date || null,
+        platform: record.platform || null,
+        order_no: record.order_no || null,
+        customer_name: record.customer_name || null,
+        phone: record.phone || null,
+        address: record.address || null,
+        price: record.price || null,
+        refund_amount: record.refund_amount || null,
+        return_reason: record.return_reason || null,
+        return_logistics_no: record.return_logistics_no || null,
+        arrival_date: record.arrival_date || null,
+        model: record.model || null,
+        defective: record.defective || null,
+        sn_code: record.sn_code || null,
+        refund_status: record.refund_status || "待处理",
+        special_note: record.special_note || null,
+        created_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+      };
 
-    // 批量插入
-    const { data, error } = await supabase
-      .from('return_orders')
-      .insert(insertData)
-      .select('id');
-
-    if (error) {
-      console.error("Insert error:", error);
-      return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+      const { error } = await insertRecord("return_orders", insertData);
+      if (!error) {
+        imported++;
+      }
     }
-
-    const imported = data?.length || 0;
     
     return NextResponse.json({
       success: true,
