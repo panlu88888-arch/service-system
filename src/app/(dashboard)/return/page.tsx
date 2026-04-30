@@ -391,7 +391,7 @@ export default function ReturnPage() {
     model: String(record.model || ""),
     defective: String(record.defective || ""),
     recorder: String(record.recorder || ""),
-    refundDate: String(record.date || ""),  // 退款日期使用 date 字段
+    refundDate: String(record.refund_date || record.date || ""),  // 退款日期
     arrivalDate: String(record.arrival_date || ""),
     snCode: String(record.sn_code || ""),
     afterSalesType: String(record.after_sales_type || "退货"),
