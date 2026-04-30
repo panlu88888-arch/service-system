@@ -116,10 +116,9 @@ export default function ReplacePage() {
     }))
   })) || [];
 
-  // 初始化默认时间范围
+  // 初始化时不清除时间筛选，保持"全部"状态
   useEffect(() => {
-    const range = getDateRange("today");
-    setFilters({ startDate: range.startDate, endDate: range.endDate });
+    // 不设置默认时间范围，显示全部数据
   }, []);
 
   // 批量导入
@@ -144,6 +143,9 @@ export default function ReplacePage() {
       });
       const data = await res.json();
       if (data.success) {
+        // 导入成功后清除时间筛选，显示全部数据
+        setFilters({});
+        setTimeRange("");
         alert(data.message || `成功导入 ${data.imported} 条订单`);
         fetchOrders();
       } else {
