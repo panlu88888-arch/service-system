@@ -1078,6 +1078,7 @@ function ReplaceOrderDialog({ open, onOpenChange, order, onSuccess, initialData 
               )}
             </div>
           )}
+          {/* 第一行：日期、平台、订单编号 */}
           <div className="grid grid-cols-3 gap-4">
             <div>
               <label className="text-sm font-medium text-gray-700">日期</label>
@@ -1111,17 +1112,7 @@ function ReplaceOrderDialog({ open, onOpenChange, order, onSuccess, initialData 
             </div>
           </div>
 
-          {/* 型号 - 单独一行，跨越整行以便下拉显示 */}
-          <div>
-            <label className="text-sm font-medium text-gray-700">型号</label>
-            <ModelSelect
-              value={formData.model || ""}
-              onChange={(val) => setFormData({ ...formData, model: val })}
-              options={modelOptions}
-              placeholder="选择型号"
-            />
-          </div>
-
+          {/* 第二行：姓名、电话、地址 */}
           <div className="grid grid-cols-3 gap-4">
             <div>
               <label className="text-sm font-medium text-gray-700">姓名</label>
@@ -1142,6 +1133,41 @@ function ReplaceOrderDialog({ open, onOpenChange, order, onSuccess, initialData 
               />
             </div>
             <div>
+              <label className="text-sm font-medium text-gray-700">地址</label>
+              <Input
+                value={formData.address || ""}
+                onChange={(e) => setFormData({ ...formData, address: e.target.value })}
+                placeholder="地址"
+                required
+              />
+            </div>
+          </div>
+
+          {/* 第三行：型号、副品 */}
+          <div className="grid grid-cols-2 gap-4">
+            <div>
+              <label className="text-sm font-medium text-gray-700">型号</label>
+              <ModelSelect
+                value={formData.model || ""}
+                onChange={(val) => setFormData({ ...formData, model: val })}
+                options={modelOptions}
+                placeholder="选择型号"
+              />
+            </div>
+            <div>
+              <label className="text-sm font-medium text-gray-700">副品</label>
+              <DefectiveSelect
+                value={formData.defective || ""}
+                onChange={(val) => setFormData({ ...formData, defective: val })}
+                options={defectiveOptions}
+                placeholder="选择副品"
+              />
+            </div>
+          </div>
+
+          {/* 第四行：售后类型、售后原因 */}
+          <div className="grid grid-cols-2 gap-4">
+            <div>
               <label className="text-sm font-medium text-gray-700">售后类型</label>
               <select
                 value={formData.afterSalesType || ""}
@@ -1155,7 +1181,18 @@ function ReplaceOrderDialog({ open, onOpenChange, order, onSuccess, initialData 
                 ))}
               </select>
             </div>
+            <div>
+              <label className="text-sm font-medium text-gray-700">售后原因</label>
+              <ReasonSelect
+                value={formData.afterSalesReason || ""}
+                onChange={(val) => setFormData({ ...formData, afterSalesReason: val })}
+                options={reasonOptions}
+                placeholder="选择或输入售后原因"
+              />
+            </div>
           </div>
+
+          {/* 第五行：寄出快递单号、出库日期、特殊备注 */}
           <div className="grid grid-cols-3 gap-4">
             <div>
               <label className="text-sm font-medium text-gray-700">寄出快递单号</label>
@@ -1174,40 +1211,13 @@ function ReplaceOrderDialog({ open, onOpenChange, order, onSuccess, initialData 
               />
             </div>
             <div>
-              <label className="text-sm font-medium text-gray-700">副品</label>
-              <DefectiveSelect
-                value={formData.defective || ""}
-                onChange={(val) => setFormData({ ...formData, defective: val })}
-                options={defectiveOptions}
-                placeholder="选择副品"
+              <label className="text-sm font-medium text-gray-700">特殊备注</label>
+              <Input
+                value={formData.specialNote || ""}
+                onChange={(e) => setFormData({ ...formData, specialNote: e.target.value })}
+                placeholder="特殊备注"
               />
             </div>
-          </div>
-          <div>
-            <label className="text-sm font-medium text-gray-700">地址</label>
-            <Input
-              value={formData.address || ""}
-              onChange={(e) => setFormData({ ...formData, address: e.target.value })}
-              placeholder="地址"
-              required
-            />
-          </div>
-          <div>
-            <label className="text-sm font-medium text-gray-700">售后原因</label>
-            <ReasonSelect
-              value={formData.afterSalesReason || ""}
-              onChange={(val) => setFormData({ ...formData, afterSalesReason: val })}
-              options={reasonOptions}
-              placeholder="选择或输入售后原因"
-            />
-          </div>
-          <div>
-            <label className="text-sm font-medium text-gray-700">特殊备注</label>
-            <Input
-              value={formData.specialNote || ""}
-              onChange={(e) => setFormData({ ...formData, specialNote: e.target.value })}
-              placeholder="特殊备注"
-            />
           </div>
           <div className="flex justify-end gap-3 pt-4">
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
