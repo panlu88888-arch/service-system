@@ -101,6 +101,7 @@ export default function ReplacePage() {
   const [importDialogOpen, setImportDialogOpen] = useState(false);
   const [importData, setImportData] = useState<Record<string, string> | null>(null);
   const [smartInputOpen, setSmartInputOpen] = useState(false);
+  const [smartInputDefaultData, setSmartInputDefaultData] = useState<Record<string, string>>({});
   const [activeTab, setActiveTab] = useState("orders");
   const [activePlatformTab, setActivePlatformTab] = useState("all");
   const [timeRange, setTimeRange] = useState("today");
@@ -234,23 +235,26 @@ export default function ReplacePage() {
 
   // 智能录入成功回调
   const handleSmartInputSuccess = (data: Record<string, string>) => {
-    setImportData({
-      date: data.date || new Date().toISOString().split("T")[0],
-      platform: data.platform || "",
-      orderNo: data.orderNo || "",
-      customerName: data.customerName || "",
-      phone: data.phone || "",
-      address: data.address || "",
-      price: data.price || "",
-      model: data.model || "",
-      defective: data.defective || "",
-      afterSalesType: data.afterSalesType || "换货",
-      afterSalesReason: data.afterSalesReason || "",
-      deliveryNo: data.deliveryNo || "",
-      deliveryDate: data.deliveryDate || "",
-      specialNote: data.specialNote || "",
-    });
-    setAddDialogOpen(true);
+    if (data && Object.keys(data).length > 0) {
+      setImportData({
+        date: data.date || new Date().toISOString().split("T")[0],
+        platform: data.platform || "",
+        orderNo: data.orderNo || "",
+        customerName: data.customerName || "",
+        phone: data.phone || "",
+        address: data.address || "",
+        price: data.price || "",
+        model: data.model || "",
+        defective: data.defective || "",
+        afterSalesType: data.afterSalesType || "换货",
+        afterSalesReason: data.afterSalesReason || "",
+        deliveryNo: data.deliveryNo || "",
+        deliveryDate: data.deliveryDate || "",
+        specialNote: data.specialNote || "",
+      });
+      setSmartInputOpen(false);
+      setAddDialogOpen(true);
+    }
   };
 
   // 数据库字段映射到前端字段
@@ -437,7 +441,10 @@ export default function ReplacePage() {
             <Button
               variant="outline"
               className="bg-white text-[#1E3A5F] border-white hover:bg-gray-100"
-              onClick={() => setSmartInputOpen(true)}
+              onClick={() => {
+                setImportData(null);
+                setSmartInputOpen(true);
+              }}
             >
               <Sparkles className="w-4 h-4 mr-1" /> 智能录入
             </Button>

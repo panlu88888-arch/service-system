@@ -25,6 +25,7 @@ interface SmartInputDialogProps {
   onSuccess: (data?: Record<string, string>) => void;
   mode?: "direct" | "return"; // direct: 直接保存到售后订单, return: 仅返回数据
   autoApply?: boolean; // 是否识别后自动应用数据（无需点击应用按钮）
+  defaultData?: Record<string, string>; // 默认数据
 }
 
 export default function SmartInputDialog({ 
@@ -32,7 +33,8 @@ export default function SmartInputDialog({
   onOpenChange, 
   onSuccess, 
   mode = "direct",
-  autoApply = false
+  autoApply = false,
+  defaultData = {}
 }: SmartInputDialogProps) {
   const { config } = useConfig();
   const [activeTab, setActiveTab] = useState("text");

@@ -21,9 +21,10 @@ interface AddOrderDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onSuccess: () => void;
+  defaultData?: Record<string, string>;
 }
 
-export default function AddOrderDialog({ open, onOpenChange, onSuccess }: AddOrderDialogProps) {
+export default function AddOrderDialog({ open, onOpenChange, onSuccess, defaultData }: AddOrderDialogProps) {
   const { config } = useConfig();
   const [formData, setFormData] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(false);
@@ -57,7 +58,7 @@ export default function AddOrderDialog({ open, onOpenChange, onSuccess }: AddOrd
     if (open) {
       // 使用系统当前日期
       const today = new Date().toISOString().split("T")[0];
-      setFormData({
+      const initialData = {
         date: today,
         platform: "",
         orderNo: "",
@@ -72,10 +73,12 @@ export default function AddOrderDialog({ open, onOpenChange, onSuccess }: AddOrd
         model: "",
         defective: "无",
         recorder: "",
-      });
+      };
+      // 合并默认数据和外部数据
+      setFormData({ ...initialData, ...defaultData });
       setErrors({});
     }
-  }, [open]);
+  }, [open, defaultData]);
 
   const validateForm = () => {
     const newErrors: Record<string, string> = {};
