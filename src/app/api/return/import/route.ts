@@ -71,7 +71,7 @@ function parseCSV(text: string): Record<string, string>[] {
   return records;
 }
 
-// Excel 解析函数
+// Excel 解析函数 - 使用 header: 1 方式确保读取所有列
 function parseExcel(buffer: Buffer): Record<string, string>[] {
   try {
     const uint8Array = new Uint8Array(buffer);
@@ -79,10 +79,27 @@ function parseExcel(buffer: Buffer): Record<string, string>[] {
     const sheetName = workbook.SheetNames[0];
     const worksheet = workbook.Sheets[sheetName];
     
-    // 使用 raw: false 让 XLSX 自动将日期序列号转换为日期字符串
-    const data = XLSX.utils.sheet_to_json<Record<string, string>>(worksheet, { defval: "", raw: false });
+    // 使用 header: 1 获取原始数组格式，确保读取所有列（包括部分为空的列）
+    const rawData = XLSX.utils.sheet_to_json(worksheet, { header: 1, defval: "" }) as (string | number | null)[][];
     
-    return data;
+    if (rawData.length < 2) return [];
+    
+    const headers = rawData[0].map(h => String(h || "").trim());
+    const records: Record<string, string>[] = [];
+    
+    for (let i = 1; i < rawData.length; i++) {
+      const row = rawData[i];
+      const record: Record<string, string> = {};
+      headers.forEach((header, index) => {
+        if (header) {
+          const value = row[index];
+          record[header] = value === null || value === undefined ? "" : String(value).trim();
+        }
+      });
+      records.push(record);
+    }
+    
+    return records;
   } catch (error) {
     console.error("Excel parse error:", error);
     return [];
