@@ -305,11 +305,11 @@ export default function ReturnPage() {
       afterSalesReason: data.afterSalesReason || "",
       note: data.note || "",
       returnLogisticsNo: data.returnLogisticsNo || "",
-      warehouseDate: data.warehouseDate || "",
+      warehouseDate: data.warehouseDate || data.到仓日期 || data.仓库日期 || data.arrivalDate || "",
       refundStatus: data.refundStatus || "待处理",
       model: data.model || "",
-      defective: data.defective || "",
-      snCode: data.snCode || "",
+      defective: data.defective || data.defectiveProduct || data.副品 || "",
+      snCode: data.snCode || data.SN码 || data.serialNumber || "",
       afterSalesType: data.afterSalesType || "退货",
     });
     setAddDialogOpen(true);
@@ -1293,10 +1293,10 @@ function ReturnOrderDialog({ open, onOpenChange, order, onSuccess, initialData }
           remark: data.data.note || prev.remark,
           specialNote: data.data.note || prev.specialNote,
           returnLogisticsNo: data.data.returnLogisticsNo || prev.returnLogisticsNo,
-          arrivalDate: data.data.warehouseDate || prev.arrivalDate,
+          arrivalDate: data.data.warehouseDate || data.data.到仓日期 || data.data.仓库日期 || data.data.arrivalDate || prev.arrivalDate,
           model: data.data.model || prev.model,
-          defective: data.data.defective || prev.defective,
-          snCode: data.data.snCode || prev.snCode,
+          defective: data.data.defective || data.data.defectiveProduct || data.data.副品 || prev.defective,
+          snCode: data.data.snCode || data.data.SN码 || data.data.serialNumber || prev.snCode,
         }));
         setSmartInputText("");
         setSmartInputImage("");
