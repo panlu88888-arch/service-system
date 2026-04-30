@@ -1427,22 +1427,14 @@ function ReturnOrderDialog({ open, onOpenChange, order, onSuccess, initialData }
               </div>
             )}
           </div>
+          {/* 第一行：平台、订单编号、退款金额 */}
           <div className="grid grid-cols-3 gap-4">
-            <div>
-              <label className="text-sm font-medium text-gray-700">日期</label>
-              <Input
-                type="date"
-                value={formData.date || ""}
-                onChange={(e) => setFormData({ ...formData, date: e.target.value })}
-                required
-              />
-            </div>
             <div>
               <label className="text-sm font-medium text-gray-700">平台</label>
               <select
                 value={formData.platform || ""}
                 onChange={(e) => setFormData({ ...formData, platform: e.target.value })}
-                className="w-full border border-gray-300 rounded px-3 py-2"
+                className="w-full h-10 border border-gray-300 rounded px-3 text-sm"
                 required
               >
                 <option value="">请选择</option>
@@ -1458,6 +1450,20 @@ function ReturnOrderDialog({ open, onOpenChange, order, onSuccess, initialData }
                 required
               />
             </div>
+            <div>
+              <label className="text-sm font-medium text-gray-700">退款金额</label>
+              <Input
+                type="number"
+                step="0.01"
+                value={formData.refundAmount || ""}
+                onChange={(e) => setFormData({ ...formData, refundAmount: e.target.value })}
+                placeholder="退款金额"
+              />
+            </div>
+          </div>
+
+          {/* 第二行：姓名、电话、地址 */}
+          <div className="grid grid-cols-3 gap-4">
             <div>
               <label className="text-sm font-medium text-gray-700">姓名</label>
               <Input
@@ -1477,21 +1483,56 @@ function ReturnOrderDialog({ open, onOpenChange, order, onSuccess, initialData }
               />
             </div>
             <div>
-              <label className="text-sm font-medium text-gray-700">退款金额</label>
+              <label className="text-sm font-medium text-gray-700">地址</label>
               <Input
-                type="number"
-                step="0.01"
-                value={formData.refundAmount || ""}
-                onChange={(e) => setFormData({ ...formData, refundAmount: e.target.value })}
-                placeholder="退款金额"
+                value={formData.address || ""}
+                onChange={(e) => setFormData({ ...formData, address: e.target.value })}
+                placeholder="地址"
+                required
+              />
+            </div>
+          </div>
+
+          {/* 第三行：售后类型、售后原因（两列布局） */}
+          <div className="grid grid-cols-2 gap-4">
+            <div>
+              <label className="text-sm font-medium text-gray-700">售后类型</label>
+              <select
+                value={formData.afterSalesType || ""}
+                onChange={(e) => setFormData({ ...formData, afterSalesType: e.target.value })}
+                className="w-full h-10 border border-gray-300 rounded px-3 text-sm"
+              >
+                <option value="">请选择</option>
+                {config?.afterSalesTypes?.map((t) => <option key={t} value={t}>{t}</option>)}
+              </select>
+            </div>
+            <div>
+              <label className="text-sm font-medium text-gray-700">售后原因</label>
+              <ReasonSelect
+                value={formData.returnReason || ""}
+                onChange={(val) => setFormData({ ...formData, returnReason: val })}
+                options={reasonOptions}
+                placeholder="选择或输入售后原因"
+              />
+            </div>
+          </div>
+
+          {/* 第四行：备注、退回物流单号、到仓日期 */}
+          <div className="grid grid-cols-3 gap-4">
+            <div>
+              <label className="text-sm font-medium text-gray-700">备注</label>
+              <Input
+                value={formData.remark || ""}
+                onChange={(e) => setFormData({ ...formData, remark: e.target.value })}
+                placeholder="备注"
               />
             </div>
             <div>
-              <label className="text-sm font-medium text-gray-700">退款日期</label>
+              <label className="text-sm font-medium text-gray-700">退回物流单号</label>
               <Input
-                type="date"
-                value={formData.refundDate || ""}
-                onChange={(e) => setFormData({ ...formData, refundDate: e.target.value })}
+                value={formData.returnLogisticsNo || ""}
+                onChange={(e) => setFormData({ ...formData, returnLogisticsNo: e.target.value })}
+                placeholder="物流单号"
               />
             </div>
             <div>
@@ -1502,6 +1543,32 @@ function ReturnOrderDialog({ open, onOpenChange, order, onSuccess, initialData }
                 onChange={(e) => setFormData({ ...formData, arrivalDate: e.target.value })}
               />
             </div>
+          </div>
+
+          {/* 第五行：型号、副品（两列布局） */}
+          <div className="grid grid-cols-2 gap-4">
+            <div>
+              <label className="text-sm font-medium text-gray-700">型号</label>
+              <ModelSelect
+                value={formData.model || ""}
+                onChange={(value) => setFormData({ ...formData, model: value })}
+                options={modelOptions}
+                placeholder="搜索或选择型号"
+              />
+            </div>
+            <div>
+              <label className="text-sm font-medium text-gray-700">副品</label>
+              <DefectiveSelect
+                value={formData.defective || ""}
+                onChange={(value) => setFormData({ ...formData, defective: value })}
+                options={defectiveOptions}
+                placeholder="搜索或选择副品"
+              />
+            </div>
+          </div>
+
+          {/* 第六行：SN码、退款状态 */}
+          <div className="grid grid-cols-2 gap-4">
             <div>
               <label className="text-sm font-medium text-gray-700">SN码</label>
               <Input
@@ -1511,87 +1578,16 @@ function ReturnOrderDialog({ open, onOpenChange, order, onSuccess, initialData }
               />
             </div>
             <div>
-              <label className="text-sm font-medium text-gray-700">售后类型</label>
-              <select
-                value={formData.afterSalesType || ""}
-                onChange={(e) => setFormData({ ...formData, afterSalesType: e.target.value })}
-                className="w-full border border-gray-300 rounded px-3 py-2"
-              >
-                <option value="">请选择</option>
-                {config?.afterSalesTypes?.map((t) => <option key={t} value={t}>{t}</option>)}
-              </select>
-            </div>
-            <div>
               <label className="text-sm font-medium text-gray-700">退款状态</label>
               <select
-                value={formData.refundStatus || ""}
+                value={formData.refundStatus || "待处理"}
                 onChange={(e) => setFormData({ ...formData, refundStatus: e.target.value })}
-                className="w-full border border-gray-300 rounded px-3 py-2"
+                className="w-full h-10 border border-gray-300 rounded px-3 text-sm"
                 required
               >
                 {refundStatuses.map((s) => <option key={s} value={s}>{s}</option>)}
               </select>
             </div>
-            <div>
-              <label className="text-sm font-medium text-gray-700">退回物流单号</label>
-              <Input
-                value={formData.returnLogisticsNo || ""}
-                onChange={(e) => setFormData({ ...formData, returnLogisticsNo: e.target.value })}
-                placeholder="物流单号"
-              />
-            </div>
-          </div>
-          <div>
-            <label className="text-sm font-medium text-gray-700">地址</label>
-            <Input
-              value={formData.address || ""}
-              onChange={(e) => setFormData({ ...formData, address: e.target.value })}
-              placeholder="地址"
-              required
-            />
-          </div>
-          <div>
-            <label className="text-sm font-medium text-gray-700">售后原因</label>
-            <ReasonSelect
-              value={formData.returnReason || ""}
-              onChange={(val) => setFormData({ ...formData, returnReason: val })}
-              options={reasonOptions}
-              placeholder="选择或输入售后原因"
-            />
-          </div>
-          <div>
-            <label className="text-sm font-medium text-gray-700">备注</label>
-            <Input
-              value={formData.remark || ""}
-              onChange={(e) => setFormData({ ...formData, remark: e.target.value })}
-              placeholder="备注"
-            />
-          </div>
-          <div>
-            <label className="text-sm font-medium text-gray-700">型号</label>
-            <ModelSelect
-              value={formData.model || ""}
-              onChange={(value) => setFormData({ ...formData, model: value })}
-              options={modelOptions}
-              placeholder="搜索或选择型号"
-            />
-          </div>
-          <div>
-            <label className="text-sm font-medium text-gray-700">副品</label>
-            <DefectiveSelect
-              value={formData.defective || ""}
-              onChange={(value) => setFormData({ ...formData, defective: value })}
-              options={defectiveOptions}
-              placeholder="搜索或选择副品"
-            />
-          </div>
-          <div>
-            <label className="text-sm font-medium text-gray-700">特殊备注</label>
-            <Input
-              value={formData.specialNote || ""}
-              onChange={(e) => setFormData({ ...formData, specialNote: e.target.value })}
-              placeholder="特殊备注"
-            />
           </div>
           <div className="flex justify-end gap-3 pt-4">
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
