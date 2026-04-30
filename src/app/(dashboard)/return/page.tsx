@@ -794,7 +794,11 @@ export default function ReturnPage() {
                     <th className="px-4 py-3 text-left text-sm font-medium text-gray-600">退款金额</th>
                     <th className="px-4 py-3 text-left text-sm font-medium text-gray-600">售后类型</th>
                     <th className="px-4 py-3 text-left text-sm font-medium text-gray-600">售后原因</th>
+                    <th className="px-4 py-3 text-left text-sm font-medium text-gray-600">备注</th>
+                    <th className="px-4 py-3 text-left text-sm font-medium text-gray-600">退回物流单号</th>
+                    <th className="px-4 py-3 text-left text-sm font-medium text-gray-600">到仓日期</th>
                     <th className="px-4 py-3 text-left text-sm font-medium text-gray-600">型号</th>
+                    <th className="px-4 py-3 text-left text-sm font-medium text-gray-600">SN码</th>
                     <th className="px-4 py-3 text-left text-sm font-medium text-gray-600">退款状态</th>
                     <th className="px-4 py-3 text-left text-sm font-medium text-gray-600">操作</th>
                   </tr>
@@ -802,14 +806,14 @@ export default function ReturnPage() {
                 <tbody className="divide-y divide-gray-100">
                   {loading ? (
                     <tr>
-                      <td colSpan={13} className="px-4 py-12 text-center text-gray-500">
+                      <td colSpan={18} className="px-4 py-12 text-center text-gray-500">
                         <Loader2 className="w-8 h-8 animate-spin mx-auto" />
                         <span className="ml-2">加载中...</span>
                       </td>
                     </tr>
                   ) : paginatedOrders.length === 0 ? (
                     <tr>
-                      <td colSpan={13} className="px-4 py-12 text-center text-gray-500">
+                      <td colSpan={18} className="px-4 py-12 text-center text-gray-500">
                         暂无数据
                       </td>
                     </tr>
@@ -839,7 +843,15 @@ export default function ReturnPage() {
                         </td>
                         <td className="px-4 py-3 text-sm text-gray-700">{order.afterSalesType || order.returnReason}</td>
                         <td className="px-4 py-3 text-sm text-gray-700">{order.returnReason}</td>
-                        <td className="px-4 py-3 text-sm text-gray-700">{order.model}</td>
+                        <td className="px-4 py-3 text-sm text-gray-500 max-w-[120px] truncate" title={order.remark}>{order.remark || "-"}</td>
+                        <td className="px-4 py-3 text-sm">
+                          <CopyableCell value={order.returnLogisticsNo || "-"} />
+                        </td>
+                        <td className="px-4 py-3 text-sm text-gray-700">{order.arrivalDate || "-"}</td>
+                        <td className="px-4 py-3 text-sm text-gray-700">{order.model || "-"}</td>
+                        <td className="px-4 py-3 text-sm">
+                          <CopyableCell value={order.snCode || "-"} />
+                        </td>
                         <td className="px-4 py-3 text-sm">
                           <span className={`px-2 py-1 rounded-full text-xs font-medium ${
                             order.refundStatus === "已完成" ? "bg-green-100 text-green-700" :
