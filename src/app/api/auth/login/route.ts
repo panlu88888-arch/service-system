@@ -34,8 +34,8 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ success: false, error: "用户名或密码错误" }, { status: 401 });
   }
 
-  // Verify password
-  const validPassword = await bcrypt.compare(password, user.password_hash);
+  // Verify password (database stores plaintext passwords)
+  const validPassword = user.password === password;
 
   if (!validPassword) {
     return NextResponse.json({ success: false, error: "用户名或密码错误" }, { status: 401 });
