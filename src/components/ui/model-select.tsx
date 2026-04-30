@@ -114,12 +114,15 @@ export function ModelSelect({
       </div>
 
       {isOpen && (
-        <div className="absolute z-50 w-full mt-1 bg-white border border-gray-200 rounded-lg shadow-lg max-h-80 overflow-y-auto">
+        <div 
+          className="absolute z-[9999] left-0 right-0 mt-1 bg-white border border-gray-200 rounded-lg shadow-xl max-h-80 overflow-y-auto"
+          style={{ minWidth: "100%" }}
+        >
           {search ? (
             // 搜索模式
             <div className="py-1">
               {filteredFlat.length === 0 ? (
-                <div className="px-3 py-4 text-sm text-gray-500 text-center">
+                <div className="px-4 py-6 text-sm text-gray-500 text-center">
                   未找到匹配的选项
                 </div>
               ) : (
@@ -148,7 +151,7 @@ export function ModelSelect({
               )}
             </div>
           ) : (
-            // 分类模式 - 与副品选择器一致的排版
+            // 分类模式
             <div className="py-1">
               {options.map((group, groupIndex) => (
                 <div key={group.value} className={`px-3 py-1 ${groupIndex > 0 ? 'border-t border-gray-100' : ''}`}>
@@ -156,7 +159,7 @@ export function ModelSelect({
                   <button
                     type="button"
                     onClick={() => handleGroupClick(group.value)}
-                    className={`flex items-center justify-between w-full px-3 py-2 text-sm font-medium rounded-md transition-colors ${
+                    className={`flex items-center justify-between w-full px-3 py-2.5 text-sm font-medium rounded-md transition-colors ${
                       expandedGroup === group.value 
                         ? "bg-blue-50 text-blue-700" 
                         : "bg-gray-50 text-gray-600 hover:bg-gray-100"
@@ -172,21 +175,21 @@ export function ModelSelect({
                   
                   {/* 子选项 */}
                   {expandedGroup === group.value && group.children && (
-                    <div className="mt-1 space-y-0.5 pl-2">
+                    <div className="mt-1 ml-2 space-y-0.5">
                       {group.children.map((child) => (
                         <button
                           key={child.value}
                           type="button"
                           onClick={() => handleSelect(child.value)}
-                          className={`block w-full text-left px-3 py-2 text-sm rounded-md transition-colors ${
+                          className={`block w-full text-left px-3 py-2.5 text-sm rounded-md transition-colors ${
                             child.value === value 
                               ? "bg-blue-100 text-blue-700 font-medium" 
                               : "text-gray-600 hover:bg-blue-50"
                           }`}
                         >
                           <span className="flex items-center gap-2">
-                            <span className="w-1.5 h-1.5 rounded-full bg-gray-300"></span>
-                            {child.label}
+                            <span className="w-1.5 h-1.5 rounded-full bg-gray-300 flex-shrink-0"></span>
+                            <span className="truncate">{child.label}</span>
                           </span>
                         </button>
                       ))}
