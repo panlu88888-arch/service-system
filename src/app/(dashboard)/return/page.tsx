@@ -1106,10 +1106,11 @@ export default function ReturnPage() {
       <SmartInputDialog
         open={smartInputOpen}
         onOpenChange={setSmartInputOpen}
-        onSuccess={() => {
-          // 将识别的数据填充到表单
-          if (Object.keys(smartInputDefaultData).length > 0) {
-            setImportData(smartInputDefaultData);
+        mode="return"
+        onSuccess={(data) => {
+          if (data && Object.keys(data).length > 0) {
+            // 将识别的数据填充到表单
+            setImportData(data);
             setAddDialogOpen(true);
           }
           setSmartInputOpen(false);

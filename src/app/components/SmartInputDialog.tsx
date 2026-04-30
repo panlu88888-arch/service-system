@@ -22,10 +22,16 @@ import { useConfig } from "@/contexts/config-context";
 interface SmartInputDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  onSuccess: () => void;
+  onSuccess: (data?: Record<string, string>) => void;
+  mode?: "direct" | "return"; // direct: 直接保存到售后订单, return: 仅返回数据
 }
 
-export default function SmartInputDialog({ open, onOpenChange, onSuccess }: SmartInputDialogProps) {
+export default function SmartInputDialog({ 
+  open, 
+  onOpenChange, 
+  onSuccess, 
+  mode = "direct" 
+}: SmartInputDialogProps) {
   const { config } = useConfig();
   const [activeTab, setActiveTab] = useState("text");
   const [textInput, setTextInput] = useState("");
@@ -174,6 +180,7 @@ export default function SmartInputDialog({ open, onOpenChange, onSuccess }: Smar
     setLoading(false);
   };
 
+  // 保存订单（mode=return 时仅返回数据，mode=direct 时保存到数据库）
   const handleSave = async () => {
     // 验证必填项
     const afterSalesType = extractedData.afterSalesType || "";
@@ -185,6 +192,17 @@ export default function SmartInputDialog({ open, onOpenChange, onSuccess }: Smar
     }
     if (!afterSalesReason || afterSalesReason.trim() === "") {
       alert("请填写售后原因");
+      return;
+    }
+
+    // mode=return 时，仅返回数据不保存
+    if (mode === "return") {
+      onSuccess(extractedData);
+      setTextInput("");
+      setImageUrl("");
+      setLocalImageUrl("");
+      setExtractedData({});
+      setActiveTab("text");
       return;
     }
 
@@ -474,7 +492,7 @@ export default function SmartInputDialog({ open, onOpenChange, onSuccess }: Smar
                 disabled={loading || !extractedData.afterSalesType?.trim() || !extractedData.afterSalesReason?.trim()}
                 className="flex-1 bg-[#1E3A5F]"
               >
-                保存订单
+                {mode === "return" ? "应用" : "保存订单"}
               </Button>
             </div>
           </div>
