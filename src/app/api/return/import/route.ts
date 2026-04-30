@@ -102,13 +102,24 @@ function normalizeRecord(record: Record<string, unknown>): Record<string, string
     
     if (typeof value === 'number') {
       if (isDateField) {
-        v = parseDate(value);
+        // Excel 日期序列号转换为日期字符串
+        // Excel 日期从 1900-01-01 开始，序列号 1 = 1900-01-01
+        // 需要考虑 Excel 的闰年 bug (1900年被错误地视为闰年)
+        const excelEpoch = new Date(1899, 11, 30); // 1899-12-30
+        const date = new Date(excelEpoch.getTime() + value * 86400000);
+        v = date.toISOString().split('T')[0];
       } else {
         // 数字类型的金额等直接转字符串
         v = value.toString();
       }
     } else {
-      v = (value as string || "").toString().trim();
+      const strValue = (value as string || "").toString().trim();
+      if (isDateField) {
+        // 对字符串日期进行格式化
+        v = parseDate(strValue);
+      } else {
+        v = strValue;
+      }
     }
     
     // 退款日期 -> date
