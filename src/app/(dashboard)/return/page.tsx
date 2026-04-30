@@ -1207,6 +1207,7 @@ function ReturnOrderDialog({ open, onOpenChange, order, onSuccess, initialData, 
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    console.log("提交表单数据:", formData);
     setSaving(true);
 
     const url = order ? `/api/return/${order.id}` : "/api/return";
