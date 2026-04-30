@@ -301,13 +301,15 @@ export default function ReturnPage() {
       customerName: data.customerName || "",
       phone: data.phone || "",
       address: data.address || "",
-      refundAmount: data.refundAmount || "",
+      refundAmount: data.price || "",
       afterSalesReason: data.afterSalesReason || "",
+      note: data.note || "",
       returnLogisticsNo: data.returnLogisticsNo || "",
+      warehouseDate: data.warehouseDate || "",
       refundStatus: data.refundStatus || "待处理",
-      specialNote: data.specialNote || "",
       model: data.model || "",
       defective: data.defective || "",
+      snCode: data.snCode || "",
       afterSalesType: data.afterSalesType || "退货",
     });
     setAddDialogOpen(true);
@@ -1274,8 +1276,28 @@ function ReturnOrderDialog({ open, onOpenChange, order, onSuccess, initialData }
       });
       const data = await res.json();
       if (data.success && data.data) {
-        // 合并识别结果到表单
-        setFormData(prev => ({ ...prev, ...data.data }));
+        // 合并识别结果到表单，字段名映射
+        setFormData(prev => ({
+          ...prev,
+          // 智能识别字段映射到表单字段
+          date: data.data.date || prev.date,
+          platform: data.data.platform || prev.platform,
+          orderNo: data.data.orderNo || prev.orderNo,
+          customerName: data.data.customerName || prev.customerName,
+          phone: data.data.phone || prev.phone,
+          address: data.data.address || prev.address,
+          price: data.data.price || prev.price,
+          refundAmount: data.data.price || prev.refundAmount,
+          afterSalesType: data.data.afterSalesType || prev.afterSalesType,
+          returnReason: data.data.afterSalesReason || prev.returnReason,
+          remark: data.data.note || prev.remark,
+          specialNote: data.data.note || prev.specialNote,
+          returnLogisticsNo: data.data.returnLogisticsNo || prev.returnLogisticsNo,
+          arrivalDate: data.data.warehouseDate || prev.arrivalDate,
+          model: data.data.model || prev.model,
+          defective: data.data.defective || prev.defective,
+          snCode: data.data.snCode || prev.snCode,
+        }));
         setSmartInputText("");
         setSmartInputImage("");
         setSmartInputLocalImage("");

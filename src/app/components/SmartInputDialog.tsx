@@ -266,13 +266,15 @@ export default function SmartInputDialog({
     { key: "customerName", label: "姓名" },
     { key: "phone", label: "电话" },
     { key: "address", label: "地址" },
-    { key: "price", label: "价格" },
+    { key: "price", label: "退款金额" },
     { key: "afterSalesType", label: "售后类型 *", required: true },
     { key: "afterSalesReason", label: "售后原因 *", required: true },
+    { key: "note", label: "备注" },
     { key: "returnLogisticsNo", label: "退回物流单号" },
-    { key: "specialNote", label: "特殊备注" },
+    { key: "warehouseDate", label: "到仓日期" },
     { key: "model", label: "型号" },
     { key: "defective", label: "副品" },
+    { key: "snCode", label: "SN码" },
   ];
 
   // 检查必填项是否已填写
