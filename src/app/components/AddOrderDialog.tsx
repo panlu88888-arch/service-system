@@ -193,12 +193,19 @@ export default function AddOrderDialog({ open, onOpenChange, onSuccess, defaultD
       return;
     }
 
+    // 将驼峰格式转换为下划线格式
+    const formatKey = (key: string) => key.replace(/([A-Z])/g, "_$1").toLowerCase();
+    const submitData: Record<string, string> = {};
+    Object.keys(formData).forEach((key) => {
+      submitData[formatKey(key)] = formData[key];
+    });
+
     setLoading(true);
     try {
       const res = await fetch("/api/after-sales", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(formData),
+        body: JSON.stringify(submitData),
       });
       if (res.ok) {
         onSuccess();
