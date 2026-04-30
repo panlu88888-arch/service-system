@@ -22,6 +22,7 @@ import {
 import { ImportFromAfterSalesDialog } from "@/components/ui/import-from-after-sales-dialog";
 import { CopyableCell } from "@/components/ui/copyable-cell";
 import { ReasonSelect } from "@/components/ui/reason-select";
+import { ModelSelect } from "@/components/ui/model-select";
 import { useConfig } from "@/contexts/config-context";
 import { AfterSalesOrder } from "@/types";
 
@@ -790,6 +791,16 @@ function ReplaceOrderDialog({ open, onOpenChange, order, onSuccess, initialData 
     }))
   })) || [];
 
+  // 将 config.models 转换为 ModelSelect 需要的格式
+  const modelOptions = config?.models?.map(item => ({
+    label: item.name,
+    value: item.name,
+    children: item.children?.map(child => ({
+      label: child,
+      value: child
+    }))
+  })) || [];
+
   useEffect(() => {
     if (order) {
       setFormData({
@@ -925,6 +936,13 @@ function ReplaceOrderDialog({ open, onOpenChange, order, onSuccess, initialData 
     e.preventDefault();
     setSaving(true);
 
+    // 将驼峰格式转换为下划线格式
+    const formatKey = (key: string) => key.replace(/([A-Z])/g, "_$1").toLowerCase();
+    const submitData: Record<string, string> = {};
+    Object.keys(formData).forEach((key) => {
+      submitData[formatKey(key)] = formData[key];
+    });
+
     const url = order ? `/api/replace/${order.id}` : "/api/replace";
     const method = order ? "PUT" : "POST";
 
@@ -932,7 +950,7 @@ function ReplaceOrderDialog({ open, onOpenChange, order, onSuccess, initialData 
       const res = await fetch(url, {
         method,
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(formData),
+        body: JSON.stringify(submitData),
       });
 
       if (res.ok) {
@@ -1097,10 +1115,11 @@ function ReplaceOrderDialog({ open, onOpenChange, order, onSuccess, initialData 
             </div>
             <div>
               <label className="text-sm font-medium text-gray-700">型号</label>
-              <Input
+              <ModelSelect
                 value={formData.model || ""}
-                onChange={(e) => setFormData({ ...formData, model: e.target.value })}
-                placeholder="型号"
+                onChange={(val) => setFormData({ ...formData, model: val })}
+                options={modelOptions}
+                placeholder="选择型号"
               />
             </div>
             <div>
