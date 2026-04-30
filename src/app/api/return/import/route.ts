@@ -19,6 +19,18 @@ function parseDate(str: string | number | undefined): string {
   const s = str.toString().trim();
   if (!s) return "";
 
+  // 如果是纯数字字符串（Excel日期序列号），尝试转换
+  if (/^\d{4,6}$/.test(s)) {
+    const numValue = parseInt(s, 10);
+    if (numValue > 30000 && numValue < 60000) { // Excel日期序列号范围
+      const timestamp = (numValue - 25569) * 86400 * 1000;
+      const date = new Date(timestamp);
+      if (!isNaN(date.getTime())) {
+        return date.toISOString().split('T')[0];
+      }
+    }
+  }
+
   // 多种日期格式解析
   const patterns = [
     // 完整日期 2025-01-15
