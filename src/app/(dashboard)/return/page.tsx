@@ -864,11 +864,11 @@ export default function ReturnPage() {
             </div>
           )}
 
-          {/* 表格 */}
-          <div className="bg-white m-4 rounded-lg shadow-sm overflow-hidden">
-            <div className="overflow-x-auto">
+          {/* 表格 - 固定高度支持滚动 */}
+          <div className="bg-white mx-4 mt-2 rounded-lg shadow-sm">
+            <div className="overflow-auto" style={{ maxHeight: 'calc(100vh - 340px)' }}>
               <table className="w-full">
-                <thead className="bg-gray-100 border-b border-gray-200">
+                <thead className="bg-gray-100 border-b border-gray-200 sticky top-0 z-10">
                   <tr>
                     <th className="px-4 py-3 text-left text-sm font-medium text-gray-600 w-10 whitespace-nowrap">
                       <input
