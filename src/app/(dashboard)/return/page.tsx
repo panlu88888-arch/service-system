@@ -91,7 +91,13 @@ const getDateRange = (type: string) => {
   const yesterday = new Date(today);
   yesterday.setDate(yesterday.getDate() - 1);
   
-  const formatDate = (d: Date) => d.toISOString().split("T")[0];
+  // 使用本地时间格式化日期
+  const formatDate = (d: Date) => {
+    const year = d.getFullYear();
+    const month = String(d.getMonth() + 1).padStart(2, "0");
+    const day = String(d.getDate()).padStart(2, "0");
+    return `${year}-${month}-${day}`;
+  };
   
   switch (type) {
     case "today":
@@ -1213,11 +1219,35 @@ function ReturnOrderDialog({ open, onOpenChange, order, onSuccess, initialData, 
     const url = order ? `/api/return/${order.id}` : "/api/return";
     const method = order ? "PUT" : "POST";
 
+    // 将驼峰格式转换为下划线格式
+    const submitData: Record<string, unknown> = {
+      date: formData.date,
+      platform: formData.platform,
+      order_no: formData.orderNo,
+      customer_name: formData.customerName,
+      phone: formData.phone,
+      address: formData.address,
+      price: formData.price,
+      refund_amount: formData.refundAmount,
+      return_reason: formData.returnReason,
+      return_logistics_no: formData.returnLogisticsNo,
+      model: formData.model,
+      special_note: formData.specialNote || formData.remark,
+      refund_status: formData.refundStatus || "待处理",
+      after_sales_type: formData.afterSalesType,
+      defective: formData.defective,
+      sn_code: formData.snCode,
+      arrival_date: formData.arrivalDate,
+      refund_date: formData.refundDate,
+      remark: formData.remark,
+      recorder: formData.recorder,
+    };
+
     try {
       const res = await fetch(url, {
         method,
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(formData),
+        body: JSON.stringify(submitData),
       });
 
       if (res.ok) {
