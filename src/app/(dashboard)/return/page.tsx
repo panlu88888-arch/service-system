@@ -647,42 +647,6 @@ export default function ReturnPage() {
             >
               <Plus className="w-4 h-4 mr-1" /> 新增订单
             </Button>
-            <Popover open={columnSelectorOpen} onOpenChange={setColumnSelectorOpen}>
-              <PopoverTrigger asChild>
-                <Button
-                  variant="outline"
-                  className="bg-white/20 border-white/30 text-white hover:bg-white/30"
-                >
-                  <TableIcon className="w-4 h-4 mr-1" /> 显示指标
-                </Button>
-              </PopoverTrigger>
-              <PopoverContent className="w-80 p-4" align="end">
-                <div className="space-y-3">
-                  <div className="flex items-center justify-between">
-                    <h3 className="font-medium">选择显示列</h3>
-                    <Button variant="ghost" size="sm" onClick={showAllColumns} className="text-xs h-6">
-                      显示全部
-                    </Button>
-                  </div>
-                  <div className="grid grid-cols-2 gap-2">
-                    {ALL_COLUMNS.map((col) => (
-                      <label
-                        key={col.key}
-                        className="flex items-center gap-2 text-sm cursor-pointer hover:bg-gray-50 px-2 py-1 rounded"
-                      >
-                        <input
-                          type="checkbox"
-                          checked={visibleColumns.has(col.key)}
-                          onChange={() => toggleColumn(col.key)}
-                          className="rounded"
-                        />
-                        <span className="truncate">{col.label}</span>
-                      </label>
-                    ))}
-                  </div>
-                </div>
-              </PopoverContent>
-            </Popover>
           </div>
         </div>
       </div>
@@ -812,6 +776,39 @@ export default function ReturnPage() {
                 <Button variant="outline" size="sm" onClick={handleSearch}>
                   <Search className="w-4 h-4 mr-1" /> 搜索
                 </Button>
+                <Popover open={columnSelectorOpen} onOpenChange={setColumnSelectorOpen}>
+                  <PopoverTrigger asChild>
+                    <Button variant="outline" size="sm">
+                      <TableIcon className="w-4 h-4 mr-1" /> 自定义指标
+                    </Button>
+                  </PopoverTrigger>
+                  <PopoverContent className="w-80 p-4" align="start">
+                    <div className="space-y-3">
+                      <div className="flex items-center justify-between">
+                        <h3 className="font-medium">选择显示列</h3>
+                        <Button variant="ghost" size="sm" onClick={showAllColumns} className="text-xs h-6">
+                          显示全部
+                        </Button>
+                      </div>
+                      <div className="grid grid-cols-2 gap-2">
+                        {ALL_COLUMNS.map((col) => (
+                          <label
+                            key={col.key}
+                            className="flex items-center gap-2 text-sm cursor-pointer hover:bg-gray-50 px-2 py-1 rounded"
+                          >
+                            <input
+                              type="checkbox"
+                              checked={visibleColumns.has(col.key)}
+                              onChange={() => toggleColumn(col.key)}
+                              className="rounded"
+                            />
+                            <span className="truncate">{col.label}</span>
+                          </label>
+                        ))}
+                      </div>
+                    </div>
+                  </PopoverContent>
+                </Popover>
               </div>
               <div className="flex items-center gap-2">
                 <select
