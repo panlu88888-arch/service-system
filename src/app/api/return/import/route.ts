@@ -174,6 +174,18 @@ function normalizeRecord(record: Record<string, unknown>): Record<string, string
     else if (k === "退款状态" || k === "状态") {
       normalized["refund_status"] = v;
     }
+    // 到仓日期 / 到仓时间 -> arrival_date
+    else if (k === "到仓日期" || k === "到仓时间") {
+      normalized["arrival_date"] = v;
+    }
+    // 副品 -> defective
+    else if (k === "副品") {
+      normalized["defective"] = v;
+    }
+    // SN码 / SN / 序列号 -> sn_code
+    else if (k === "SN码" || k === "SN" || k === "序列号" || k === "sn码") {
+      normalized["sn_code"] = v;
+    }
   }
   
   return normalized;
