@@ -69,11 +69,11 @@ export async function GET(request: NextRequest) {
   }
 
   if (startDate) {
-    orderList = orderList.filter((o) => o.date && o.date >= startDate);
+    orderList = orderList.filter((o) => o.arrival_date && o.arrival_date >= startDate);
   }
 
   if (endDate) {
-    orderList = orderList.filter((o) => o.date && o.date <= endDate);
+    orderList = orderList.filter((o) => o.arrival_date && o.arrival_date <= endDate);
   }
 
   return NextResponse.json({
