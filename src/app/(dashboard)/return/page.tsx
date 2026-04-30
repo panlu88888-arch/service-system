@@ -66,6 +66,7 @@ interface ReturnOrder {
   returnReason: string;
   afterSalesReason: string;
   remark: string;
+  special_note: string;
   returnLogisticsNo: string;
   refundAmount: string;
   refundStatus: string;
@@ -384,6 +385,7 @@ export default function ReturnPage() {
     returnReason: String(record.return_reason || ""),
     afterSalesReason: String(record.return_reason || ""),
     remark: String(record.remark || ""),
+    special_note: String(record.special_note || ""),
     returnLogisticsNo: String(record.return_logistics_no || ""),
     refundAmount: String(record.refund_amount || record.price || ""),
     refundStatus: String(record.refund_status || "待处理"),
@@ -932,7 +934,7 @@ export default function ReturnPage() {
                         {visibleColumns.has("refundAmount") && <td className="px-4 py-3 text-sm text-red-600 font-medium whitespace-nowrap">{order.refundAmount ? `¥${order.refundAmount}` : "-"}</td>}
                         {visibleColumns.has("afterSalesType") && <td className="px-4 py-3 text-sm text-gray-700 whitespace-nowrap">{order.afterSalesType || order.returnReason}</td>}
                         {visibleColumns.has("returnReason") && <td className="px-4 py-3 text-sm text-gray-700 whitespace-nowrap">{order.returnReason}</td>}
-                        {visibleColumns.has("remark") && <td className="px-4 py-3 text-sm text-gray-500 whitespace-nowrap" title={order.remark}>{order.remark || "-"}</td>}
+                        {visibleColumns.has("remark") && <td className="px-4 py-3 text-sm text-gray-500 whitespace-normal" title={order.special_note}>{order.special_note || "-"}</td>}
                         {visibleColumns.has("returnLogisticsNo") && <td className="px-4 py-3 text-sm whitespace-nowrap"><CopyableCell value={order.returnLogisticsNo || "-"} /></td>}
                         {visibleColumns.has("arrivalDate") && <td className="px-4 py-3 text-sm text-gray-700 whitespace-nowrap">{order.arrivalDate || "-"}</td>}
                         {visibleColumns.has("model") && <td className="px-4 py-3 text-sm text-gray-700 whitespace-nowrap">{order.model || "-"}</td>}
