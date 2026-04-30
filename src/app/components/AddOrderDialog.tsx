@@ -9,7 +9,7 @@ import {
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Loader2, Search, X } from "lucide-react";
+import { Loader2, Search, X, ScanLine } from "lucide-react";
 import { defectiveOptions, formatPrice } from "@/config/options";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { DefectiveSelect } from "@/components/ui/defective-select";
@@ -29,6 +29,11 @@ export default function AddOrderDialog({ open, onOpenChange, onSuccess, defaultD
   const [formData, setFormData] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
+  // 智能识别状态
+  const [smartInputText, setSmartInputText] = useState("");
+  const [smartInputImage, setSmartInputImage] = useState("");
+  const [smartInputLoading, setSmartInputLoading] = useState(false);
+  const [smartInputOpen, setSmartInputOpen] = useState(false);
 
   // 从配置获取动态选项
   const platformOptions = config?.platforms || [];
@@ -95,6 +100,38 @@ export default function AddOrderDialog({ open, onOpenChange, onSuccess, defaultD
     return Object.keys(newErrors).length === 0;
   };
 
+  // 智能识别处理
+  const handleSmartInput = async () => {
+    if (!smartInputText.trim() && !smartInputImage.trim()) {
+      alert("请输入订单文本或上传图片");
+      return;
+    }
+    setSmartInputLoading(true);
+    try {
+      const res = await fetch("/api/smart-input", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          text: smartInputText || null,
+          imageUrl: smartInputImage || null,
+        }),
+      });
+      const data = await res.json();
+      if (data.success && data.data) {
+        setFormData(prev => ({ ...prev, ...data.data }));
+        setSmartInputText("");
+        setSmartInputImage("");
+        setSmartInputOpen(false);
+      } else {
+        alert(data.error || "识别失败");
+      }
+    } catch (error) {
+      console.error("识别失败:", error);
+      alert("识别失败，请重试");
+    }
+    setSmartInputLoading(false);
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!validateForm()) {
@@ -148,6 +185,44 @@ export default function AddOrderDialog({ open, onOpenChange, onSuccess, defaultD
         </DialogHeader>
 
         <form onSubmit={handleSubmit} className="space-y-4">
+          {/* 智能识别区域 */}
+          <div className="border rounded-lg p-3 bg-gray-50">
+            <button
+              type="button"
+              onClick={() => setSmartInputOpen(!smartInputOpen)}
+              className="flex items-center gap-2 text-sm font-medium text-blue-600 hover:text-blue-700"
+            >
+              <ScanLine className="w-4 h-4" />
+              {smartInputOpen ? "收起智能识别" : "智能识别"}
+            </button>
+            {smartInputOpen && (
+              <div className="mt-3 space-y-3">
+                <div className="flex gap-2">
+                  <Input
+                    value={smartInputText}
+                    onChange={(e) => setSmartInputText(e.target.value)}
+                    placeholder="粘贴订单文本内容..."
+                    className="flex-1"
+                  />
+                  <Input
+                    value={smartInputImage}
+                    onChange={(e) => setSmartInputImage(e.target.value)}
+                    placeholder="或输入图片URL"
+                    className="flex-1"
+                  />
+                  <Button
+                    type="button"
+                    onClick={handleSmartInput}
+                    disabled={smartInputLoading}
+                    size="sm"
+                  >
+                    {smartInputLoading ? "识别中..." : "开始识别"}
+                  </Button>
+                </div>
+                <p className="text-xs text-gray-500">支持粘贴订单截图文字或输入图片URL自动识别</p>
+              </div>
+            )}
+          </div>
           <div className="grid grid-cols-2 gap-4">
             {fields.map((field) => (
               <div key={field.key}>

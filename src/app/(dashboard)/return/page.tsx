@@ -141,8 +141,6 @@ export default function ReturnPage() {
   const [activeTab, setActiveTab] = useState("orders");
   const [activePlatformTab, setActivePlatformTab] = useState("all");
   const [activeStatusTab, setActiveStatusTab] = useState("all");
-  const [smartInputOpen, setSmartInputOpen] = useState(false);
-  const [smartInputDefaultData, setSmartInputDefaultData] = useState<Record<string, string>>({});
   const [timeRange, setTimeRange] = useState("thisMonth");
   const [customRange, setCustomRange] = useState({ start: "", end: "" });
   const [importDialogOpen, setImportDialogOpen] = useState(false);
@@ -1077,9 +1075,6 @@ export default function ReturnPage() {
         }}
         onSuccess={() => { fetchOrders(); setAddDialogOpen(false); setImportData(null); }}
         initialData={importData || undefined}
-        smartInputOpen={smartInputOpen}
-        setSmartInputOpen={setSmartInputOpen}
-        setSmartInputDefaultData={setSmartInputDefaultData}
       />
       <ReturnOrderDialog
         open={editDialogOpen}
@@ -1102,34 +1097,18 @@ export default function ReturnPage() {
         onOpenChange={setImportDialogOpen}
         onImport={handleImportFromAfterSales}
       />
-      {/* 智能识别对话框 */}
-      <SmartInputDialog
-        open={smartInputOpen}
-        onOpenChange={setSmartInputOpen}
-        mode="return"
-        autoApply={true}
-        onSuccess={(data) => {
-          if (data && Object.keys(data).length > 0) {
-            setImportData(data);
-            setAddDialogOpen(true);
-          }
-        }}
-      />
     </div>
   );
 }
 
 type ReturnOrderFormData = Record<string, string>;
 
-function ReturnOrderDialog({ open, onOpenChange, order, onSuccess, initialData, smartInputOpen, setSmartInputOpen, setSmartInputDefaultData }: {
+function ReturnOrderDialog({ open, onOpenChange, order, onSuccess, initialData }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   order?: ReturnOrder | null;
   onSuccess: () => void;
   initialData?: ReturnOrderFormData;
-  smartInputOpen?: boolean;
-  setSmartInputOpen?: (open: boolean) => void;
-  setSmartInputDefaultData?: (data: Record<string, string>) => void;
 }) {
   const { config } = useConfig();
   const [formData, setFormData] = useState<Record<string, string>>({
@@ -1137,6 +1116,11 @@ function ReturnOrderDialog({ open, onOpenChange, order, onSuccess, initialData, 
     refundStatus: "待处理",
   });
   const [saving, setSaving] = useState(false);
+  // 智能识别状态
+  const [smartInputText, setSmartInputText] = useState("");
+  const [smartInputImage, setSmartInputImage] = useState("");
+  const [smartInputLoading, setSmartInputLoading] = useState(false);
+  const [smartInputOpen, setSmartInputOpen] = useState(false);
 
   // 将 config.afterSalesReasons 转换为 ReasonSelect 需要的格式
   const reasonOptions = config?.afterSalesReasons?.map(item => ({
@@ -1211,6 +1195,39 @@ function ReturnOrderDialog({ open, onOpenChange, order, onSuccess, initialData, 
     }
   }, [order, initialData, open]);
 
+  // 智能识别处理
+  const handleSmartInput = async () => {
+    if (!smartInputText.trim() && !smartInputImage.trim()) {
+      alert("请输入订单文本或上传图片");
+      return;
+    }
+    setSmartInputLoading(true);
+    try {
+      const res = await fetch("/api/smart-input", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          text: smartInputText || null,
+          imageUrl: smartInputImage || null,
+        }),
+      });
+      const data = await res.json();
+      if (data.success && data.data) {
+        // 合并识别结果到表单
+        setFormData(prev => ({ ...prev, ...data.data }));
+        setSmartInputText("");
+        setSmartInputImage("");
+        setSmartInputOpen(false);
+      } else {
+        alert(data.error || "识别失败");
+      }
+    } catch (error) {
+      console.error("识别失败:", error);
+      alert("识别失败，请重试");
+    }
+    setSmartInputLoading(false);
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     console.log("提交表单数据:", formData);
@@ -1263,30 +1280,51 @@ function ReturnOrderDialog({ open, onOpenChange, order, onSuccess, initialData, 
     }
   };
 
-  const onSmartInputOpen = (data: ReturnOrderFormData) => {
-    setSmartInputOpen?.(true);
-    setSmartInputDefaultData?.(data);
-  };
-
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-2xl max-h-[80vh] overflow-y-auto">
         <DialogHeader>
-          <div className="flex items-center justify-between">
-            <DialogTitle>{order ? "编辑退货订单" : "新增退货订单"}</DialogTitle>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => onSmartInputOpen?.(formData)}
-              className="flex items-center gap-1"
-            >
-              <ScanLine className="w-4 h-4" />
-              智能识别
-            </Button>
-          </div>
+          <DialogTitle>{order ? "编辑退货订单" : "新增退货订单"}</DialogTitle>
         </DialogHeader>
         <form onSubmit={handleSubmit} className="space-y-4">
+          {/* 智能识别区域 */}
+          <div className="border rounded-lg p-3 bg-gray-50">
+            <button
+              type="button"
+              onClick={() => setSmartInputOpen(!smartInputOpen)}
+              className="flex items-center gap-2 text-sm font-medium text-blue-600 hover:text-blue-700"
+            >
+              <ScanLine className="w-4 h-4" />
+              {smartInputOpen ? "收起智能识别" : "智能识别"}
+            </button>
+            {smartInputOpen && (
+              <div className="mt-3 space-y-3">
+                <div className="flex gap-2">
+                  <Input
+                    value={smartInputText}
+                    onChange={(e) => setSmartInputText(e.target.value)}
+                    placeholder="粘贴订单文本内容..."
+                    className="flex-1"
+                  />
+                  <Input
+                    value={smartInputImage}
+                    onChange={(e) => setSmartInputImage(e.target.value)}
+                    placeholder="或输入图片URL"
+                    className="flex-1"
+                  />
+                  <Button
+                    type="button"
+                    onClick={handleSmartInput}
+                    disabled={smartInputLoading}
+                    size="sm"
+                  >
+                    {smartInputLoading ? "识别中..." : "开始识别"}
+                  </Button>
+                </div>
+                <p className="text-xs text-gray-500">支持粘贴订单截图文字或输入图片URL自动识别</p>
+              </div>
+            )}
+          </div>
           <div className="grid grid-cols-3 gap-4">
             <div>
               <label className="text-sm font-medium text-gray-700">日期</label>

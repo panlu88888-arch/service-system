@@ -12,8 +12,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Statistics } from "@/types";
-import { Search, Trash2, Edit2, ChevronLeft, ChevronRight, Upload, Download, ScanLine } from "lucide-react";
-import SmartInputDialog from "@/app/components/SmartInputDialog";
+import { Search, Trash2, Edit2, ChevronLeft, ChevronRight, Upload, Download } from "lucide-react";
 import AddOrderDialog from "@/app/components/AddOrderDialog";
 import EditOrderDialog from "@/app/components/EditOrderDialog";
 import { CopyableCell } from "@/components/ui/copyable-cell";
@@ -58,8 +57,6 @@ export default function AfterSalesPage() {
   const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
   const [recorders, setRecorders] = useState<string[]>([]);
   const [selectedRows, setSelectedRows] = useState<Set<string>>(new Set());
-  const [smartInputOpen, setSmartInputOpen] = useState(false);
-  const [smartInputDefaultData, setSmartInputDefaultData] = useState<Record<string, string>>({});
   const [addOrderOpen, setAddOrderOpen] = useState(false);
   const [editOrder, setEditOrder] = useState<Order | null>(null);
   const [importing, setImporting] = useState(false);
@@ -258,27 +255,6 @@ export default function AfterSalesPage() {
             <h1 className="text-xl font-semibold">售后订单管理</h1>
           </div>
           <div className="flex items-center gap-3">
-            <Button
-              variant="outline"
-              className="bg-white/20 border-white/30 text-white hover:bg-white/30"
-              onClick={() => setSmartInputOpen(true)}
-            >
-              <svg className="w-4 h-4 mr-1" fill="currentColor" viewBox="0 0 20 20">
-                <path d="M11.3 1.046A1 1 0 0112 2v5h4a1 1 0 01.82 1.573l-7 10A1 1 0 018 18v-5H4a1 1 0 01-.82-1.573l7-10a1 1 0 011.12-.38z" />
-              </svg>
-              智能录入
-            </Button>
-            <Button
-              variant="outline"
-              className="bg-white/20 border-white/30 text-white hover:bg-white/30"
-              onClick={() => {
-                setSmartInputDefaultData({});
-                setSmartInputOpen(true);
-              }}
-            >
-              <ScanLine className="w-4 h-4 mr-1" />
-              智能识别
-            </Button>
             <Button
               variant="outline"
               className="bg-white/20 border-white/30 text-white hover:bg-white/30"
@@ -641,27 +617,12 @@ export default function AfterSalesPage() {
       </div>
 
       {/* Dialogs */}
-      <SmartInputDialog
-        open={smartInputOpen}
-        onOpenChange={setSmartInputOpen}
-        mode="return"
-        autoApply={true}
-        defaultData={smartInputDefaultData}
-        onSuccess={(data) => {
-          if (data && Object.keys(data).length > 0) {
-            setSmartInputDefaultData(data);
-            setAddOrderOpen(true);
-          }
-        }}
-      />
       <AddOrderDialog
         open={addOrderOpen}
         onOpenChange={setAddOrderOpen}
-        defaultData={smartInputDefaultData}
         onSuccess={() => {
           fetchOrders();
           setAddOrderOpen(false);
-          setSmartInputDefaultData({});
         }}
       />
       <EditOrderDialog

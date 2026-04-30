@@ -3,7 +3,8 @@
 import { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Search, Trash2, Edit2, ChevronLeft, ChevronRight, Plus, Download, Upload, ArrowDownFromLine, Sparkles, TableIcon, BarChart3 } from "lucide-react";
+import { Textarea } from "@/components/ui/textarea";
+import { Search, Trash2, Edit2, ChevronLeft, ChevronRight, Plus, Download, Upload, ArrowDownFromLine, Sparkles, TableIcon, BarChart3, ScanLine } from "lucide-react";
 import {
   Table,
   TableBody,
@@ -19,7 +20,6 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { ImportFromAfterSalesDialog } from "@/components/ui/import-from-after-sales-dialog";
-import SmartInputDialog from "@/components/ui/smart-input-dialog";
 import { CopyableCell } from "@/components/ui/copyable-cell";
 import { ReasonSelect } from "@/components/ui/reason-select";
 import { useConfig } from "@/contexts/config-context";
@@ -100,12 +100,14 @@ export default function ReplacePage() {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [importDialogOpen, setImportDialogOpen] = useState(false);
   const [importData, setImportData] = useState<Record<string, string> | null>(null);
-  const [smartInputOpen, setSmartInputOpen] = useState(false);
-  const [smartInputDefaultData, setSmartInputDefaultData] = useState<Record<string, string>>({});
   const [activeTab, setActiveTab] = useState("orders");
   const [activePlatformTab, setActivePlatformTab] = useState("all");
   const [timeRange, setTimeRange] = useState("today");
   const [showDatePickers, setShowDatePickers] = useState(false);
+  const [smartInputOpen, setSmartInputOpen] = useState(false);
+  const [smartInputText, setSmartInputText] = useState("");
+  const [smartInputImage, setSmartInputImage] = useState("");
+  const [smartInputLoading, setSmartInputLoading] = useState(false);
 
   // 将 config.afterSalesReasons 转换为 ReasonSelect 需要的格式
   const reasonOptions = config?.afterSalesReasons?.map(item => ({
@@ -231,30 +233,6 @@ export default function ReplacePage() {
     setImportData(importDataObj);
     setImportDialogOpen(false);
     setAddDialogOpen(true);
-  };
-
-  // 智能录入成功回调
-  const handleSmartInputSuccess = (data: Record<string, string>) => {
-    if (data && Object.keys(data).length > 0) {
-      setImportData({
-        date: data.date || new Date().toISOString().split("T")[0],
-        platform: data.platform || "",
-        orderNo: data.orderNo || "",
-        customerName: data.customerName || "",
-        phone: data.phone || "",
-        address: data.address || "",
-        price: data.price || "",
-        model: data.model || "",
-        defective: data.defective || "",
-        afterSalesType: data.afterSalesType || "换货",
-        afterSalesReason: data.afterSalesReason || "",
-        deliveryNo: data.deliveryNo || "",
-        deliveryDate: data.deliveryDate || "",
-        specialNote: data.specialNote || "",
-      });
-      setSmartInputOpen(false);
-      setAddDialogOpen(true);
-    }
   };
 
   // 数据库字段映射到前端字段
@@ -787,15 +765,6 @@ export default function ReplacePage() {
         onOpenChange={setImportDialogOpen}
         onImport={handleImportFromAfterSales}
       />
-      <SmartInputDialog
-        open={smartInputOpen}
-        onOpenChange={setSmartInputOpen}
-        onSuccess={handleSmartInputSuccess}
-        apiEndpoint="/api/replace/smart-input"
-        title="补寄换货订单智能录入"
-        successButtonText="保存订单"
-        excludeFields={["returnReason", "snCode"]}
-      />
     </div>
   );
 }
@@ -815,6 +784,11 @@ function ReplaceOrderDialog({ open, onOpenChange, order, onSuccess, initialData 
     afterSalesType: "换货",
   });
   const [saving, setSaving] = useState(false);
+  // 智能识别状态
+  const [smartInputText, setSmartInputText] = useState("");
+  const [smartInputImage, setSmartInputImage] = useState("");
+  const [smartInputLoading, setSmartInputLoading] = useState(false);
+  const [smartInputOpen, setSmartInputOpen] = useState(false);
 
   // 将 config.afterSalesReasons 转换为 ReasonSelect 需要的格式
   const reasonOptions = config?.afterSalesReasons?.map(item => ({
@@ -867,6 +841,38 @@ function ReplaceOrderDialog({ open, onOpenChange, order, onSuccess, initialData 
     }
   }, [order, initialData, open]);
 
+  // 智能识别处理
+  const handleSmartInput = async () => {
+    if (!smartInputText.trim() && !smartInputImage.trim()) {
+      alert("请输入订单文本或上传图片");
+      return;
+    }
+    setSmartInputLoading(true);
+    try {
+      const res = await fetch("/api/smart-input", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          text: smartInputText || null,
+          imageUrl: smartInputImage || null,
+        }),
+      });
+      const data = await res.json();
+      if (data.success && data.data) {
+        setFormData(prev => ({ ...prev, ...data.data }));
+        setSmartInputText("");
+        setSmartInputImage("");
+        setSmartInputOpen(false);
+      } else {
+        alert(data.error || "识别失败");
+      }
+    } catch (error) {
+      console.error("识别失败:", error);
+      alert("识别失败，请重试");
+    }
+    setSmartInputLoading(false);
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setSaving(true);
@@ -900,6 +906,51 @@ function ReplaceOrderDialog({ open, onOpenChange, order, onSuccess, initialData 
         <DialogHeader>
           <DialogTitle>{order ? "编辑补寄换货订单" : "新增补寄换货订单"}</DialogTitle>
         </DialogHeader>
+        {/* 智能识别输入区域 */}
+        <div className="border rounded-lg p-4 bg-gradient-to-r from-blue-50 to-indigo-50">
+          <div className="flex items-center gap-2 mb-3">
+            <ScanLine className="w-5 h-5 text-blue-600" />
+            <span className="font-medium text-blue-900">智能识别</span>
+          </div>
+          <div className="space-y-2">
+            <Textarea
+              placeholder="粘贴订单文本（支持文字和图片URL）"
+              value={smartInputText}
+              onChange={(e) => setSmartInputText(e.target.value)}
+              className="min-h-[60px] bg-white"
+            />
+            <div className="flex items-center gap-2">
+              <Input
+                type="file"
+                accept="image/*"
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  if (file) {
+                    const reader = new FileReader();
+                    reader.onload = (ev) => setSmartInputImage(ev.target?.result as string);
+                    reader.readAsDataURL(file);
+                  }
+                }}
+                className="flex-1"
+              />
+              <Button type="button" onClick={handleSmartInput} disabled={smartInputLoading}>
+                {smartInputLoading ? "识别中..." : "开始识别"}
+              </Button>
+            </div>
+            {smartInputImage && (
+              <div className="relative inline-block">
+                <img src={smartInputImage} alt="预览" className="h-16 rounded border" />
+                <button
+                  type="button"
+                  onClick={() => setSmartInputImage("")}
+                  className="absolute -top-2 -right-2 w-5 h-5 bg-red-500 text-white rounded-full text-xs"
+                >
+                  ×
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="grid grid-cols-3 gap-4">
             <div>
