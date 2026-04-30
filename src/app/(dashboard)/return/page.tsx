@@ -667,30 +667,7 @@ export default function ReturnPage() {
             >
               今日
             </Button>
-            <Button
-              variant={timeRange === "yesterday" ? "default" : "outline"}
-              size="sm"
-              onClick={() => handleTimeRangeChange("yesterday")}
-              className={timeRange === "yesterday" ? "bg-blue-500" : ""}
-            >
-              昨天
-            </Button>
-            <Button
-              variant={timeRange === "week" ? "default" : "outline"}
-              size="sm"
-              onClick={() => handleTimeRangeChange("week")}
-              className={timeRange === "week" ? "bg-blue-500" : ""}
-            >
-              最近一周
-            </Button>
-            <Button
-              variant={timeRange === "month" ? "default" : "outline"}
-              size="sm"
-              onClick={() => handleTimeRangeChange("month")}
-              className={timeRange === "month" ? "bg-blue-500" : ""}
-            >
-              最近一月
-            </Button>
+
             <Button
               variant={timeRange === "thisMonth" ? "default" : "outline"}
               size="sm"
