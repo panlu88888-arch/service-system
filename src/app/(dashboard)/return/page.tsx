@@ -3,7 +3,7 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Search, Trash2, Edit2, ChevronLeft, ChevronRight, Plus, Download, BarChart3, TableIcon, ArrowDownFromLine, Sparkles, Upload, FileText, Loader2, ScanLine, ImageIcon } from "lucide-react";
+import { Search, Trash2, Edit2, ChevronLeft, ChevronRight, Plus, Download, BarChart3, TableIcon, ArrowDownFromLine, Sparkles, Upload, FileText, Loader2, ScanLine, ImageIcon, Clipboard, X } from "lucide-react";
 import {
   Table,
   TableBody,
@@ -1121,6 +1121,10 @@ function ReturnOrderDialog({ open, onOpenChange, order, onSuccess, initialData }
   const [smartInputImage, setSmartInputImage] = useState("");
   const [smartInputLoading, setSmartInputLoading] = useState(false);
   const [smartInputOpen, setSmartInputOpen] = useState(false);
+  const [smartInputLocalImage, setSmartInputLocalImage] = useState("");
+  const smartInputFileRef = useRef<HTMLInputElement>(null);
+  const smartInputPasteRef = useRef<HTMLDivElement>(null);
+  const [smartInputDragging, setSmartInputDragging] = useState(false);
 
   // 将 config.afterSalesReasons 转换为 ReasonSelect 需要的格式
   const reasonOptions = config?.afterSalesReasons?.map(item => ({
@@ -1195,6 +1199,55 @@ function ReturnOrderDialog({ open, onOpenChange, order, onSuccess, initialData }
     }
   }, [order, initialData, open]);
 
+  // 智能识别 - 处理图片文件
+  const handleSmartInputImageFile = async (file: File) => {
+    setSmartInputLoading(true);
+    const formData = new FormData();
+    formData.append("file", file);
+    try {
+      const res = await fetch("/api/upload", { method: "POST", body: formData });
+      const result = await res.json();
+      if (result.success) {
+        const fullUrl = `${window.location.origin}${result.url}`;
+        setSmartInputImage(fullUrl);
+        setSmartInputLocalImage(fullUrl);
+      }
+    } catch (error) {
+      console.error("Upload failed:", error);
+    }
+    setSmartInputLoading(false);
+  };
+
+  // 智能识别 - 粘贴事件
+  useEffect(() => {
+    const handlePaste = async (e: ClipboardEvent) => {
+      if (!smartInputOpen) return;
+      const items = e.clipboardData?.items;
+      if (!items) return;
+      for (let i = 0; i < items.length; i++) {
+        const item = items[i];
+        if (item.type.startsWith("image/")) {
+          e.preventDefault();
+          const file = item.getAsFile();
+          if (file) await handleSmartInputImageFile(file);
+          return;
+        }
+      }
+    };
+    document.addEventListener("paste", handlePaste);
+    return () => document.removeEventListener("paste", handlePaste);
+  }, [smartInputOpen]);
+
+  // 智能识别 - 拖拽事件
+  const handleSmartInputDragOver = (e: React.DragEvent) => { e.preventDefault(); setSmartInputDragging(true); };
+  const handleSmartInputDragLeave = () => setSmartInputDragging(false);
+  const handleSmartInputDrop = async (e: React.DragEvent) => {
+    e.preventDefault();
+    setSmartInputDragging(false);
+    const file = e.dataTransfer.files?.[0];
+    if (file?.type.startsWith("image/")) await handleSmartInputImageFile(file);
+  };
+
   // 智能识别处理
   const handleSmartInput = async () => {
     if (!smartInputText.trim() && !smartInputImage.trim()) {
@@ -1217,6 +1270,7 @@ function ReturnOrderDialog({ open, onOpenChange, order, onSuccess, initialData }
         setFormData(prev => ({ ...prev, ...data.data }));
         setSmartInputText("");
         setSmartInputImage("");
+        setSmartInputLocalImage("");
         setSmartInputOpen(false);
       } else {
         alert(data.error || "识别失败");
@@ -1321,7 +1375,47 @@ function ReturnOrderDialog({ open, onOpenChange, order, onSuccess, initialData }
                     {smartInputLoading ? "识别中..." : "开始识别"}
                   </Button>
                 </div>
-                <p className="text-xs text-gray-500">支持粘贴订单截图文字或输入图片URL自动识别</p>
+                <div
+                  ref={smartInputPasteRef}
+                  onDragOver={handleSmartInputDragOver}
+                  onDragLeave={handleSmartInputDragLeave}
+                  onDrop={handleSmartInputDrop}
+                  onClick={() => smartInputFileRef.current?.click()}
+                  className={`border-2 border-dashed rounded-lg p-4 text-center transition-colors cursor-pointer ${
+                    smartInputDragging ? "border-blue-500 bg-blue-50" : "border-gray-300 hover:border-blue-400"
+                  }`}
+                >
+                  <input
+                    type="file"
+                    accept="image/*"
+                    ref={smartInputFileRef}
+                    className="hidden"
+                    onChange={async (e) => {
+                      const file = e.target.files?.[0];
+                      if (file) await handleSmartInputImageFile(file);
+                      e.target.value = "";
+                    }}
+                  />
+                  {smartInputLocalImage ? (
+                    <div className="relative inline-block">
+                      <img src={smartInputLocalImage} alt="Preview" className="max-h-32 mx-auto rounded" />
+                      <button
+                        onClick={(e) => { e.stopPropagation(); setSmartInputLocalImage(""); setSmartInputImage(""); }}
+                        className="absolute -top-2 -right-2 bg-red-500 text-white rounded-full p-1"
+                      >
+                        <X className="w-4 h-4" />
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="flex flex-col items-center gap-1">
+                      <div className="flex gap-3 justify-center">
+                        <Upload className="w-8 h-8 text-gray-400" />
+                        <Clipboard className="w-8 h-8 text-gray-400" />
+                      </div>
+                      <p className="text-xs text-gray-500">点击上传、拖拽或直接粘贴图片 (Ctrl+V)</p>
+                    </div>
+                  )}
+                </div>
               </div>
             )}
           </div>

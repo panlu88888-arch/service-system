@@ -4,7 +4,7 @@ import { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { Search, Trash2, Edit2, ChevronLeft, ChevronRight, Plus, Download, Upload, ArrowDownFromLine, Sparkles, TableIcon, BarChart3, ScanLine } from "lucide-react";
+import { Search, Trash2, Edit2, ChevronLeft, ChevronRight, Plus, Download, Upload, ArrowDownFromLine, Sparkles, TableIcon, BarChart3, ScanLine, Clipboard, X } from "lucide-react";
 import {
   Table,
   TableBody,
@@ -108,6 +108,10 @@ export default function ReplacePage() {
   const [smartInputText, setSmartInputText] = useState("");
   const [smartInputImage, setSmartInputImage] = useState("");
   const [smartInputLoading, setSmartInputLoading] = useState(false);
+  const [smartInputLocalImage, setSmartInputLocalImage] = useState("");
+  const smartInputFileRef = useRef<HTMLInputElement>(null);
+  const smartInputPasteRef = useRef<HTMLDivElement>(null);
+  const [smartInputDragging, setSmartInputDragging] = useState(false);
 
   // 将 config.afterSalesReasons 转换为 ReasonSelect 需要的格式
   const reasonOptions = config?.afterSalesReasons?.map(item => ({
@@ -256,6 +260,87 @@ export default function ReplacePage() {
     recorder: String(record.recorder || ""),
     createdAt: String(record.created_at || ""),
   });
+
+  // 智能识别 - 处理图片文件
+  const handleSmartInputImageFile = async (file: File) => {
+    setSmartInputLoading(true);
+    const formData = new FormData();
+    formData.append("file", file);
+    try {
+      const res = await fetch("/api/upload", { method: "POST", body: formData });
+      const result = await res.json();
+      if (result.success) {
+        const fullUrl = `${window.location.origin}${result.url}`;
+        setSmartInputImage(fullUrl);
+        setSmartInputLocalImage(fullUrl);
+      }
+    } catch (error) {
+      console.error("Upload failed:", error);
+    }
+    setSmartInputLoading(false);
+  };
+
+  // 智能识别 - 粘贴事件
+  useEffect(() => {
+    const handlePaste = async (e: ClipboardEvent) => {
+      if (!smartInputOpen) return;
+      const items = e.clipboardData?.items;
+      if (!items) return;
+      for (let i = 0; i < items.length; i++) {
+        const item = items[i];
+        if (item.type.startsWith("image/")) {
+          e.preventDefault();
+          const file = item.getAsFile();
+          if (file) await handleSmartInputImageFile(file);
+          return;
+        }
+      }
+    };
+    document.addEventListener("paste", handlePaste);
+    return () => document.removeEventListener("paste", handlePaste);
+  }, [smartInputOpen]);
+
+  // 智能识别 - 拖拽事件
+  const handleSmartInputDragOver = (e: React.DragEvent) => { e.preventDefault(); setSmartInputDragging(true); };
+  const handleSmartInputDragLeave = () => setSmartInputDragging(false);
+  const handleSmartInputDrop = async (e: React.DragEvent) => {
+    e.preventDefault();
+    setSmartInputDragging(false);
+    const file = e.dataTransfer.files?.[0];
+    if (file?.type.startsWith("image/")) await handleSmartInputImageFile(file);
+  };
+
+  // 智能识别处理
+  const handleSmartInput = async () => {
+    if (!smartInputText.trim() && !smartInputImage.trim()) {
+      alert("请输入订单文本或上传图片");
+      return;
+    }
+    setSmartInputLoading(true);
+    try {
+      const res = await fetch("/api/smart-input", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text: smartInputText || null, imageUrl: smartInputImage || null }),
+      });
+      const data = await res.json();
+      if (data.success && data.data) {
+        setImportData(data.data);
+        setImportDialogOpen(false);
+        setAddDialogOpen(true);
+        setSmartInputText("");
+        setSmartInputImage("");
+        setSmartInputLocalImage("");
+        setSmartInputOpen(false);
+      } else {
+        alert(data.error || "识别失败");
+      }
+    } catch (error) {
+      console.error("识别失败:", error);
+      alert("识别失败，请重试");
+    }
+    setSmartInputLoading(false);
+  };
 
   const fetchOrders = useCallback(async () => {
     setLoading(true);
@@ -426,6 +511,30 @@ export default function ReplacePage() {
             >
               <Sparkles className="w-4 h-4 mr-1" /> 智能录入
             </Button>
+            {smartInputOpen ? (
+              <div className="flex items-center gap-2 bg-blue-50 rounded px-3 py-1">
+                <Input
+                  value={smartInputText}
+                  onChange={(e) => setSmartInputText(e.target.value)}
+                  placeholder="粘贴订单文本..."
+                  className="w-48 h-8"
+                />
+                <Button size="sm" onClick={handleSmartInput} disabled={smartInputLoading}>
+                  {smartInputLoading ? "识别中..." : "识别"}
+                </Button>
+                <button onClick={() => setSmartInputOpen(false)} className="text-gray-500 hover:text-gray-700">
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+            ) : (
+              <Button
+                variant="outline"
+                className="bg-white text-blue-600 border-blue-300 hover:bg-blue-50"
+                onClick={() => setSmartInputOpen(true)}
+              >
+                <ScanLine className="w-4 h-4 mr-1" /> 智能识别
+              </Button>
+            )}
             <Button
               variant="outline"
               className="bg-white text-[#1E3A5F] border-white hover:bg-gray-100"
