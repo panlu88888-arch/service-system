@@ -677,6 +677,117 @@ export default function ReturnPage() {
         </div>
       </div>
 
+      {/* Tab 切换 */}
+      <div className="bg-white border-b border-gray-200 px-6 py-3">
+        <div className="flex items-center gap-4">
+          <Button
+            variant={activeTab === "orders" ? "default" : "outline"}
+            size="sm"
+            onClick={() => setActiveTab("orders")}
+            className={activeTab === "orders" ? "bg-blue-500" : ""}
+          >
+            <TableIcon className="w-4 h-4 mr-1" /> 订单列表
+          </Button>
+          <Button
+            variant={activeTab === "analysis" ? "default" : "outline"}
+            size="sm"
+            onClick={() => setActiveTab("analysis")}
+            className={activeTab === "analysis" ? "bg-blue-500" : ""}
+          >
+            <BarChart3 className="w-4 h-4 mr-1" /> 退货原因分析
+          </Button>
+        </div>
+      </div>
+
+      {/* 分析透视图 */}
+      {activeTab === "analysis" && (
+        <div className="bg-white m-4 p-6 rounded-lg shadow-sm">
+          <div className="mb-6">
+            <h2 className="text-lg font-semibold text-gray-800 mb-4">退货原因分析（双键盘/双键盘+音箱）</h2>
+            <div className="flex items-center gap-4">
+              <span className="text-sm text-gray-600">时间范围:</span>
+              <div className="flex gap-2">
+                <Button
+                  variant={analysisTimeType === "thisMonth" ? "default" : "outline"}
+                  size="sm"
+                  onClick={() => setAnalysisTimeType("thisMonth")}
+                  className={analysisTimeType === "thisMonth" ? "bg-blue-500" : ""}
+                >
+                  本月
+                </Button>
+                <Button
+                  variant={analysisTimeType === "custom" ? "default" : "outline"}
+                  size="sm"
+                  onClick={() => setAnalysisTimeType("custom")}
+                  className={analysisTimeType === "custom" ? "bg-blue-500" : ""}
+                >
+                  自定义
+                </Button>
+              </div>
+              {analysisTimeType === "custom" && (
+                <div className="flex items-center gap-2 ml-2">
+                  <Input
+                    type="date"
+                    value={analysisStartDate}
+                    onChange={(e) => setAnalysisStartDate(e.target.value)}
+                    className="w-36 text-sm"
+                  />
+                  <span className="text-gray-400">-</span>
+                  <Input
+                    type="date"
+                    value={analysisEndDate}
+                    onChange={(e) => setAnalysisEndDate(e.target.value)}
+                    className="w-36 text-sm"
+                  />
+                  <Button size="sm" onClick={fetchAnalysis}>查询</Button>
+                </div>
+              )}
+            </div>
+          </div>
+
+          {analysisLoading ? (
+            <div className="flex items-center justify-center py-12">
+              <Loader2 className="w-8 h-8 animate-spin text-blue-500" />
+              <span className="ml-2 text-gray-500">加载中...</span>
+            </div>
+          ) : analysisData && analysisData.total > 0 ? (
+            <div className="space-y-3">
+              <div className="text-sm text-gray-500 mb-4">
+                共 <span className="font-semibold text-blue-600">{analysisData.total}</span> 条退货记录，<span className="font-semibold">{analysisData.reasons.length}</span> 种退货原因
+              </div>
+              <div className="grid gap-3">
+                {analysisData.reasons.map((item, index) => (
+                  <div key={item.reason} className="flex items-center gap-4 p-3 bg-gray-50 rounded-lg hover:bg-gray-100 transition-colors">
+                    <div className="w-8 h-8 flex items-center justify-center bg-blue-100 text-blue-600 font-semibold rounded-full">
+                      {index + 1}
+                    </div>
+                    <div className="flex-1">
+                      <div className="flex items-center justify-between mb-1">
+                        <span className="font-medium text-gray-800">{item.reason}</span>
+                        <span className="text-sm text-gray-500">
+                          <span className="font-semibold text-blue-600">{item.count}</span> 条 ({item.percentage}%)
+                        </span>
+                      </div>
+                      <div className="w-full bg-gray-200 rounded-full h-2">
+                        <div
+                          className="bg-blue-500 h-2 rounded-full transition-all duration-300"
+                          style={{ width: `${item.percentage}%` }}
+                        />
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          ) : (
+            <div className="text-center py-12 text-gray-500">
+              <BarChart3 className="w-12 h-12 mx-auto mb-3 text-gray-300" />
+              <p>暂无数据</p>
+            </div>
+          )}
+        </div>
+      )}
+
       {/* Dialogs */}
       <ReturnOrderDialog
         open={addDialogOpen}
