@@ -1398,11 +1398,23 @@ function ReturnOrderDialog({ open, onOpenChange, order, onSuccess, initialData, 
           </div>
           <div>
             <label className="text-sm font-medium text-gray-700">型号</label>
-            <Input
+            <ModelSelect
               value={formData.model || ""}
-              onChange={(e) => setFormData({ ...formData, model: e.target.value })}
-              placeholder="型号"
+              onChange={(value) => setFormData({ ...formData, model: value })}
+              options={modelOptions}
+              placeholder="搜索或选择型号"
             />
+          </div>
+          <div>
+            <label className="text-sm font-medium text-gray-700">副品</label>
+            <select
+              value={formData.defective || ""}
+              onChange={(e) => setFormData({ ...formData, defective: e.target.value })}
+              className="w-full border border-gray-300 rounded px-3 py-2"
+            >
+              <option value="">否</option>
+              <option value="是">是</option>
+            </select>
           </div>
           <div>
             <label className="text-sm font-medium text-gray-700">特殊备注</label>
