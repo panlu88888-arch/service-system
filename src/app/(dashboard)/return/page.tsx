@@ -109,7 +109,7 @@ export default function ReturnPage() {
   const [activeTab, setActiveTab] = useState("orders");
   const [activePlatformTab, setActivePlatformTab] = useState("all");
   const [activeStatusTab, setActiveStatusTab] = useState("all");
-  const [timeRange, setTimeRange] = useState("today");
+  const [timeRange, setTimeRange] = useState("thisMonth");
   const [customRange, setCustomRange] = useState({ start: "", end: "" });
   const [importDialogOpen, setImportDialogOpen] = useState(false);
   const [importData, setImportData] = useState<Record<string, string> | null>(null);
@@ -257,9 +257,11 @@ export default function ReturnPage() {
     }
   };
 
-  // 初始化时不清除时间筛选，保持"全部"状态
+  // 初始化时间范围为"本月"
   useEffect(() => {
-    // 不设置默认时间范围，显示全部数据
+    const range = getDateRange("thisMonth");
+    setFilters((prev) => ({ ...prev, startDate: range.startDate, endDate: range.endDate }));
+    setTimeRange("thisMonth");
   }, []);
 
   // 数据库字段映射到前端字段
@@ -668,31 +670,7 @@ export default function ReturnPage() {
             </div>
           </div>
           
-          {/* 平台快速切换 */}
-          <div className="flex items-center gap-2 flex-wrap">
-            <span className="text-sm text-gray-500">平台:</span>
-            <div className="flex gap-1 flex-wrap">
-              <Button
-                variant={activePlatformTab === "all" ? "default" : "outline"}
-                size="sm"
-                onClick={() => setActivePlatformTab("all")}
-                className={activePlatformTab === "all" ? "bg-blue-500" : ""}
-              >
-                全部 ({orders.length})
-              </Button>
-              {stats.platformStats.map((s) => (
-                <Button
-                  key={s.platform}
-                  variant={activePlatformTab === s.platform ? "default" : "outline"}
-                  size="sm"
-                  onClick={() => setActivePlatformTab(s.platform)}
-                  className={activePlatformTab === s.platform ? "bg-blue-500" : ""}
-                >
-                  {s.platform} ({s.count})
-                </Button>
-              ))}
-            </div>
-          </div>
+
         </div>
 
         <TabsContent value="orders" className="mt-4">
