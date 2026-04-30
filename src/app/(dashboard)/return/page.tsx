@@ -699,6 +699,235 @@ export default function ReturnPage() {
         </div>
       </div>
 
+      {/* 订单列表 */}
+      {activeTab === "orders" && (
+        <>
+          {/* 搜索和筛选 */}
+          <div className="bg-white border-b border-gray-200 px-6 py-4">
+            <div className="flex items-center gap-4">
+              <div className="flex items-center gap-2 flex-1">
+                <Input
+                  placeholder="搜索订单编号、客户姓名、电话..."
+                  value={searchInput}
+                  onChange={(e) => setSearchInput(e.target.value)}
+                  onKeyDown={(e) => e.key === "Enter" && handleSearch()}
+                  className="max-w-md"
+                />
+                <Button variant="outline" size="sm" onClick={handleSearch}>
+                  <Search className="w-4 h-4 mr-1" /> 搜索
+                </Button>
+              </div>
+              <div className="flex items-center gap-2">
+                <select
+                  value={filters.platform || ""}
+                  onChange={(e) => setFilters((prev) => ({ ...prev, platform: e.target.value }))}
+                  className="border border-gray-300 rounded px-3 py-2 text-sm"
+                >
+                  <option value="">全部平台</option>
+                  {config?.platforms?.map((p) => <option key={p} value={p}>{p}</option>)}
+                </select>
+                <select
+                  value={filters.refundStatus || ""}
+                  onChange={(e) => setFilters((prev) => ({ ...prev, refundStatus: e.target.value }))}
+                  className="border border-gray-300 rounded px-3 py-2 text-sm"
+                >
+                  <option value="">全部状态</option>
+                  {refundStatuses.map((s) => <option key={s} value={s}>{s}</option>)}
+                </select>
+                <select
+                  value={pageSize}
+                  onChange={(e) => { setPageSize(Number(e.target.value)); setCurrentPage(1); }}
+                  className="border border-gray-300 rounded px-3 py-2 text-sm"
+                >
+                  {PAGE_SIZE_OPTIONS.map((size) => (
+                    <option key={size} value={size}>{size} 条/页</option>
+                  ))}
+                </select>
+              </div>
+            </div>
+          </div>
+
+          {/* 统计信息 */}
+          <div className="bg-gray-50 px-6 py-3 flex items-center gap-6 text-sm">
+            <span>共 <span className="font-semibold text-blue-600">{filteredOrders.length}</span> 条订单</span>
+            <span className="text-gray-400">|</span>
+            <span>待处理: <span className="font-semibold text-orange-500">{stats.pending}</span></span>
+            <span className="text-gray-400">|</span>
+            <span>已完成: <span className="font-semibold text-green-500">{stats.completed}</span></span>
+            <span className="text-gray-400">|</span>
+            <span>退款总额: <span className="font-semibold text-red-500">¥{stats.totalRefund.toFixed(2)}</span></span>
+          </div>
+
+          {/* 批量操作 */}
+          {selectedRows.size > 0 && (
+            <div className="bg-blue-50 px-6 py-3 flex items-center gap-4">
+              <span className="text-sm text-blue-700">已选择 <span className="font-semibold">{selectedRows.size}</span> 条订单</span>
+              <Button variant="destructive" size="sm" onClick={handleBatchDelete} disabled={batchDeleting}>
+                <Trash2 className="w-4 h-4 mr-1" /> 批量删除
+              </Button>
+              <Button variant="outline" size="sm" onClick={() => setSelectedRows(new Set())}>
+                取消选择
+              </Button>
+            </div>
+          )}
+
+          {/* 表格 */}
+          <div className="bg-white m-4 rounded-lg shadow-sm overflow-hidden">
+            <div className="overflow-x-auto">
+              <table className="w-full">
+                <thead className="bg-gray-100 border-b border-gray-200">
+                  <tr>
+                    <th className="px-4 py-3 text-left text-sm font-medium text-gray-600">
+                      <input
+                        type="checkbox"
+                        checked={paginatedOrders.length > 0 && selectedRows.size === paginatedOrders.length}
+                        onChange={handleSelectAll}
+                        className="rounded"
+                      />
+                    </th>
+                    <th className="px-4 py-3 text-left text-sm font-medium text-gray-600">退款日期</th>
+                    <th className="px-4 py-3 text-left text-sm font-medium text-gray-600">平台</th>
+                    <th className="px-4 py-3 text-left text-sm font-medium text-gray-600">订单编号</th>
+                    <th className="px-4 py-3 text-left text-sm font-medium text-gray-600">客户姓名</th>
+                    <th className="px-4 py-3 text-left text-sm font-medium text-gray-600">电话</th>
+                    <th className="px-4 py-3 text-left text-sm font-medium text-gray-600">地址</th>
+                    <th className="px-4 py-3 text-left text-sm font-medium text-gray-600">退款金额</th>
+                    <th className="px-4 py-3 text-left text-sm font-medium text-gray-600">售后类型</th>
+                    <th className="px-4 py-3 text-left text-sm font-medium text-gray-600">售后原因</th>
+                    <th className="px-4 py-3 text-left text-sm font-medium text-gray-600">型号</th>
+                    <th className="px-4 py-3 text-left text-sm font-medium text-gray-600">退款状态</th>
+                    <th className="px-4 py-3 text-left text-sm font-medium text-gray-600">操作</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-gray-100">
+                  {loading ? (
+                    <tr>
+                      <td colSpan={13} className="px-4 py-12 text-center text-gray-500">
+                        <Loader2 className="w-8 h-8 animate-spin mx-auto" />
+                        <span className="ml-2">加载中...</span>
+                      </td>
+                    </tr>
+                  ) : paginatedOrders.length === 0 ? (
+                    <tr>
+                      <td colSpan={13} className="px-4 py-12 text-center text-gray-500">
+                        暂无数据
+                      </td>
+                    </tr>
+                  ) : (
+                    paginatedOrders.map((order) => (
+                      <tr key={order.id} className="hover:bg-gray-50">
+                        <td className="px-4 py-3">
+                          <input
+                            type="checkbox"
+                            checked={selectedRows.has(order.id)}
+                            onChange={() => handleSelectRow(order.id)}
+                            className="rounded"
+                          />
+                        </td>
+                        <td className="px-4 py-3 text-sm text-gray-700">{order.refundDate || order.date}</td>
+                        <td className="px-4 py-3 text-sm text-gray-700">{order.platform}</td>
+                        <td className="px-4 py-3 text-sm">
+                          <CopyableCell value={order.orderNo} />
+                        </td>
+                        <td className="px-4 py-3 text-sm text-gray-700">{order.customerName}</td>
+                        <td className="px-4 py-3 text-sm">
+                          <CopyableCell value={order.phone} />
+                        </td>
+                        <td className="px-4 py-3 text-sm text-gray-500 max-w-[200px] truncate">{order.address}</td>
+                        <td className="px-4 py-3 text-sm text-red-600 font-medium">
+                          {order.refundAmount ? `¥${order.refundAmount}` : "-"}
+                        </td>
+                        <td className="px-4 py-3 text-sm text-gray-700">{order.afterSalesType || order.returnReason}</td>
+                        <td className="px-4 py-3 text-sm text-gray-700">{order.returnReason}</td>
+                        <td className="px-4 py-3 text-sm text-gray-700">{order.model}</td>
+                        <td className="px-4 py-3 text-sm">
+                          <span className={`px-2 py-1 rounded-full text-xs font-medium ${
+                            order.refundStatus === "已完成" ? "bg-green-100 text-green-700" :
+                            order.refundStatus === "处理中" ? "bg-blue-100 text-blue-700" :
+                            order.refundStatus === "已拒绝" ? "bg-red-100 text-red-700" :
+                            "bg-yellow-100 text-yellow-700"
+                          }`}>
+                            {order.refundStatus}
+                          </span>
+                        </td>
+                        <td className="px-4 py-3">
+                          <div className="flex items-center gap-2">
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => {
+                                setEditOrder(order);
+                                setEditDialogOpen(true);
+                              }}
+                            >
+                              <Edit2 className="w-4 h-4" />
+                            </Button>
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => handleDelete(order.id)}
+                            >
+                              <Trash2 className="w-4 h-4 text-red-500" />
+                            </Button>
+                          </div>
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+
+            {/* 分页 */}
+            {totalPages > 1 && (
+              <div className="bg-white px-6 py-3 flex items-center justify-between border-t border-gray-200">
+                <span className="text-sm text-gray-500">
+                  第 {currentPage} / {totalPages} 页，共 {filteredOrders.length} 条
+                </span>
+                <div className="flex items-center gap-2">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                    disabled={currentPage === 1}
+                  >
+                    <ChevronLeft className="w-4 h-4" />
+                  </Button>
+                  {Array.from({ length: Math.min(5, totalPages) }, (_, i) => {
+                    let page = i + 1;
+                    if (totalPages > 5) {
+                      if (currentPage > 3) {
+                        page = currentPage - 2 + i;
+                        if (page > totalPages) page = totalPages - 4 + i;
+                      }
+                    }
+                    return (
+                      <Button
+                        key={page}
+                        variant={currentPage === page ? "default" : "outline"}
+                        size="sm"
+                        onClick={() => setCurrentPage(page)}
+                        className={currentPage === page ? "bg-blue-500" : ""}
+                      >
+                        {page}
+                      </Button>
+                    );
+                  })}
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+                    disabled={currentPage === totalPages}
+                  >
+                    <ChevronRight className="w-4 h-4" />
+                  </Button>
+                </div>
+              </div>
+            )}
+          </div>
+        </>
+      )}
+
       {/* 分析透视图 */}
       {activeTab === "analysis" && (
         <div className="bg-white m-4 p-6 rounded-lg shadow-sm">
