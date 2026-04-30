@@ -80,7 +80,7 @@ export default function AfterSalesPage() {
     returnLogisticsNo: String(record.return_logistics_no || ""),
     specialNote: String(record.special_note || ""),
     model: String(record.model || ""),
-    defective: "",
+    defective: String(record.defective || ""),
     deliveryTime: String(record.delivery_time || ""),
     recorder: String(record.recorder || ""),
     createdAt: String(record.created_at || ""),
@@ -452,17 +452,17 @@ export default function AfterSalesPage() {
                   />
                 </TableHead>
                 <TableHead className="w-12">#</TableHead>
-                <TableHead>日期</TableHead>
+                <TableHead>登记日期</TableHead>
                 <TableHead>平台</TableHead>
                 <TableHead>订单编号</TableHead>
                 <TableHead>姓名</TableHead>
                 <TableHead>电话</TableHead>
                 <TableHead>地址</TableHead>
-                <TableHead>价格</TableHead>
+                <TableHead>订单金额</TableHead>
                 <TableHead>售后类型</TableHead>
                 <TableHead>售后原因</TableHead>
-                <TableHead>退回物流单号</TableHead>
-                <TableHead>特殊备注</TableHead>
+                <TableHead>退回物流</TableHead>
+                <TableHead>备注</TableHead>
                 <TableHead>型号</TableHead>
                 <TableHead>副品</TableHead>
                 <TableHead>录入员</TableHead>

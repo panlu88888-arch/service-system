@@ -139,17 +139,17 @@ export default function EditOrderDialog({ order, onOpenChange, onSuccess }: Edit
 
   // 移除发货时间字段
   const fields = [
-    { key: "date", label: "日期", type: "date", readonly: true },
+    { key: "date", label: "登记日期", type: "date", readonly: true },
     { key: "platform", label: "平台" },
     { key: "orderNo", label: "订单编号" },
     { key: "customerName", label: "姓名" },
     { key: "phone", label: "电话" },
     { key: "address", label: "地址" },
-    { key: "price", label: "价格" },
+    { key: "price", label: "订单金额" },
     { key: "afterSalesType", label: "售后类型 *", required: true },
     { key: "afterSalesReason", label: "售后原因 *", required: true },
-    { key: "returnLogisticsNo", label: "退回物流单号" },
-    { key: "specialNote", label: "特殊备注" },
+    { key: "returnLogisticsNo", label: "退回物流" },
+    { key: "specialNote", label: "备注" },
     { key: "model", label: "型号" },
     { key: "defective", label: "副品" },
     { key: "recorder", label: "录入员" },
