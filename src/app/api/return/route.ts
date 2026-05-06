@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { queryTable, insertRecord } from "@/storage/database/memory-store";
+import { getSupabaseClient } from "@/storage/database/supabase-client";
 import { v4 as uuidv4 } from "uuid";
 
 interface ReturnOrder {
@@ -30,6 +30,7 @@ interface ReturnOrder {
 }
 
 export async function GET(request: NextRequest) {
+  const supabase = getSupabaseClient();
   const searchParams = request.nextUrl.searchParams;
 
   const search = searchParams.get("search") || "";
@@ -38,7 +39,14 @@ export async function GET(request: NextRequest) {
   const startDate = searchParams.get("startDate") || "";
   const endDate = searchParams.get("endDate") || "";
 
-  const { data: orders, error } = await queryTable<ReturnOrder>("return_orders");
+  if (!supabase) {
+    return NextResponse.json({ success: false, error: "Database not initialized" }, { status: 500 });
+  }
+
+  const { data: orders, error } = await supabase
+    .from("return_orders")
+    .select("*")
+    .order("created_at", { ascending: false });
 
   if (error) {
     console.error("Query error:", error);
@@ -82,6 +90,11 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
+  const supabase = getSupabaseClient();
+  if (!supabase) {
+    return NextResponse.json({ success: false, error: "Database not initialized" }, { status: 500 });
+  }
+
   const body = await request.json();
 
   const newOrder: Record<string, unknown> = {
@@ -104,11 +117,14 @@ export async function POST(request: NextRequest) {
     sn_code: body.sn_code || null,
     arrival_date: body.arrival_date || null,
     recorder: body.recorder || null,
+    user_id: body.user_id || null,
     created_at: new Date().toISOString(),
     updated_at: new Date().toISOString()
   };
 
-  const { error } = await insertRecord("return_orders", newOrder);
+  const { error } = await supabase
+    .from("return_orders")
+    .insert(newOrder);
 
   if (error) {
     console.error("Insert error:", error);
@@ -116,4 +132,23 @@ export async function POST(request: NextRequest) {
   }
 
   return NextResponse.json({ success: true, message: "订单添加成功" });
+}
+
+export async function DELETE() {
+  const supabase = getSupabaseClient();
+  if (!supabase) {
+    return NextResponse.json({ success: false, error: "Database not initialized" }, { status: 500 });
+  }
+
+  const { error } = await supabase
+    .from("return_orders")
+    .delete()
+    .neq("id", "00000000-0000-0000-0000-000000000000"); // Delete all
+
+  if (error) {
+    console.error("Delete error:", error);
+    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+  }
+
+  return NextResponse.json({ success: true, message: "所有订单已删除" });
 }

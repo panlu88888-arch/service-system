@@ -1,23 +1,25 @@
 import { NextRequest, NextResponse } from "next/server";
-import { queryTable, updateRecord, deleteRecord } from "@/storage/database/memory-store";
+import { getSupabaseClient } from "@/storage/database/supabase-client";
 
 export async function GET(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  const supabase = getSupabaseClient();
+  if (!supabase) {
+    return NextResponse.json({ success: false, error: "Database not initialized" }, { status: 500 });
+  }
+
   const { id } = await params;
 
-  const { data: orders, error } = await queryTable("return_orders", {
-    eq: { column: "id", value: id }
-  });
+  const { data: order, error } = await supabase
+    .from("return_orders")
+    .select("*")
+    .eq("id", id)
+    .single();
 
   if (error) {
     console.error("Query error:", error);
-    return NextResponse.json({ success: false, error: "查询失败" }, { status: 500 });
-  }
-
-  const order = (orders as any[] || [])[0];
-  if (!order) {
     return NextResponse.json({ success: false, error: "订单不存在" }, { status: 404 });
   }
 
@@ -28,6 +30,11 @@ export async function PUT(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  const supabase = getSupabaseClient();
+  if (!supabase) {
+    return NextResponse.json({ success: false, error: "Database not initialized" }, { status: 500 });
+  }
+
   const { id } = await params;
   const body = await request.json();
 
@@ -38,7 +45,10 @@ export async function PUT(
     updates[snakeKey] = value;
   }
 
-  const { error } = await updateRecord("return_orders", { id }, updates);
+  const { error } = await supabase
+    .from("return_orders")
+    .update(updates)
+    .eq("id", id);
 
   if (error) {
     console.error("Update error:", error);
@@ -52,9 +62,17 @@ export async function DELETE(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  const supabase = getSupabaseClient();
+  if (!supabase) {
+    return NextResponse.json({ success: false, error: "Database not initialized" }, { status: 500 });
+  }
+
   const { id } = await params;
 
-  const { error } = await deleteRecord("return_orders", { id });
+  const { error } = await supabase
+    .from("return_orders")
+    .delete()
+    .eq("id", id);
 
   if (error) {
     console.error("Delete error:", error);

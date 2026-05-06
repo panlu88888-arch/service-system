@@ -1,7 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
-import { deleteRecord } from "@/storage/database/memory-store";
+import { getSupabaseClient } from "@/storage/database/supabase-client";
 
 export async function POST(request: NextRequest) {
+  const supabase = getSupabaseClient();
+  if (!supabase) {
+    return NextResponse.json({ success: false, error: "Database not initialized" }, { status: 500 });
+  }
+
   try {
     const body = await request.json();
     const { ids } = body;
@@ -10,17 +15,19 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ success: false, error: "请提供要删除的订单ID列表" }, { status: 400 });
     }
 
-    let deletedCount = 0;
-    for (const id of ids) {
-      const { error } = await deleteRecord("return_orders", { id });
-      if (!error) {
-        deletedCount++;
-      }
+    const { error } = await supabase
+      .from("return_orders")
+      .delete()
+      .in("id", ids);
+
+    if (error) {
+      console.error("Batch delete error:", error);
+      return NextResponse.json({ success: false, error: error.message }, { status: 500 });
     }
 
     return NextResponse.json({
       success: true,
-      deleted: deletedCount,
+      deleted: ids.length,
       total: ids.length,
     });
   } catch (error) {

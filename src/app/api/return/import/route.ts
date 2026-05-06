@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { insertRecord } from "@/storage/database/memory-store";
+import { getSupabaseClient } from "@/storage/database/supabase-client";
 import { v4 as uuidv4 } from "uuid";
 import * as XLSX from "xlsx";
 
@@ -225,6 +225,11 @@ function normalizeRecord(record: Record<string, unknown>): Record<string, string
 }
 
 export async function POST(request: NextRequest) {
+  const supabase = getSupabaseClient();
+  if (!supabase) {
+    return NextResponse.json({ success: false, error: "Database not initialized" }, { status: 500 });
+  }
+
   try {
     const formData = await request.formData();
     const file = formData.get("file") as File;
@@ -260,35 +265,38 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ success: false, error: "没有找到有效的订单数据（订单号不能为空）" }, { status: 400 });
     }
 
-    // 逐条插入数据
-    let imported = 0;
-    for (const record of validRecords) {
-      const insertData = {
-        id: uuidv4(),
-        date: record.date || null,
-        platform: record.platform || null,
-        order_no: record.order_no || null,
-        customer_name: record.customer_name || null,
-        phone: record.phone || null,
-        address: record.address || null,
-        price: record.price || null,
-        refund_amount: record.refund_amount || null,
-        return_reason: record.return_reason || null,
-        return_logistics_no: record.return_logistics_no || null,
-        arrival_date: record.arrival_date || null,
-        model: record.model || null,
-        defective: record.defective || null,
-        sn_code: record.sn_code || null,
-        refund_status: record.refund_status || "待处理",
-        special_note: record.special_note || null,
-        created_at: new Date().toISOString(),
-        updated_at: new Date().toISOString(),
-      };
+    // 批量插入数据
+    const insertData = validRecords.map(record => ({
+      id: uuidv4(),
+      date: record.date || null,
+      platform: record.platform || null,
+      order_no: record.order_no || null,
+      customer_name: record.customer_name || null,
+      phone: record.phone || null,
+      address: record.address || null,
+      price: record.price || null,
+      refund_amount: record.refund_amount || null,
+      return_reason: record.return_reason || null,
+      return_logistics_no: record.return_logistics_no || null,
+      arrival_date: record.arrival_date || null,
+      model: record.model || null,
+      defective: record.defective || null,
+      sn_code: record.sn_code || null,
+      refund_status: record.refund_status || "待处理",
+      special_note: record.special_note || null,
+      created_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+    }));
 
-      const { error } = await insertRecord("return_orders", insertData);
-      if (!error) {
-        imported++;
-      }
+    const { error } = await supabase
+      .from("return_orders")
+      .insert(insertData);
+
+    const imported = error ? 0 : validRecords.length;
+    
+    if (error) {
+      console.error("Import error:", error);
+      return NextResponse.json({ success: false, error: error.message }, { status: 500 });
     }
     
     return NextResponse.json({
