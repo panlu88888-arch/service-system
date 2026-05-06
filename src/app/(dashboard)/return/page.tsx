@@ -283,6 +283,7 @@ export default function ReturnPage() {
       afterSalesType: afterSalesOrder.after_sales_type || "退货",
       returnLogisticsNo: afterSalesOrder.return_logistics_no || "",
       specialNote: afterSalesOrder.special_note || "",
+      remark: afterSalesOrder.special_note || "", // 备注使用特殊备注的值
       model: afterSalesOrder.model || "",
       defective: afterSalesOrder.defective || "",
       recorder: afterSalesOrder.recorder || "",
@@ -1191,7 +1192,7 @@ function ReturnOrderDialog({ open, onOpenChange, order, onSuccess, initialData }
         address: initialData.address || "",
         price: initialData.price || "",
         returnReason: initialData.afterSalesReason || "",
-        remark: "",
+        remark: initialData.remark || initialData.specialNote || "",
         returnLogisticsNo: initialData.returnLogisticsNo || "",
         refundAmount: initialData.refundAmount || initialData.price || "", // 优先使用导入的退款金额
         refundStatus: "待处理",
@@ -1202,6 +1203,7 @@ function ReturnOrderDialog({ open, onOpenChange, order, onSuccess, initialData }
         arrivalDate: "",
         snCode: "",
         afterSalesType: initialData.afterSalesType || "",
+        defective: initialData.defective || "",
       });
     } else {
       // 新增模式
@@ -1689,8 +1691,8 @@ function AddReturnDialog({ open, onOpenChange, onSuccess, initialData }: {
         setFormData({
           ...initialData,
           returnReason: initialData.returnReason || "",
-          remark: "",
-          returnLogisticsNo: "",
+          remark: initialData.specialNote || initialData.remark || "",
+          returnLogisticsNo: initialData.returnLogisticsNo || "",
           refundAmount: initialData.price || "",
           refundStatus: "待处理",
           refundDate: "",
