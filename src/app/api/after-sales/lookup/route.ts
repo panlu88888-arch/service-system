@@ -33,5 +33,5 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ success: false, error: "查询失败" }, { status: 500 });
   }
 
-  return NextResponse.json({ success: true, data: data || [] });
+  return NextResponse.json({ success: true, orders: data || [] });
 }
