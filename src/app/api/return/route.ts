@@ -99,7 +99,7 @@ export async function POST(request: NextRequest) {
 
   const newOrder: Record<string, unknown> = {
     id: uuidv4(),
-    date: body.date || null,
+    date: body.refund_date || body.date || null,
     platform: body.platform || null,
     order_no: body.order_no || null,
     customer_name: body.customer_name || null,

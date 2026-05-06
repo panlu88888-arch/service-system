@@ -41,8 +41,13 @@ export async function PUT(
   // Convert camelCase to snake_case for storage
   const updates: Record<string, unknown> = { updated_at: new Date().toISOString() };
   for (const [key, value] of Object.entries(body)) {
-    const snakeKey = key.replace(/([A-Z])/g, "_$1").toLowerCase();
-    updates[snakeKey] = value;
+    // Map refund_date to date for return_orders table
+    if (key === "refund_date") {
+      updates["date"] = value;
+    } else {
+      const snakeKey = key.replace(/([A-Z])/g, "_$1").toLowerCase();
+      updates[snakeKey] = value;
+    }
   }
 
   const { error } = await supabase
