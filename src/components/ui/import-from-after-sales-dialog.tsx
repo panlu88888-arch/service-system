@@ -15,21 +15,21 @@ interface AfterSalesOrder {
   id: string;
   date: string | null;
   platform: string | null;
-  orderNo: string | null;
-  customerName: string | null;
+  order_no: string | null;
+  customer_name: string | null;
   phone: string | null;
   address: string | null;
   price: string | null;
-  afterSalesType: string | null;
-  afterSalesReason: string | null;
-  returnLogisticsNo: string | null;
-  specialNote: string | null;
+  after_sales_type: string | null;
+  after_sales_reason: string | null;
+  return_logistics_no: string | null;
+  special_note: string | null;
   model: string | null;
   defective: string | null;
-  deliveryTime: string | null;
+  delivery_time: string | null;
   recorder: string | null;
-  createdAt: string;
-  updatedAt: string;
+  created_at: string;
+  updated_at: string;
 }
 
 interface ImportFromAfterSalesDialogProps {
@@ -168,18 +168,18 @@ export function ImportFromAfterSalesDialog({
                         className="w-4 h-4"
                       />
                     </td>
-                    <td className="px-3 py-2 font-medium">{order.orderNo || "-"}</td>
-                    <td className="px-3 py-2">{order.customerName || "-"}</td>
+                    <td className="px-3 py-2 font-medium">{order.order_no || "-"}</td>
+                    <td className="px-3 py-2">{order.customer_name || "-"}</td>
                     <td className="px-3 py-2">{order.model || "-"}</td>
                     <td className="px-3 py-2">{order.defective || "-"}</td>
                     <td className="px-3 py-2">
                       <span className={`px-2 py-0.5 rounded text-xs ${
-                        order.afterSalesType === "退货" ? "bg-orange-100 text-orange-700" :
-                        order.afterSalesType === "换货" ? "bg-blue-100 text-blue-700" :
-                        order.afterSalesType === "维修" ? "bg-green-100 text-green-700" :
+                        order.after_sales_type === "退货" ? "bg-orange-100 text-orange-700" :
+                        order.after_sales_type === "换货" ? "bg-blue-100 text-blue-700" :
+                        order.after_sales_type === "维修" ? "bg-green-100 text-green-700" :
                         "bg-gray-100 text-gray-700"
                       }`}>
-                        {order.afterSalesType || "-"}
+                        {order.after_sales_type || "-"}
                       </span>
                     </td>
                   </tr>
@@ -194,17 +194,17 @@ export function ImportFromAfterSalesDialog({
           <div className="mt-4 p-3 bg-gray-50 rounded-lg">
             <div className="text-sm font-medium text-gray-700 mb-2">已选订单信息：</div>
             <div className="grid grid-cols-3 gap-2 text-sm">
-              <div>订单编号：<span className="font-medium">{selectedOrder.orderNo || "-"}</span></div>
-              <div>客户姓名：<span className="font-medium">{selectedOrder.customerName || "-"}</span></div>
+              <div>订单编号：<span className="font-medium">{selectedOrder.order_no || "-"}</span></div>
+              <div>客户姓名：<span className="font-medium">{selectedOrder.customer_name || "-"}</span></div>
               <div>联系电话：<span className="font-medium">{selectedOrder.phone || "-"}</span></div>
               <div>平台：<span className="font-medium">{selectedOrder.platform || "-"}</span></div>
               <div>产品型号：<span className="font-medium">{selectedOrder.model || "-"}</span></div>
-              <div>售后类型：<span className="font-medium">{selectedOrder.afterSalesType || "-"}</span></div>
+              <div>售后类型：<span className="font-medium">{selectedOrder.after_sales_type || "-"}</span></div>
               <div>价格：<span className="font-medium">{selectedOrder.price || "-"}</span></div>
               <div>副品：<span className="font-medium">{selectedOrder.defective || "-"}</span></div>
-              <div>退回物流：<span className="font-medium">{selectedOrder.returnLogisticsNo || "-"}</span></div>
+              <div>退回物流：<span className="font-medium">{selectedOrder.return_logistics_no || "-"}</span></div>
               <div className="col-span-3">收货地址：{selectedOrder.address || "-"}</div>
-              <div className="col-span-3">备注：{selectedOrder.specialNote || "-"}</div>
+              <div className="col-span-3">备注：{selectedOrder.special_note || "-"}</div>
             </div>
           </div>
         )}
