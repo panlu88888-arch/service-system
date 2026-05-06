@@ -214,19 +214,20 @@ export default function ReplacePage() {
     const importDataObj: Record<string, string> = {
       date: afterSalesOrder.date || "",
       platform: afterSalesOrder.platform || "",
-      orderNo: afterSalesOrder.orderNo || "",
-      customerName: afterSalesOrder.customerName || "",
+      orderNo: afterSalesOrder.order_no || afterSalesOrder.orderNo || "",
+      customerName: afterSalesOrder.customer_name || afterSalesOrder.customerName || "",
       phone: afterSalesOrder.phone || "",
       address: afterSalesOrder.address || "",
       price: extractPrice(afterSalesOrder.price),
       model: afterSalesOrder.model || "",
-      afterSalesReason: afterSalesOrder.afterSalesReason || "",
-      specialNote: afterSalesOrder.specialNote || "",
+      afterSalesReason: afterSalesOrder.after_sales_reason || afterSalesOrder.afterSalesReason || "",
+      specialNote: afterSalesOrder.special_note || afterSalesOrder.specialNote || "",
+      remark: afterSalesOrder.special_note || afterSalesOrder.specialNote || "",
       afterSalesType: "换货",
       deliveryNo: "",
       deliveryDate: "",
       refundAmount: "",
-      defective: "",
+      defective: afterSalesOrder.defective || "",
       recorder: afterSalesOrder.recorder || "",
     };
     setImportData(importDataObj);
@@ -841,7 +842,7 @@ function ReplaceOrderDialog({ open, onOpenChange, order, onSuccess, initialData 
         afterSalesReason: initialData.afterSalesReason || "",
         deliveryNo: "",
         deliveryDate: "",
-        specialNote: initialData.specialNote || "",
+        specialNote: initialData.specialNote || initialData.remark || "",
         recorder: initialData.recorder || "",
       });
     } else {
