@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import ExcelJS from "exceljs";
-import { queryTable } from "@/storage/database/memory-store";
+import { queryTable } from "@/storage/database/supabase-client";
 
 const COLUMNS = [
   { header: "序号", key: "index", width: 8 },
@@ -31,15 +31,14 @@ export async function POST(request: NextRequest) {
       // Get selected orders
       orders = [];
       for (const id of orderIds) {
-        const result = await queryTable("after_sales_orders", { eq: { column: "id", value: id } });
-        if (result.data && result.data.length > 0) {
-          orders.push(result.data[0]);
+        const result = await queryTable("after_sales_orders", { id });
+        if (result && result.length > 0) {
+          orders.push(result[0]);
         }
       }
     } else {
       // Get all orders
-      const result = await queryTable("after_sales_orders");
-      orders = result.data || [];
+      orders = await queryTable("after_sales_orders");
     }
 
     // Create workbook
