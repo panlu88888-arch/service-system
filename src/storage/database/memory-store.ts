@@ -314,6 +314,9 @@ export async function updateRecord(
     let store: SimpleStore | null = null;
 
     switch (table) {
+      case "users":
+        store = usersStore;
+        break;
       case "after_sales_orders":
         store = afterSalesOrdersStore;
         break;
@@ -355,6 +358,9 @@ export async function deleteRecord(
     let store: SimpleStore | null = null;
 
     switch (table) {
+      case "users":
+        store = usersStore;
+        break;
       case "after_sales_orders":
         store = afterSalesOrdersStore;
         break;

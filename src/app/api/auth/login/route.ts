@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseClient } from "@/storage/database/supabase-client";
+import { queryTable } from "@/storage/database/memory-store";
 import { v4 as uuidv4 } from "uuid";
 import bcrypt from "bcryptjs";
 import { cookies } from "next/headers";
@@ -13,48 +14,65 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ success: false, error: "请输入用户名和密码" }, { status: 400 });
   }
 
-  if (!supabase) {
-    return NextResponse.json({ success: false, error: "Database not initialized" }, { status: 500 });
+  // 首先从 Supabase 查找用户
+  let user: Record<string, unknown> | null = null;
+  
+  if (supabase) {
+    const { data: users, error } = await supabase
+      .from("users")
+      .select("*")
+      .eq("username", username);
+
+    if (!error && users && users.length > 0) {
+      user = users[0];
+    }
   }
 
-  // Query users from database
-  const { data: users, error } = await supabase
-    .from("users")
-    .select("*")
-    .eq("username", username);
-
-  if (error) {
-    console.error("Login error:", error);
-    return NextResponse.json({ success: false, error: "登录失败" }, { status: 500 });
+  // 如果 Supabase 没有找到，从内存存储中查找
+  if (!user) {
+    const { data: memoryUsers } = await queryTable("users");
+    const memoryUserList = (memoryUsers || []) as Array<Record<string, unknown>>;
+    const foundUser = memoryUserList.find((u) => u.username === username);
+    if (foundUser) {
+      user = foundUser;
+    }
   }
-
-  const user = (users || [])[0];
 
   if (!user) {
     return NextResponse.json({ success: false, error: "用户名或密码错误" }, { status: 401 });
   }
 
-  // Get user role from user_roles table
-  let roleName = "user";
-  const { data: userRoles } = await supabase
-    .from("user_roles")
-    .select("role_id")
-    .eq("user_id", user.id)
-    .single();
+  // 获取用户角色
+  let roleName = (user.role as string) || "user";
   
-  if (userRoles?.role_id) {
-    const { data: role } = await supabase
-      .from("roles")
-      .select("name")
-      .eq("id", userRoles.role_id)
+  if (supabase && user.id) {
+    const { data: userRoles } = await supabase
+      .from("user_roles")
+      .select("role_id")
+      .eq("user_id", user.id)
       .single();
-    if (role?.name) {
-      roleName = role.name;
+    
+    if (userRoles?.role_id) {
+      const { data: role } = await supabase
+        .from("roles")
+        .select("name")
+        .eq("id", userRoles.role_id)
+        .single();
+      if (role?.name) {
+        roleName = role.name;
+      }
     }
   }
 
-  // Verify password (database stores plaintext passwords)
-  const validPassword = user.password === password;
+  // 验证密码 (支持 bcrypt 加密或明文)
+  let validPassword = false;
+  if (user.password_hash) {
+    // bcrypt 加密的密码
+    validPassword = await bcrypt.compare(password, user.password_hash as string);
+  } else if (user.password) {
+    // 明文密码
+    validPassword = user.password === password;
+  }
 
   if (!validPassword) {
     return NextResponse.json({ success: false, error: "用户名或密码错误" }, { status: 401 });
@@ -64,12 +82,14 @@ export async function POST(request: NextRequest) {
   const token = uuidv4();
   const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000); // 7 days
 
-  // Store token in database
-  await supabase.from("user_tokens").insert({
-    token,
-    user_id: user.id,
-    expires_at: expiresAt.toISOString()
-  });
+  // Store token in database (if Supabase is available)
+  if (supabase) {
+    await supabase.from("user_tokens").insert({
+      token,
+      user_id: user.id as string,
+      expires_at: expiresAt.toISOString()
+    });
+  }
 
   // Set cookie
   const cookieStore = await cookies();
