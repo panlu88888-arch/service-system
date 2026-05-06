@@ -24,8 +24,8 @@ export async function GET(request: NextRequest) {
 
   const { data, error } = await supabase
     .from("after_sales_orders")
-    .select("id, order_no, customer_name, phone")
-    .or(`order_no.ilike.%${keyword}%,customer_name.ilike.%${keyword}%,phone.ilike.%${keyword}%`)
+    .select("id, order_no, customer_name, phone, platform, model, price, defective, address, special_note, after_sales_type, return_logistics_no, after_sales_reason")
+    .or(`order_no.ilike.%${keyword}%,customer_name.ilike.%${keyword}%,phone.ilike.%${keyword}%,return_logistics_no.ilike.%${keyword}%,special_note.ilike.%${keyword}%`)
     .limit(10);
 
   if (error) {
