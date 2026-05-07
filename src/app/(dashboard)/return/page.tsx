@@ -149,7 +149,7 @@ export default function ReturnPage() {
   const [importData, setImportData] = useState<Record<string, string> | null>(null);
   const [batchDeleting, setBatchDeleting] = useState(false);
   const [importing, setImporting] = useState(false);
-  const [analysisTimeType, setAnalysisTimeType] = useState("month");
+  const [analysisTimeType, setAnalysisTimeType] = useState("custom");
   const [analysisStartDate, setAnalysisStartDate] = useState("");
   const [analysisEndDate, setAnalysisEndDate] = useState("");
   const [analysisData, setAnalysisData] = useState<{ total: number; reasons: Array<{ reason: string; count: number; percentage: string }> } | null>(null);
@@ -360,11 +360,27 @@ export default function ReturnPage() {
     }
   };
 
-  // 初始化时间范围为"本月"
+  // 初始化时间范围和分析日期为到仓时间范围
   useEffect(() => {
+    // 列表时间范围默认"本月"
     const range = getDateRange("thisMonth");
     setFilters((prev) => ({ ...prev, startDate: range.startDate, endDate: range.endDate }));
     setTimeRange("thisMonth");
+    
+    // 分析时间范围默认到仓时间范围
+    const fetchArrivalDateRange = async () => {
+      try {
+        const res = await fetch("/api/return/arrival-date-range");
+        const data = await res.json();
+        if (data.success && data.data.minDate && data.data.maxDate) {
+          setAnalysisStartDate(data.data.minDate);
+          setAnalysisEndDate(data.data.maxDate);
+        }
+      } catch (error) {
+        console.error("获取到仓时间范围失败:", error);
+      }
+    };
+    fetchArrivalDateRange();
   }, []);
 
   // 数据库字段映射到前端字段
@@ -1007,7 +1023,7 @@ export default function ReturnPage() {
                   onClick={() => setAnalysisTimeType("custom")}
                   className={analysisTimeType === "custom" ? "bg-blue-500" : ""}
                 >
-                  自定义
+                  全部
                 </Button>
               </div>
               {analysisTimeType === "custom" && (
