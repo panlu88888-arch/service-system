@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { queryTable } from "@/storage/database/memory-store";
+import { queryTable } from "@/storage/database/supabase-client";
 
 export async function GET(request: NextRequest) {
   try {
@@ -10,11 +10,16 @@ export async function GET(request: NextRequest) {
     const endDate = searchParams.get("endDate");
     
     // 查询所有退货订单
-    const { data: orders, error } = await queryTable("return_orders");
+    const orders = await queryTable("return_orders");
     
-    if (error) {
-      console.error("[Return Analytics] Query error:", error);
-      return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+    if (!orders || orders.length === 0) {
+      return NextResponse.json({
+        success: true,
+        data: {
+          total: 0,
+          reasons: [],
+        },
+      });
     }
     
     // 过滤数据 - 只分析双键盘、双键盘+音箱的型号

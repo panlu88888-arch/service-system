@@ -217,7 +217,7 @@ export default function ReturnPage() {
       if (range.start) params.append("startDate", range.start);
       if (range.end) params.append("endDate", range.end);
 
-      const res = await fetch(`/api/return/analytics?${params}`);
+      const res = await fetch(`/api/return/analytics?${params.toString()}`);
       const data = await res.json();
       if (data.success) {
         setAnalysisData(data.data);
