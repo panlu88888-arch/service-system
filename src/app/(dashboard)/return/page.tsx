@@ -49,6 +49,7 @@ const ALL_COLUMNS = [
   { key: "model", label: "型号", default: false },
   { key: "snCode", label: "SN码", default: false },
   { key: "defective", label: "副品", default: false },
+  { key: "customerServiceNote", label: "客服备注", default: true },
   { key: "refundStatus", label: "退款状态", default: false },
 ] as const;
 
@@ -82,6 +83,7 @@ interface ReturnOrder {
   arrivalDate: string;
   snCode: string;
   afterSalesType: string;
+  customerServiceNote: string;
   createdAt: string;
 }
 
@@ -408,6 +410,7 @@ export default function ReturnPage() {
     arrivalDate: String(record.arrival_date || ""),
     snCode: String(record.sn_code || ""),
     afterSalesType: String(record.after_sales_type || "退货"),
+    customerServiceNote: String(record.customer_service_note || ""),
     createdAt: String(record.created_at || ""),
   });
 
@@ -508,7 +511,7 @@ export default function ReturnPage() {
   };
 
   const handleExport = () => {
-    const headers = ["退款日期", "平台", "订单编号", "姓名", "电话", "地址", "退款金额", "售后类型", "售后原因", "备注", "退回物流单号", "到仓日期", "特殊备注", "型号", "副品", "SN码"];
+    const headers = ["退款日期", "平台", "订单编号", "姓名", "电话", "地址", "退款金额", "售后类型", "售后原因", "备注", "退回物流单号", "到仓日期", "特殊备注", "型号", "副品", "客服备注", "SN码"];
     const rows = orders.map(order => [
       order.refundDate || "",
       order.platform,
@@ -525,6 +528,7 @@ export default function ReturnPage() {
       order.specialNote,
       order.model,
       order.defective || "",
+      order.customerServiceNote || "",
       order.snCode || "",
     ]);
 
@@ -868,6 +872,7 @@ export default function ReturnPage() {
                     {visibleColumns.has("arrivalDate") && <th className="px-4 py-3 text-left text-sm font-medium text-gray-600 whitespace-nowrap">到仓日期</th>}
                     {visibleColumns.has("model") && <th className="px-4 py-3 text-left text-sm font-medium text-gray-600 whitespace-nowrap">型号</th>}
                     {visibleColumns.has("defective") && <th className="px-4 py-3 text-left text-sm font-medium text-gray-600 whitespace-nowrap">副品</th>}
+                    {visibleColumns.has("customerServiceNote") && <th className="px-4 py-3 text-left text-sm font-medium text-gray-600 whitespace-nowrap">客服备注</th>}
                     {visibleColumns.has("snCode") && <th className="px-4 py-3 text-left text-sm font-medium text-gray-600 whitespace-nowrap">SN码</th>}
                     {visibleColumns.has("refundStatus") && <th className="px-4 py-3 text-left text-sm font-medium text-gray-600 whitespace-nowrap">退款状态</th>}
                     <th className="px-4 py-3 text-left text-sm font-medium text-gray-600 w-20 whitespace-nowrap">操作</th>
@@ -912,6 +917,7 @@ export default function ReturnPage() {
                         {visibleColumns.has("arrivalDate") && <td className="px-4 py-3 text-sm text-gray-700 whitespace-nowrap">{order.arrivalDate || "-"}</td>}
                         {visibleColumns.has("model") && <td className="px-4 py-3 text-sm text-gray-700 whitespace-nowrap">{order.model || "-"}</td>}
                         {visibleColumns.has("defective") && <td className="px-4 py-3 text-sm text-gray-700 whitespace-nowrap">{order.defective || "-"}</td>}
+                        {visibleColumns.has("customerServiceNote") && <td className="px-4 py-3 text-sm text-gray-500 whitespace-normal" title={order.customerServiceNote}>{order.customerServiceNote || "-"}</td>}
                         {visibleColumns.has("snCode") && <td className="px-4 py-3 text-sm whitespace-nowrap"><CopyableCell value={order.snCode || "-"} /></td>}
                         {visibleColumns.has("refundStatus") && <td className="px-4 py-3 text-sm whitespace-nowrap">
                           <span className={`px-2 py-1 rounded-full text-xs font-medium ${

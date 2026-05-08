@@ -17,6 +17,7 @@ const COLUMNS = [
   { header: "特殊备注", key: "specialNote", width: 25 },
   { header: "型号", key: "model", width: 15 },
   { header: "副品", key: "defective", width: 12 },
+  { header: "客服备注", key: "customerServiceNote", width: 25 },
   { header: "发货时间", key: "deliveryTime", width: 15 },
   { header: "录入员", key: "recorder", width: 10 },
 ];
@@ -87,6 +88,7 @@ export async function POST(request: NextRequest) {
         order.specialNote || order.special_note || "",
         order.model || "",
         order.defective || "",
+        order.customerServiceNote || order.customer_service_note || "",
         order.deliveryTime || order.delivery_time || "",
         order.recorder || "",
       ]);

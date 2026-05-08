@@ -38,6 +38,7 @@ interface Order {
   defective: string;
   deliveryTime: string;
   recorder: string;
+  customerServiceNote: string;
   createdAt: string;
   updatedAt: string;
 }
@@ -83,6 +84,7 @@ export default function AfterSalesPage() {
     defective: String(record.defective || ""),
     deliveryTime: String(record.delivery_time || ""),
     recorder: String(record.recorder || ""),
+    customerServiceNote: String(record.customer_service_note || ""),
     createdAt: String(record.created_at || ""),
     updatedAt: String(record.updated_at || ""),
   });
@@ -465,6 +467,7 @@ export default function AfterSalesPage() {
                 <TableHead>备注</TableHead>
                 <TableHead>型号</TableHead>
                 <TableHead>副品</TableHead>
+                <TableHead>客服备注</TableHead>
                 <TableHead>录入员</TableHead>
                 <TableHead className="w-24">操作</TableHead>
               </TableRow>
@@ -472,7 +475,7 @@ export default function AfterSalesPage() {
             <TableBody>
               {paginatedOrders.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={18} className="text-center py-8 text-gray-500">
+                  <TableCell colSpan={19} className="text-center py-8 text-gray-500">
                     暂无数据
                   </TableCell>
                 </TableRow>
@@ -523,6 +526,7 @@ export default function AfterSalesPage() {
                         <span className="text-gray-400">否</span>
                       )}
                     </TableCell>
+                    <TableCell className="max-w-[150px] truncate">{order.customerServiceNote}</TableCell>
                     <TableCell>{order.recorder}</TableCell>
                     <TableCell>
                       <div className="flex items-center gap-2">
