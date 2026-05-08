@@ -83,7 +83,24 @@ export async function POST(request: NextRequest) {
     }
 
     const buffer = await file.arrayBuffer();
-    const workbook = XLSX.read(buffer, { type: "array", cellDates: true });
+    
+    // 读取文件内容，支持 GBK/GB2312 编码的 CSV
+    const uint8Array = new Uint8Array(buffer);
+    let content: string;
+    
+    // 检测是否是 GBK 编码（有中文）
+    const firstBytes = Array.from(uint8Array.slice(0, 50));
+    const hasHighBytes = firstBytes.some(b => b > 127);
+    
+    if (hasHighBytes) {
+      // 尝试 GBK/GB2312
+      content = new TextDecoder("gbk").decode(uint8Array);
+    } else {
+      // UTF-8
+      content = new TextDecoder("utf-8").decode(uint8Array);
+    }
+    
+    const workbook = XLSX.read(content, { type: "string", cellDates: true });
     const sheetName = workbook.SheetNames[0];
     const worksheet = workbook.Sheets[sheetName];
     const rows = XLSX.utils.sheet_to_json<ReplaceOrderRow>(worksheet, { defval: "" });
