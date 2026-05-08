@@ -60,22 +60,40 @@ export default function AddOrderDialog({ open, onOpenChange, onSuccess, defaultD
 
   // 智能识别 - 粘贴事件
   useEffect(() => {
+    if (!smartInputOpen) return;
+    
     const handlePaste = async (e: ClipboardEvent) => {
-      if (!smartInputOpen) return;
       const items = e.clipboardData?.items;
       if (!items) return;
+      
       for (let i = 0; i < items.length; i++) {
         const item = items[i];
         if (item.type.startsWith("image/")) {
           e.preventDefault();
-          const file = item.getAsFile();
-          if (file) await handleSmartInputImageFile(file);
+          e.stopPropagation();
+          
+          let file = item.getAsFile();
+          
+          // 如果 getAsFile 返回 null，尝试读取为 blob
+          if (!file) {
+            const blob = item.getAsFile();
+            if (blob) {
+              file = new File([blob], `pasted-image-${Date.now()}.png`, { type: item.type });
+            }
+          }
+          
+          if (file) {
+            await handleSmartInputImageFile(file);
+          } else {
+            console.error("无法从剪贴板获取图片");
+          }
           return;
         }
       }
     };
-    document.addEventListener("paste", handlePaste);
-    return () => document.removeEventListener("paste", handlePaste);
+
+    document.addEventListener("paste", handlePaste, true);
+    return () => document.removeEventListener("paste", handlePaste, true);
   }, [smartInputOpen]);
 
   // 智能识别 - 拖拽事件

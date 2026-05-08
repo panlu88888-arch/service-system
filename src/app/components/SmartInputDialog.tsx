@@ -111,6 +111,10 @@ export default function SmartInputDialog({
   // 监听粘贴事件
   useEffect(() => {
     const handlePaste = async (e: ClipboardEvent) => {
+      // 检查是否在智能录入对话框内
+      const dialog = document.querySelector('[data-smart-input-dialog="true"]');
+      if (!dialog && !document.querySelector(".smart-input-area")) return;
+      
       const items = e.clipboardData?.items;
       if (!items) return;
 
@@ -118,17 +122,43 @@ export default function SmartInputDialog({
         const item = items[i];
         if (item.type.startsWith("image/")) {
           e.preventDefault();
-          const file = item.getAsFile();
+          e.stopPropagation();
+          
+          // 尝试多种方式获取文件
+          let file = item.getAsFile();
+          
+          // 如果 getAsFile 返回 null，尝试读取为 blob
+          if (!file) {
+            const blob = item.getAsFile();
+            if (blob) {
+              // 从 blob 创建文件
+              file = new File([blob], `pasted-image-${Date.now()}.png`, { type: item.type });
+            }
+          }
+          
+          // 如果还是获取不到，尝试从 clipboardData 读取
+          if (!file) {
+            const clipboardImage = e.clipboardData?.getData("image/png");
+            if (clipboardImage) {
+              // 将 base64 转换为 blob
+              const res = await fetch(clipboardImage);
+              const blob = await res.blob();
+              file = new File([blob], `pasted-image-${Date.now()}.png`, { type: "image/png" });
+            }
+          }
+          
           if (file) {
             await handleImageFile(file);
+          } else {
+            console.error("无法从剪贴板获取图片");
           }
           return;
         }
       }
     };
 
-    document.addEventListener("paste", handlePaste);
-    return () => document.removeEventListener("paste", handlePaste);
+    document.addEventListener("paste", handlePaste, true); // 使用捕获阶段
+    return () => document.removeEventListener("paste", handlePaste, true);
   }, [handleImageFile]);
 
   // 拖拽处理
