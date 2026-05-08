@@ -103,6 +103,7 @@ export default function ReplacePage() {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [importDialogOpen, setImportDialogOpen] = useState(false);
   const [importData, setImportData] = useState<Record<string, string> | null>(null);
+  const [importFromAfterSalesOpen, setImportFromAfterSalesOpen] = useState(false);
   const [activeTab, setActiveTab] = useState("orders");
   const [activePlatformTab, setActivePlatformTab] = useState("all");
   const [timeRange, setTimeRange] = useState("today");
@@ -420,9 +421,33 @@ export default function ReplacePage() {
             <Button
               variant="outline"
               className="bg-white/20 border-white/30 text-white hover:bg-white/30"
+              onClick={() => setImportFromAfterSalesOpen(true)}
+            >
+              <ArrowDownFromLine className="w-4 h-4 mr-1" /> 从售后导入
+            </Button>
+            <Button
+              variant="outline"
+              className="bg-white/20 border-white/30 text-white hover:bg-white/30"
+              onClick={() => {
+                setEditOrder(null);
+                setAddDialogOpen(true);
+              }}
+            >
+              <Plus className="w-4 h-4 mr-1" /> 新增订单
+            </Button>
+            <Button
+              variant="outline"
+              className="bg-white/20 border-white/30 text-white hover:bg-white/30"
+              onClick={() => setImportDialogOpen(true)}
+            >
+              <ArrowUpFromLine className="w-4 h-4 mr-1" /> 批量导入
+            </Button>
+            <Button
+              variant="outline"
+              className="bg-white/20 border-white/30 text-white hover:bg-white/30"
               onClick={handleExport}
             >
-              <Download className="w-4 h-4 mr-1" /> 导出
+              <Download className="w-4 h-4 mr-1" /> 导出汇总
             </Button>
           </div>
         </div>
