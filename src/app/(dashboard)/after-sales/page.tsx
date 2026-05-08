@@ -11,6 +11,7 @@ import {
 } from "@/components/ui/table";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Statistics } from "@/types";
 import { Search, Trash2, Edit2, ChevronLeft, ChevronRight, Upload, Download } from "lucide-react";
 import AddOrderDialog from "@/app/components/AddOrderDialog";
@@ -65,6 +66,46 @@ export default function AfterSalesPage() {
   const [batchDeleting, setBatchDeleting] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const importProgress = useRef({ current: 0, total: 1 });
+
+  // 自定义列状态
+  const ALL_COLUMNS = [
+    { key: "date", label: "登记日期" },
+    { key: "platform", label: "平台" },
+    { key: "orderNo", label: "订单编号" },
+    { key: "customerName", label: "客户姓名" },
+    { key: "phone", label: "电话" },
+    { key: "address", label: "地址" },
+    { key: "price", label: "订单金额" },
+    { key: "afterSalesType", label: "售后类型" },
+    { key: "afterSalesReason", label: "售后原因" },
+    { key: "specialNote", label: "备注" },
+    { key: "returnLogisticsNo", label: "退回物流" },
+    { key: "model", label: "型号" },
+    { key: "defective", label: "副品" },
+    { key: "customerServiceNote", label: "客服备注" },
+    { key: "recorder", label: "录入员" },
+  ];
+
+  const [visibleColumns, setVisibleColumns] = useState<Set<string>>(() => {
+    return new Set(ALL_COLUMNS.map((col) => col.key));
+  });
+  const [columnSelectorOpen, setColumnSelectorOpen] = useState(false);
+
+  const toggleColumn = (key: string) => {
+    setVisibleColumns((prev) => {
+      const newSet = new Set(prev);
+      if (newSet.has(key)) {
+        if (newSet.size > 1) newSet.delete(key);
+      } else {
+        newSet.add(key);
+      }
+      return newSet;
+    });
+  };
+
+  const showAllColumns = () => {
+    setVisibleColumns(new Set(ALL_COLUMNS.map((col) => col.key)));
+  };
 
   // 数据库字段映射到前端字段
   const mapDbToFrontend = (record: Record<string, unknown>): Order => ({
@@ -349,6 +390,42 @@ export default function AfterSalesPage() {
             <Button onClick={handleSearch} variant="outline" className="border-gray-300">
               搜索
             </Button>
+            <Popover open={columnSelectorOpen} onOpenChange={setColumnSelectorOpen}>
+              <PopoverTrigger asChild>
+                <Button variant="outline" className="border-gray-300">
+                  <svg className="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 4h13M3 8h9m-9 4h6m4 0l4-4m0 0l4 4m-4-4v12" />
+                  </svg>
+                  自定义指标
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent className="w-80 p-4" align="start">
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between">
+                    <h3 className="font-medium">选择显示列</h3>
+                    <Button variant="ghost" size="sm" onClick={showAllColumns} className="text-xs h-6">
+                      显示全部
+                    </Button>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    {ALL_COLUMNS.map((col) => (
+                      <label
+                        key={col.key}
+                        className="flex items-center gap-2 text-sm cursor-pointer hover:bg-gray-50 px-2 py-1 rounded"
+                      >
+                        <input
+                          type="checkbox"
+                          checked={visibleColumns.has(col.key)}
+                          onChange={() => toggleColumn(col.key)}
+                          className="rounded"
+                        />
+                        <span className="truncate">{col.label}</span>
+                      </label>
+                    ))}
+                  </div>
+                </div>
+              </PopoverContent>
+            </Popover>
           </div>
           <div className="flex items-center gap-3 flex-wrap">
             <select
@@ -453,28 +530,28 @@ export default function AfterSalesPage() {
                     className="rounded"
                   />
                 </TableHead>
-                <TableHead>登记日期</TableHead>
-                <TableHead>平台</TableHead>
-                <TableHead>订单编号</TableHead>
-                <TableHead>姓名</TableHead>
-                <TableHead>电话</TableHead>
-                <TableHead>地址</TableHead>
-                <TableHead>订单金额</TableHead>
-                <TableHead>售后类型</TableHead>
-                <TableHead>售后原因</TableHead>
-                <TableHead>备注</TableHead>
-                <TableHead>退回物流</TableHead>
-                <TableHead>型号</TableHead>
-                <TableHead>副品</TableHead>
-                <TableHead>客服备注</TableHead>
-                <TableHead>录入员</TableHead>
+                {visibleColumns.has("date") && <TableHead>登记日期</TableHead>}
+                {visibleColumns.has("platform") && <TableHead>平台</TableHead>}
+                {visibleColumns.has("orderNo") && <TableHead>订单编号</TableHead>}
+                {visibleColumns.has("customerName") && <TableHead>姓名</TableHead>}
+                {visibleColumns.has("phone") && <TableHead>电话</TableHead>}
+                {visibleColumns.has("address") && <TableHead>地址</TableHead>}
+                {visibleColumns.has("price") && <TableHead>订单金额</TableHead>}
+                {visibleColumns.has("afterSalesType") && <TableHead>售后类型</TableHead>}
+                {visibleColumns.has("afterSalesReason") && <TableHead>售后原因</TableHead>}
+                {visibleColumns.has("specialNote") && <TableHead>备注</TableHead>}
+                {visibleColumns.has("returnLogisticsNo") && <TableHead>退回物流</TableHead>}
+                {visibleColumns.has("model") && <TableHead>型号</TableHead>}
+                {visibleColumns.has("defective") && <TableHead>副品</TableHead>}
+                {visibleColumns.has("customerServiceNote") && <TableHead>客服备注</TableHead>}
+                {visibleColumns.has("recorder") && <TableHead>录入员</TableHead>}
                 <TableHead className="w-24">操作</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {paginatedOrders.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={18} className="text-center py-8 text-gray-500">
+                  <TableCell colSpan={visibleColumns.size + 2} className="text-center py-8 text-gray-500">
                     暂无数据
                   </TableCell>
                 </TableRow>
@@ -489,14 +566,14 @@ export default function AfterSalesPage() {
                         className="rounded"
                       />
                     </TableCell>
-                    <TableCell>{order.date}</TableCell>
-                    <TableCell>{order.platform}</TableCell>
-                    <TableCell className="font-mono text-sm"><CopyableCell value={order.orderNo} /></TableCell>
-                    <TableCell><CopyableCell value={order.customerName} /></TableCell>
-                    <TableCell><CopyableCell value={order.phone} /></TableCell>
-                    <TableCell className="max-w-[200px] truncate"><CopyableCell value={order.address} /></TableCell>
-                    <TableCell>{order.price}</TableCell>
-                    <TableCell>
+                    {visibleColumns.has("date") && <TableCell>{order.date}</TableCell>}
+                    {visibleColumns.has("platform") && <TableCell>{order.platform}</TableCell>}
+                    {visibleColumns.has("orderNo") && <TableCell className="font-mono text-sm"><CopyableCell value={order.orderNo} /></TableCell>}
+                    {visibleColumns.has("customerName") && <TableCell><CopyableCell value={order.customerName} /></TableCell>}
+                    {visibleColumns.has("phone") && <TableCell><CopyableCell value={order.phone} /></TableCell>}
+                    {visibleColumns.has("address") && <TableCell className="max-w-[200px] truncate"><CopyableCell value={order.address} /></TableCell>}
+                    {visibleColumns.has("price") && <TableCell>{order.price}</TableCell>}
+                    {visibleColumns.has("afterSalesType") && <TableCell>
                       {order.afterSalesType && (
                         <span
                           className={`px-2 py-1 rounded text-xs ${
@@ -512,19 +589,20 @@ export default function AfterSalesPage() {
                           {order.afterSalesType}
                         </span>
                       )}
-                    </TableCell>
-                    <TableCell className="max-w-[150px] truncate">{order.afterSalesReason}</TableCell>
-                    <TableCell className="max-w-[150px] truncate">{order.specialNote}</TableCell>
-                    <TableCell className="font-mono text-sm"><CopyableCell value={order.returnLogisticsNo} /></TableCell>
-                    <TableCell>{order.model}</TableCell>
-                    <TableCell>
+                    </TableCell>}
+                    {visibleColumns.has("afterSalesReason") && <TableCell className="max-w-[150px] truncate">{order.afterSalesReason}</TableCell>}
+                    {visibleColumns.has("specialNote") && <TableCell className="max-w-[150px] truncate">{order.specialNote}</TableCell>}
+                    {visibleColumns.has("returnLogisticsNo") && <TableCell className="font-mono text-sm"><CopyableCell value={order.returnLogisticsNo} /></TableCell>}
+                    {visibleColumns.has("model") && <TableCell>{order.model}</TableCell>}
+                    {visibleColumns.has("defective") && <TableCell>
                       {order.defective === "是" ? (
                         <span className="px-2 py-1 rounded text-xs bg-red-100 text-red-700">是</span>
                       ) : (
                         <span className="text-gray-400">否</span>
                       )}
-                    </TableCell>
-                    <TableCell className="max-w-[150px] truncate">{order.customerServiceNote}</TableCell>
+                    </TableCell>}
+                    {visibleColumns.has("customerServiceNote") && <TableCell className="max-w-[150px] truncate">{order.customerServiceNote}</TableCell>}
+                    {visibleColumns.has("recorder") && <TableCell>{order.recorder}</TableCell>}
                     <TableCell>{order.recorder}</TableCell>
                     <TableCell>
                       <div className="flex items-center gap-2">
