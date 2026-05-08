@@ -92,32 +92,29 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ success: false, error: "文件为空" }, { status: 400 });
     }
 
-    const orders = rows
-      .map((row) => {
-        const orderNo = String(row.订单编号 || "").trim();
-        if (!orderNo) return null;
+    // 生成唯一 ID
+    const generateId = () => `temp_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
 
-        return {
-          platform: String(row.平台 || "").trim(),
-          order_no: orderNo,
-          customer_name: String(row.客户姓名 || "").trim(),
-          phone: String(row.电话 || "").trim(),
-          address: String(row.地址 || "").trim(),
-          model: String(row.型号 || "").trim(),
-          is_sub_product: String(row.副品 || "").trim() === "是",
-          after_sales_type: String(row.售后类型 || "换货").trim(),
-          after_sales_reason: String(row.售后原因 || "").trim(),
-          shipping_no: String(row.寄出快递单号 || "").trim(),
-          outbound_date: parseDate(row.出库日期),
-          special_note: String(row.特殊备注 || "").trim(),
-          recorder: String(row.录入员 || "").trim(),
-          return_no: String(row.退回单号 || "").trim(),
-        };
-      })
-      .filter((o) => o !== null);
+    const orders = rows.map((row) => ({
+      id: generateId(),
+      platform: String(row.平台 || "").trim(),
+      order_no: String(row.订单编号 || "").trim() || generateId(),
+      customer_name: String(row.客户姓名 || "").trim(),
+      phone: String(row.电话 || "").trim(),
+      address: String(row.地址 || "").trim(),
+      model: String(row.型号 || "").trim(),
+      is_sub_product: String(row.副品 || "").trim() === "是",
+      after_sales_type: String(row.售后类型 || "换货").trim(),
+      after_sales_reason: String(row.售后原因 || "").trim(),
+      shipping_no: String(row.寄出快递单号 || "").trim(),
+      outbound_date: parseDate(row.出库日期),
+      special_note: String(row.特殊备注 || "").trim(),
+      recorder: String(row.录入员 || "").trim(),
+      return_no: String(row.退回单号 || "").trim(),
+    }));
 
-    if (orders.length === 0) {
-      return NextResponse.json({ success: false, error: "没有有效的订单数据（订单编号必填）" }, { status: 400 });
+    if (rows.length === 0) {
+      return NextResponse.json({ success: false, error: "文件为空" }, { status: 400 });
     }
 
     // 批量插入
