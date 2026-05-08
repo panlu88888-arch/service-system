@@ -83,6 +83,7 @@ interface ReplaceOrder {
   deliveryDate: string; // 出库日期
   specialNote: string;
   recorder: string;
+  returnLogisticsNo: string; // 退回单号
   createdAt: string;
 }
 
@@ -255,6 +256,7 @@ export default function ReplacePage() {
     deliveryDate: String(record.delivery_date || ""),
     specialNote: String(record.special_note || ""),
     recorder: String(record.recorder || ""),
+    returnLogisticsNo: String(record.old_logistics_no || ""),
     createdAt: String(record.created_at || ""),
   });
 
@@ -621,8 +623,6 @@ export default function ReplacePage() {
                 <TableHead className="w-10">
                   <input type="checkbox" checked={filteredOrders.length > 0 && selectedRows.size === filteredOrders.length} onChange={handleSelectAll} className="rounded" />
                 </TableHead>
-                <TableHead className="w-12">#</TableHead>
-                <TableHead>日期</TableHead>
                 <TableHead>平台</TableHead>
                 <TableHead>订单编号</TableHead>
                 <TableHead>姓名</TableHead>
@@ -635,13 +635,15 @@ export default function ReplacePage() {
                 <TableHead>寄出快递单号</TableHead>
                 <TableHead>出库日期</TableHead>
                 <TableHead>特殊备注</TableHead>
+                <TableHead>录入员</TableHead>
+                <TableHead>退回单号</TableHead>
                 <TableHead className="w-24">操作</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {paginatedOrders.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={15} className="text-center py-8 text-gray-500">
+                  <TableCell colSpan={16} className="text-center py-8 text-gray-500">
                     {loading ? "加载中..." : "暂无数据"}
                   </TableCell>
                 </TableRow>
@@ -651,8 +653,6 @@ export default function ReplacePage() {
                     <TableCell>
                       <input type="checkbox" checked={selectedRows.has(order.id)} onChange={() => handleSelectRow(order.id)} className="rounded" />
                     </TableCell>
-                    <TableCell>{(currentPage - 1) * pageSize + index + 1}</TableCell>
-                    <TableCell>{order.date}</TableCell>
                     <TableCell>{order.platform}</TableCell>
                     <TableCell className="font-mono text-sm"><CopyableCell value={order.orderNo} /></TableCell>
                     <TableCell><CopyableCell value={order.customerName} /></TableCell>
@@ -674,6 +674,8 @@ export default function ReplacePage() {
                     <TableCell className="font-mono text-sm"><CopyableCell value={order.deliveryNo} /></TableCell>
                     <TableCell>{order.deliveryDate || "-"}</TableCell>
                     <TableCell className="max-w-[100px] truncate text-sm text-gray-500">{order.specialNote}</TableCell>
+                    <TableCell>{order.recorder || "-"}</TableCell>
+                    <TableCell className="font-mono text-sm"><CopyableCell value={order.returnLogisticsNo} /></TableCell>
                     <TableCell>
                       <div className="flex gap-2">
                         <button onClick={() => { setEditOrder(order); setEditDialogOpen(true); }} className="p-1 hover:bg-gray-200 rounded">
