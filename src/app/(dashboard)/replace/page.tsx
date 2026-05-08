@@ -82,7 +82,6 @@ interface ReplaceOrder {
   deliveryNo: string; // 寄出快递单号
   deliveryDate: string; // 出库日期
   specialNote: string;
-  customerServiceNote?: string;
   recorder: string;
   createdAt: string;
 }
@@ -229,7 +228,6 @@ export default function ReplacePage() {
       deliveryDate: "",
       refundAmount: "",
       defective: afterSalesOrder.defective || "",
-      customerServiceNote: afterSalesOrder.customer_service_note || afterSalesOrder.customerServiceNote || "",
       recorder: afterSalesOrder.recorder || "",
     };
     setImportData(importDataObj);
@@ -827,7 +825,6 @@ function ReplaceOrderDialog({ open, onOpenChange, order, onSuccess, initialData 
         deliveryDate: order.deliveryDate,
         specialNote: order.specialNote,
         recorder: order.recorder,
-        customerServiceNote: order.customerServiceNote || "",
       });
     } else if (initialData) {
       // 从售后订单导入模式
@@ -846,7 +843,6 @@ function ReplaceOrderDialog({ open, onOpenChange, order, onSuccess, initialData 
         deliveryNo: "",
         deliveryDate: "",
         specialNote: initialData.specialNote || initialData.remark || "",
-        customerServiceNote: initialData.customerServiceNote || initialData.customer_service_note || "",
         recorder: initialData.recorder || "",
       });
     } else {
@@ -1205,14 +1201,6 @@ function ReplaceOrderDialog({ open, onOpenChange, order, onSuccess, initialData 
                 value={formData.specialNote || ""}
                 onChange={(e) => setFormData({ ...formData, specialNote: e.target.value })}
                 placeholder="特殊备注"
-              />
-            </div>
-            <div>
-              <label className="text-sm font-medium text-gray-700">客服备注</label>
-              <Input
-                value={formData.customerServiceNote || ""}
-                onChange={(e) => setFormData({ ...formData, customerServiceNote: e.target.value })}
-                placeholder="客服备注"
               />
             </div>
           </div>
