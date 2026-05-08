@@ -9,6 +9,7 @@ import {
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import { Loader2, Search, X, ScanLine, Upload, Clipboard } from "lucide-react";
 import { defectiveOptions as defaultDefectiveOptions, formatPrice, convertDefectivesToOptions } from "@/config/options";
 import { SearchableSelect } from "@/components/ui/searchable-select";
@@ -415,6 +416,13 @@ export default function AddOrderDialog({ open, onOpenChange, onSuccess, defaultD
                     }}
                     placeholder="0.00"
                     className={errors[field.key || ""] ? "border-red-500" : ""}
+                  />
+                ) : field.key === "customerServiceNote" ? (
+                  <Textarea
+                    value={formData[field.key] || ""}
+                    onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => setFormData((prev) => ({ ...prev, [field.key]: e.target.value }))}
+                    rows={2}
+                    placeholder="请输入客服备注"
                   />
                 ) : field.key === "recorder" ? (
                   <Input
