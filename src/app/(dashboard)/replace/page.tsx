@@ -102,6 +102,7 @@ export default function ReplacePage() {
   const [importing, setImporting] = useState(false);
   const [batchDeleting, setBatchDeleting] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const importFileInputRef = useRef<HTMLInputElement>(null);
   const [importDialogOpen, setImportDialogOpen] = useState(false);
   const [importData, setImportData] = useState<Record<string, string> | null>(null);
   const [activeTab, setActiveTab] = useState("orders");
@@ -411,10 +412,24 @@ export default function ReplacePage() {
             <Button
               variant="outline"
               className="bg-white/20 border-white/30 text-white hover:bg-white/30"
-              onClick={() => setImportDialogOpen(true)}
+              onClick={() => importFileInputRef.current?.click()}
+              disabled={importing}
             >
-              <ArrowUpFromLine className="w-4 h-4 mr-1" /> 批量导入
+              {importing ? (
+                <span className="mr-1">导入中...</span>
+              ) : (
+                <>
+                  <Upload className="w-4 h-4 mr-1" /> 批量导入
+                </>
+              )}
             </Button>
+            <input
+              type="file"
+              ref={importFileInputRef}
+              className="hidden"
+              accept=".xlsx,.xls,.csv"
+              onChange={handleImport}
+            />
             <Button
               variant="outline"
               className="bg-white/20 border-white/30 text-white hover:bg-white/30"

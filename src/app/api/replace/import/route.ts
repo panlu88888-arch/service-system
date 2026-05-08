@@ -1,141 +1,140 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseClient } from "@/storage/database/supabase-client";
-import { v4 as uuidv4 } from "uuid";
 import * as XLSX from "xlsx";
 
-interface ReplaceOrder {
-  id: string;
-  date: string | null;
-  platform: string | null;
-  order_no: string | null;
-  customer_name: string | null;
-  phone: string | null;
-  address: string | null;
-  price: string | null;
-  model: string | null;
-  after_sales_type: string | null;
-  after_sales_reason: string | null;
-  delivery_no: string | null;
-  delivery_date: string | null;
-  special_note: string | null;
-  recorder: string | null;
-  created_at: string;
+export const runtime = "nodejs";
+
+const supabase = getSupabaseClient();
+
+interface ReplaceOrderRow {
+  订单编号?: string;
+  平台?: string;
+  客户姓名?: string | number;
+  电话?: string | number;
+  地址?: string | number;
+  型号?: string | number;
+  副品?: string | number;
+  售后类型?: string | number;
+  售后原因?: string | number;
+  寄出快递单号?: string | number;
+  出库日期?: string | number;
+  特殊备注?: string | number;
+  录入员?: string | number;
+  退回单号?: string | number;
 }
 
-// CSV 解析函数
-function parseCSV(text: string): Record<string, string>[] {
-  const lines = text.trim().split("\n");
-  if (lines.length < 2) return [];
+// 解析日期
+function parseDate(value: unknown): string {
+  if (!value) return new Date().toISOString().split("T")[0];
 
-  const headers = lines[0].split(",").map(h => h.trim().replace(/"/g, ""));
-  const records: Record<string, string>[] = [];
+  const str = String(value).trim();
 
-  for (let i = 1; i < lines.length; i++) {
-    const values = lines[i].match(/(".*?"|[^",\s]+)(?=\s*,|\s*$)/g) || [];
-    const record: Record<string, string> = {};
-    headers.forEach((header, index) => {
-      record[header] = (values[index] || "").trim().replace(/^"|"$/g, "");
-    });
-    records.push(record);
+  // 已经符合 YYYY-MM-DD 格式
+  if (/^\d{4}-\d{2}-\d{2}$/.test(str)) {
+    return str;
   }
 
-  return records;
-}
-
-// Excel 解析函数
-function parseExcel(buffer: Buffer): Record<string, string>[] {
-  try {
-    const uint8Array = new Uint8Array(buffer);
-    const workbook = XLSX.read(uint8Array, { type: "array" });
-    const sheetName = workbook.SheetNames[0];
-    const worksheet = workbook.Sheets[sheetName];
-    // 使用 raw: false 让 XLSX 自动将日期序列号转换为日期字符串
-    return XLSX.utils.sheet_to_json<Record<string, string>>(worksheet, { defval: "", raw: false });
-  } catch (error) {
-    console.error("Excel parse error:", error);
-    return [];
+  // 尝试解析 xlsx 序列日期
+  const num = Number(str);
+  if (!isNaN(num) && num > 40000 && num < 60000) {
+    const date = new Date((num - 25569) * 86400 * 1000);
+    return date.toISOString().split("T")[0];
   }
+
+  // 中文日期: 2025年12月29日
+  const chineseMatch = str.match(/(\d{4})[年/](\d{1,2})[月/](\d{1,2})/);
+  if (chineseMatch) {
+    const [, year, month, day] = chineseMatch;
+    return `${year}-${month.padStart(2, "0")}-${day.padStart(2, "0")}`;
+  }
+
+  // 斜杠分隔: 2025/12/29 或 25/12/29
+  const slashMatch = str.match(/(\d{1,4})[\/](\d{1,2})[\/](\d{1,2})/);
+  if (slashMatch) {
+    let [, y, m, d] = slashMatch;
+    const year = y.length === 2 ? `20${y}` : y;
+    return `${year}-${m.padStart(2, "0")}-${d.padStart(2, "0")}`;
+  }
+
+  // 横杠分隔: 25-12-29
+  const dashMatch = str.match(/(\d{1,4})-(\d{1,2})-(\d{1,2})/);
+  if (dashMatch) {
+    let [, y, m, d] = dashMatch;
+    const year = y.length === 2 ? `20${y}` : y;
+    return `${year}-${m.padStart(2, "0")}-${d.padStart(2, "0")}`;
+  }
+
+  // 尝试直接解析
+  const parsed = new Date(str);
+  if (!isNaN(parsed.getTime())) {
+    return parsed.toISOString().split("T")[0];
+  }
+
+  return new Date().toISOString().split("T")[0];
 }
 
 export async function POST(request: NextRequest) {
-  const supabase = getSupabaseClient();
-
-  if (!supabase) {
-    return NextResponse.json({ success: false, error: "Database not initialized" }, { status: 500 });
-  }
-
   try {
     const formData = await request.formData();
-    const file = formData.get("file") as File;
+    const file = formData.get("file") as File | null;
 
     if (!file) {
       return NextResponse.json({ success: false, error: "未上传文件" }, { status: 400 });
     }
 
-    const fileName = file.name.toLowerCase();
-    let records: Record<string, string>[] = [];
+    const buffer = await file.arrayBuffer();
+    const workbook = XLSX.read(buffer, { type: "array", cellDates: true });
+    const sheetName = workbook.SheetNames[0];
+    const worksheet = workbook.Sheets[sheetName];
+    const rows = XLSX.utils.sheet_to_json<ReplaceOrderRow>(worksheet, { defval: "" });
 
-    if (fileName.endsWith(".csv")) {
-      const text = await file.text();
-      records = parseCSV(text);
-    } else if (fileName.endsWith(".xlsx") || fileName.endsWith(".xls")) {
-      const buffer = Buffer.from(await file.arrayBuffer());
-      records = parseExcel(buffer);
-    } else {
-      return NextResponse.json({ success: false, error: "只支持 CSV、XLS、XLSX 格式" }, { status: 400 });
+    if (rows.length === 0) {
+      return NextResponse.json({ success: false, error: "文件为空" }, { status: 400 });
     }
 
-    if (records.length === 0) {
-      return NextResponse.json({ success: false, error: "文件内容为空或格式错误" }, { status: 400 });
+    const orders = rows
+      .map((row) => {
+        const orderNo = String(row.订单编号 || "").trim();
+        if (!orderNo) return null;
+
+        return {
+          platform: String(row.平台 || "").trim(),
+          order_no: orderNo,
+          customer_name: String(row.客户姓名 || "").trim(),
+          phone: String(row.电话 || "").trim(),
+          address: String(row.地址 || "").trim(),
+          model: String(row.型号 || "").trim(),
+          is_sub_product: String(row.副品 || "").trim() === "是",
+          after_sales_type: String(row.售后类型 || "换货").trim(),
+          after_sales_reason: String(row.售后原因 || "").trim(),
+          shipping_no: String(row.寄出快递单号 || "").trim(),
+          outbound_date: parseDate(row.出库日期),
+          special_note: String(row.特殊备注 || "").trim(),
+          recorder: String(row.录入员 || "").trim(),
+          return_no: String(row.退回单号 || "").trim(),
+        };
+      })
+      .filter((o) => o !== null);
+
+    if (orders.length === 0) {
+      return NextResponse.json({ success: false, error: "没有有效的订单数据（订单编号必填）" }, { status: 400 });
     }
 
-    const now = new Date().toISOString();
-    let imported = 0;
+    // 批量插入
+    const { error } = await supabase.from("replace_orders").insert(orders);
 
-    for (const record of records) {
-      // 验证必填字段
-      if (!record["订单编号"]) continue;
-
-      const order: Record<string, unknown> = {
-        id: uuidv4(),
-        date: record["日期"] || now.split("T")[0],
-        platform: record["平台"] || "",
-        order_no: record["订单编号"] || "",
-        customer_name: record["客户姓名"] || "",
-        phone: record["电话"] || "",
-        address: record["地址"] || "",
-        price: record["价格"] || "",
-        model: record["型号"] || "",
-        after_sales_type: record["售后类型"] || "换货",
-        after_sales_reason: record["售后原因"] || "",
-        delivery_no: record["寄出快递单号"] || "",
-        delivery_date: record["出库日期"] || null,
-        special_note: record["特殊备注"] || "",
-        recorder: record["录入员"] || "",
-        created_at: now,
-        updated_at: now,
-      };
-
-      const { error } = await supabase.from("replace_orders").insert(order);
-      if (!error) imported++;
+    if (error) {
+      console.error("批量导入失败:", error);
+      return NextResponse.json({ success: false, error: "数据库错误" }, { status: 500 });
     }
 
-    return NextResponse.json({ success: true, imported });
+    return NextResponse.json({
+      success: true,
+      message: `成功导入 ${orders.length} 条订单`,
+      imported: orders.length,
+    });
   } catch (error) {
-    console.error("Import error:", error);
+    console.error("批量导入错误:", error);
     return NextResponse.json({ success: false, error: "导入失败" }, { status: 500 });
   }
-}
-
-export async function GET() {
-  // 返回导入模板
-  const template = "日期,平台,订单编号,客户姓名,电话,地址,型号,售后类型,售后原因,寄出快递单号,出库日期,特殊备注,录入员\n" +
-    `${new Date().toISOString().split("T")[0]},天猫,EXAMPLE001,张三,13800138000,北京市朝阳区XX路XX号,X1型号,换货,产品损坏,,,备注说明,管理员`;
-
-  return new NextResponse(template, {
-    headers: {
-      "Content-Type": "text/csv;charset=utf-8",
-      "Content-Disposition": "attachment; filename=补寄换货订单导入模板.csv",
-    },
-  });
 }
