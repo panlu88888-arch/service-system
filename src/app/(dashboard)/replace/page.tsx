@@ -825,9 +825,9 @@ function ReplaceOrderDialog({ open, onOpenChange, order, onSuccess, initialData 
       const res = await fetch("/api/upload", { method: "POST", body: formDataImg });
       const result = await res.json();
       if (result.success) {
-        const fullUrl = `${window.location.origin}${result.url}`;
-        setSmartInputImage(fullUrl);
-        setSmartInputLocalImage(fullUrl);
+        // API 现在返回公网可访问的签名 URL，直接使用
+        setSmartInputImage(result.url);
+        setSmartInputLocalImage(result.url);
       }
     } catch (error) {
       console.error("Upload failed:", error);

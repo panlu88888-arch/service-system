@@ -1246,10 +1246,9 @@ function ReturnOrderDialog({ open, onOpenChange, order, onSuccess, initialData }
       const res = await fetch("/api/upload", { method: "POST", body: formData });
       const result = await res.json();
       if (result.success) {
-        // 如果是 Data URL，直接使用；否则拼接完整 URL
-        const fullUrl = result.isDataUrl ? result.url : `${window.location.origin}${result.url}`;
-        setSmartInputImage(fullUrl);
-        setSmartInputLocalImage(fullUrl);
+        // API 现在返回公网可访问的签名 URL，直接使用
+        setSmartInputImage(result.url);
+        setSmartInputLocalImage(result.url);
       }
     } catch (error) {
       console.error("Upload failed:", error);
