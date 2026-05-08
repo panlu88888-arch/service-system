@@ -463,8 +463,8 @@ export default function AfterSalesPage() {
                 <TableHead>订单金额</TableHead>
                 <TableHead>售后类型</TableHead>
                 <TableHead>售后原因</TableHead>
-                <TableHead>退回物流</TableHead>
                 <TableHead>备注</TableHead>
+                <TableHead>退回物流</TableHead>
                 <TableHead>型号</TableHead>
                 <TableHead>副品</TableHead>
                 <TableHead>客服备注</TableHead>
@@ -516,8 +516,8 @@ export default function AfterSalesPage() {
                       )}
                     </TableCell>
                     <TableCell className="max-w-[150px] truncate">{order.afterSalesReason}</TableCell>
-                    <TableCell className="font-mono text-sm"><CopyableCell value={order.returnLogisticsNo} /></TableCell>
                     <TableCell className="max-w-[150px] truncate">{order.specialNote}</TableCell>
+                    <TableCell className="font-mono text-sm"><CopyableCell value={order.returnLogisticsNo} /></TableCell>
                     <TableCell>{order.model}</TableCell>
                     <TableCell>
                       {order.defective === "是" ? (
