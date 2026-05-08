@@ -115,7 +115,7 @@ export async function POST(request: NextRequest) {
     delivery_time: body.delivery_time || null,
     recorder: body.recorder || null,
     defective: body.defective || null,
-    customer_service_note: body.customerServiceNote || null,
+    customer_service_note: body.customer_service_note || null,
     user_id: body.user_id || null,
     created_at: new Date().toISOString(),
     updated_at: new Date().toISOString()
