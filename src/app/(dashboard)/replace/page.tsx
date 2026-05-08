@@ -92,7 +92,7 @@ export default function ReplacePage() {
   const [orders, setOrders] = useState<ReplaceOrder[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchInput, setSearchInput] = useState("");
-  const [filters, setFilters] = useState<Record<string, string>>({});
+  const [filters, setFilters] = useState<Record<string, string>>({ afterSalesType: "补发" });
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
   const [selectedRows, setSelectedRows] = useState<Set<string>>(new Set());
@@ -206,7 +206,7 @@ export default function ReplacePage() {
       afterSalesReason: afterSalesOrder.after_sales_reason || afterSalesOrder.afterSalesReason || "",
       specialNote: afterSalesOrder.special_note || afterSalesOrder.specialNote || "",
       remark: afterSalesOrder.special_note || afterSalesOrder.specialNote || "",
-      afterSalesType: "换货",
+      afterSalesType: config?.afterSalesTypes?.includes("换货") ? "换货" : (config?.afterSalesTypes?.[0] || ""),
       deliveryNo: "",
       deliveryDate: "",
       refundAmount: "",
@@ -338,7 +338,7 @@ export default function ReplacePage() {
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
-    link.download = `补寄换货订单_${new Date().toISOString().split("T")[0]}.csv`;
+    link.download = `补发订单_${new Date().toISOString().split("T")[0]}.csv`;
     link.click();
     URL.revokeObjectURL(url);
   };
@@ -346,8 +346,8 @@ export default function ReplacePage() {
   // 统计数据
   const stats = {
     total: orders.length,
-    exchange: orders.filter(o => o.afterSalesType === "换货").length,
-    replace: orders.filter(o => o.afterSalesType === "补寄").length,
+    exchange: orders.filter(o => o.afterSalesType === "补发").length,
+    replace: orders.filter(o => o.afterSalesType === "换货").length,
     repair: orders.filter(o => o.afterSalesType === "维修").length,
     gift: orders.filter(o => o.afterSalesType === "赠送").length,
   };
@@ -370,7 +370,7 @@ export default function ReplacePage() {
             <svg className="w-6 h-6 text-yellow-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4" />
             </svg>
-            <h1 className="text-xl font-semibold">补寄换货订单管理</h1>
+            <h1 className="text-xl font-semibold">补发订单管理</h1>
           </div>
           <div className="flex items-center gap-3">
             <Button
@@ -430,11 +430,11 @@ export default function ReplacePage() {
             <span className="text-[#1E3A5F] font-semibold text-lg">{stats.total}</span>
           </div>
           <div className="flex items-center gap-2">
-            <span className="text-gray-600">换货:</span>
+            <span className="text-gray-600">补发:</span>
             <span className="text-blue-500 font-semibold text-lg">{stats.exchange}</span>
           </div>
           <div className="flex items-center gap-2">
-            <span className="text-gray-600">补寄:</span>
+            <span className="text-gray-600">换货:</span>
             <span className="text-green-500 font-semibold text-lg">{stats.replace}</span>
           </div>
           <div className="flex items-center gap-2">
@@ -716,7 +716,7 @@ function ReplaceOrderDialog({ open, onOpenChange, order, onSuccess, initialData 
   const { config } = useConfig();
   const [formData, setFormData] = useState<Record<string, string>>({
     date: new Date().toISOString().split("T")[0],
-    afterSalesType: "换货",
+    afterSalesType: config?.afterSalesTypes?.includes("换货") ? "换货" : (config?.afterSalesTypes?.[0] || ""),
   });
   const [saving, setSaving] = useState(false);
   // 智能识别状态
@@ -809,7 +809,7 @@ function ReplaceOrderDialog({ open, onOpenChange, order, onSuccess, initialData 
     } else {
       setFormData({ 
         date: new Date().toISOString().split("T")[0], 
-        afterSalesType: "换货",
+        afterSalesType: config?.afterSalesTypes?.includes("换货") ? "换货" : (config?.afterSalesTypes?.[0] || ""),
         defective: "",
         recorder: getCurrentUserDisplayName(),
       });
@@ -959,7 +959,7 @@ function ReplaceOrderDialog({ open, onOpenChange, order, onSuccess, initialData 
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-2xl max-h-[80vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>{order ? "编辑补寄换货订单" : "新增补寄换货订单"}</DialogTitle>
+          <DialogTitle>{order ? "编辑补发订单" : "新增补发订单"}</DialogTitle>
         </DialogHeader>
         <form onSubmit={handleSubmit} className="space-y-4">
           {/* 智能识别区域 - 仅新增时显示 */}
