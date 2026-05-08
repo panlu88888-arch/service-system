@@ -1,10 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { writeFile, mkdir } from "fs/promises";
-import { join } from "path";
-import { v4 as uuidv4 } from "uuid";
 
-const UPLOAD_DIR = join(process.cwd(), "public", "uploads");
-
+// 生产环境使用 Base64 Data URL 避免文件系统写入问题
 export async function POST(request: NextRequest) {
   try {
     const formData = await request.formData();
@@ -14,23 +10,15 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ success: false, error: "No file provided" }, { status: 400 });
     }
 
-    // Ensure upload directory exists
-    await mkdir(UPLOAD_DIR, { recursive: true });
-
-    // Generate unique filename
-    const ext = file.name.split(".").pop() || "png";
-    const filename = `${uuidv4()}.${ext}`;
-    const filepath = join(UPLOAD_DIR, filename);
-
-    // Write file
+    // 将文件转换为 Base64 Data URL
     const bytes = await file.arrayBuffer();
     const buffer = Buffer.from(bytes);
-    await writeFile(filepath, buffer);
+    const base64 = buffer.toString("base64");
+    const mimeType = file.type || "image/png";
+    const dataUrl = `data:${mimeType};base64,${base64}`;
 
-    // Return public URL
-    const url = `/uploads/${filename}`;
-
-    return NextResponse.json({ success: true, url });
+    // 直接返回 Base64 数据 URL
+    return NextResponse.json({ success: true, url: dataUrl, isDataUrl: true });
   } catch (error) {
     console.error("Upload error:", error);
     return NextResponse.json({ success: false, error: "Upload failed" }, { status: 500 });

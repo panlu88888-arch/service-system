@@ -80,9 +80,12 @@ export default function SmartInputDialog({
       });
       const data = await res.json();
       if (data.success) {
-        const fullUrl = `${window.location.origin}${data.url}`;
+        // 如果是 Data URL（生产环境），直接使用；否则拼接完整 URL
+        const fullUrl = data.isDataUrl ? data.url : `${window.location.origin}${data.url}`;
         setLocalImageUrl(fullUrl);
         setImageUrl(fullUrl);
+      } else {
+        console.error("Upload failed:", data.error);
       }
     } catch (error) {
       console.error("Upload failed:", error);

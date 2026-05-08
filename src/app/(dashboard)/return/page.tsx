@@ -1246,7 +1246,8 @@ function ReturnOrderDialog({ open, onOpenChange, order, onSuccess, initialData }
       const res = await fetch("/api/upload", { method: "POST", body: formData });
       const result = await res.json();
       if (result.success) {
-        const fullUrl = `${window.location.origin}${result.url}`;
+        // 如果是 Data URL，直接使用；否则拼接完整 URL
+        const fullUrl = result.isDataUrl ? result.url : `${window.location.origin}${result.url}`;
         setSmartInputImage(fullUrl);
         setSmartInputLocalImage(fullUrl);
       }
