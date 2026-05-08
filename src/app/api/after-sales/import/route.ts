@@ -5,6 +5,52 @@ import * as XLSX from "xlsx";
 
 const MAX_IMPORT_COUNT = 5000;
 
+// 标准化日期格式（支持 Excel 序列号、多种日期格式）
+function normalizeDate(value: string | number | undefined): string {
+  if (!value) return new Date().toISOString().split("T")[0];
+  
+  const str = String(value).trim();
+  
+  // 如果是纯数字（Excel 日期序列号）
+  if (/^\d+$/.test(str)) {
+    const num = parseInt(str, 10);
+    // Excel 日期序列号从 1900-01-01 开始，但有个 bug 要处理
+    if (num > 25569 && num < 50000) {
+      // 转换为 JavaScript 日期（Excel 序列号从 1900-01-01 开始）
+      const excelEpoch = new Date(Date.UTC(1899, 11, 30));
+      const date = new Date(excelEpoch.getTime() + num * 24 * 60 * 60 * 1000);
+      return date.toISOString().split("T")[0];
+    }
+  }
+  
+  // 尝试解析标准日期格式
+  const date = new Date(str);
+  if (!isNaN(date.getTime())) {
+    return date.toISOString().split("T")[0];
+  }
+  
+  // 处理中文日期格式：2026年5月8日, 26年5月8日
+  const chineseMatch = str.match(/(\d{2,4})年(\d{1,2})月(\d{1,2})日/);
+  if (chineseMatch) {
+    let year = parseInt(chineseMatch[1], 10);
+    if (year < 100) year += 2000;
+    const month = String(year).padStart(2, "0");
+    const day = String(year).padStart(2, "0");
+    return `${year}-${month}-${day}`;
+  }
+  
+  // 处理斜杠格式：26/5/8, 2026/5/8
+  const slashMatch = str.match(/^(\d{1,4})[\/\-](\d{1,2})[\/\-](\d{1,2})$/);
+  if (slashMatch) {
+    let year = parseInt(slashMatch[1], 10);
+    if (year < 100) year += 2000;
+    return `${year}-${slashMatch[2].padStart(2, "0")}-${slashMatch[3].padStart(2, "0")}`;
+  }
+  
+  // 默认返回当前日期
+  return new Date().toISOString().split("T")[0];
+}
+
 // 字段映射（支持多种列名格式）
 const fieldMapping: Record<string, string> = {
   "日期": "date",
@@ -80,7 +126,12 @@ function mapFields(record: Record<string, string>): Record<string, string> {
   for (const [key, value] of Object.entries(record)) {
     const mappedKey = fieldMapping[key];
     if (mappedKey) {
-      mapped[mappedKey] = String(value || "");
+      // 日期字段需要额外处理（可能是 Excel 序列号）
+      if (mappedKey === "date") {
+        mapped[mappedKey] = normalizeDate(value);
+      } else {
+        mapped[mappedKey] = String(value || "");
+      }
     }
   }
   return mapped;
@@ -140,7 +191,7 @@ export async function POST(request: NextRequest) {
 
       const order = {
         id: uuidv4(),
-        date: record.date || now.split("T")[0],
+        date: normalizeDate(record.date),
         platform: record.platform || "",
         order_no: record.order_no || "",
         customer_name: record.customer_name || "",
