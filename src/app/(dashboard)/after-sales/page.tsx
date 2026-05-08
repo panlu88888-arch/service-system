@@ -300,7 +300,7 @@ export default function AfterSalesPage() {
           <div className="flex items-center gap-3">
             <Button
               variant="outline"
-              className="bg-blue-600 text-white border-blue-600 hover:bg-blue-700"
+              className="bg-white/20 border-white/30 text-white hover:bg-white/30"
               onClick={() => setAddOrderOpen(true)}
             >
               <Plus className="w-4 h-4 mr-1" />
@@ -308,7 +308,7 @@ export default function AfterSalesPage() {
             </Button>
             <Button
               variant="outline"
-              className="bg-blue-600 text-white border-blue-600 hover:bg-blue-700"
+              className="bg-white/20 border-white/30 text-white hover:bg-white/30"
               onClick={() => fileInputRef.current?.click()}
               disabled={importing}
             >
@@ -323,7 +323,7 @@ export default function AfterSalesPage() {
             </Button>
             <Button
               variant="outline"
-              className="bg-blue-600 text-white border-blue-600 hover:bg-blue-700"
+              className="bg-white/20 border-white/30 text-white hover:bg-white/30"
               onClick={handleExport}
             >
               <Download className="w-4 h-4 mr-1" />
