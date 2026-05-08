@@ -9,6 +9,7 @@ const supabase = getSupabaseClient();
 interface ReplaceOrderRow {
   订单编号?: string;
   平台?: string;
+  姓名?: string | number;
   客户姓名?: string | number;
   电话?: string | number;
   地址?: string | number;
@@ -21,6 +22,7 @@ interface ReplaceOrderRow {
   特殊备注?: string | number;
   录入员?: string | number;
   退回单号?: string | number;
+  [key: string]: unknown;
 }
 
 // 解析日期
@@ -116,17 +118,17 @@ export async function POST(request: NextRequest) {
       id: generateId(),
       platform: String(row.平台 || "").trim(),
       order_no: String(row.订单编号 || "").trim() || generateId(),
-      customer_name: String(row["客户姓名"] || "").trim(),
-      phone: String(row["电话"] || "").trim(),
-      address: String(row["地址"] || "").trim(),
+      customer_name: String(row.姓名 || "").trim(),
+      phone: String(row.电话 || "").trim(),
+      address: String(row.地址 || "").trim(),
       model: String(row.型号 || "").trim(),
       defective: String(row.副品 || "").trim() === "是",
       replace_reason: String(row.售后原因 || "").trim(),
       new_logistics_no: String(row["寄出快递单号"] || "").trim(),
       delivery_date: parseDate(row["出库日期"]),
-      special_note: String(row["特殊备注"] || "").trim(),
+      special_note: String(row.特殊备注 || "").trim(),
       recorder: String(row.录入员 || "").trim(),
-      old_logistics_no: String(row["退回单号"] || "").trim(),
+      old_logistics_no: String(row.退回单号 || "").trim(),
     }));
 
     if (rows.length === 0) {
