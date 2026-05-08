@@ -1,111 +1,94 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { useRouter } from "next/navigation";
+import { Check, Trash2, Plus } from "lucide-react";
 
-interface Stats {
-  afterSalesTotal: number;
-  returnTotal: number;
-  exchangeTotal: number;
-  repairTotal: number;
-  todayExchange: number;
-  todayRepair: number;
+interface TodoTask {
+  id: string;
+  platform: string;
+  orderNo: string;
+  taskContent: string;
+  isCompleted: boolean;
+  createdBy: string;
+  createdAt: string;
 }
 
 export default function DashboardIndex() {
-  const [stats, setStats] = useState<Stats>({
-    afterSalesTotal: 0,
-    returnTotal: 0,
-    exchangeTotal: 0,
-    repairTotal: 0,
-    todayExchange: 0,
-    todayRepair: 0,
-  });
+  const [tasks, setTasks] = useState<TodoTask[]>([]);
   const [loading, setLoading] = useState(true);
+  const [dialogOpen, setDialogOpen] = useState(false);
+  const [formData, setFormData] = useState({
+    platform: "",
+    orderNo: "",
+    taskContent: "",
+  });
   const router = useRouter();
 
-  const fetchStats = useCallback(async () => {
+  const fetchTasks = async () => {
     setLoading(true);
     try {
-      // 获取当月日期范围
-      const now = new Date();
-      const firstDay = new Date(now.getFullYear(), now.getMonth(), 1).toISOString().split("T")[0];
-      const lastDay = new Date(now.getFullYear(), now.getMonth() + 1, 0).toISOString().split("T")[0];
-      const today = now.toISOString().split("T")[0];
-
-      // 获取售后订单统计
-      const [afterSalesRes, returnRes, exchangeRes, repairRes] = await Promise.all([
-        fetch(`/api/after-sales?startDate=${firstDay}&endDate=${lastDay}`),
-        fetch(`/api/return?startDate=${firstDay}&endDate=${lastDay}`),
-        fetch(`/api/replace?startDate=${firstDay}&endDate=${lastDay}&afterSalesType=换货`),
-        fetch(`/api/replace?startDate=${firstDay}&endDate=${lastDay}&afterSalesType=维修`),
-      ]);
-
-      const afterSalesData = await afterSalesRes.json();
-      const returnData = await returnRes.json();
-      const exchangeData = await exchangeRes.json();
-      const repairData = await repairRes.json();
-
-      setStats({
-        afterSalesTotal: afterSalesData.orders?.length || 0,
-        returnTotal: returnData.orders?.length || 0,
-        exchangeTotal: exchangeData.orders?.length || 0,
-        repairTotal: repairData.orders?.length || 0,
-        todayExchange: exchangeData.orders?.filter((o: { date: string }) => o.date === today).length || 0,
-        todayRepair: repairData.orders?.filter((o: { date: string }) => o.date === today).length || 0,
-      });
+      const res = await fetch("/api/todo");
+      const data = await res.json();
+      setTasks(data.tasks || []);
     } catch (error) {
-      console.error("Failed to fetch stats:", error);
+      console.error("Failed to fetch tasks:", error);
     } finally {
       setLoading(false);
     }
-  }, []);
+  };
 
   useEffect(() => {
-    fetchStats();
-  }, [fetchStats]);
+    fetchTasks();
+  }, []);
 
-  const currentMonth = new Date().toLocaleDateString("zh-CN", { year: "numeric", month: "long" });
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!formData.taskContent.trim()) return;
 
-  const statCards = [
-    {
-      title: "当月售后订单",
-      value: stats.afterSalesTotal,
-      icon: "📋",
-      color: "from-blue-500 to-blue-600",
-      bgColor: "bg-blue-50",
-      textColor: "text-blue-600",
-      link: "/after-sales",
-    },
-    {
-      title: "当月退货订单",
-      value: stats.returnTotal,
-      icon: "📦",
-      color: "from-orange-500 to-orange-600",
-      bgColor: "bg-orange-50",
-      textColor: "text-orange-600",
-      link: "/return",
-    },
-    {
-      title: "当月换货订单",
-      value: stats.exchangeTotal,
-      icon: "🔄",
-      color: "from-green-500 to-green-600",
-      bgColor: "bg-green-50",
-      textColor: "text-green-600",
-      link: "/replace",
-    },
-    {
-      title: "当月维修订单",
-      value: stats.repairTotal,
-      icon: "🔧",
-      color: "from-purple-500 to-purple-600",
-      bgColor: "bg-purple-50",
-      textColor: "text-purple-600",
-      link: "/replace",
-    },
-  ];
+    try {
+      const res = await fetch("/api/todo", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(formData),
+      });
+
+      if (res.ok) {
+        setFormData({ platform: "", orderNo: "", taskContent: "" });
+        setDialogOpen(false);
+        fetchTasks();
+      }
+    } catch (error) {
+      console.error("Failed to create task:", error);
+    }
+  };
+
+  const toggleComplete = async (task: TodoTask) => {
+    try {
+      await fetch(`/api/todo/${task.id}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ isCompleted: !task.isCompleted }),
+      });
+      fetchTasks();
+    } catch (error) {
+      console.error("Failed to update task:", error);
+    }
+  };
+
+  const deleteTask = async (id: string) => {
+    try {
+      await fetch(`/api/todo/${id}`, { method: "DELETE" });
+      fetchTasks();
+    } catch (error) {
+      console.error("Failed to delete task:", error);
+    }
+  };
+
+  const pendingTasks = tasks.filter((t) => !t.isCompleted);
+  const completedTasks = tasks.filter((t) => t.isCompleted);
 
   return (
     <div className="min-h-screen bg-gray-50">
@@ -118,101 +101,157 @@ export default function DashboardIndex() {
             </div>
             <div>
               <h1 className="text-xl font-semibold">工作台</h1>
-              <p className="text-sm text-blue-200">{currentMonth}</p>
+              <p className="text-sm text-blue-200">
+                {new Date().toLocaleDateString("zh-CN", {
+                  year: "numeric",
+                  month: "long",
+                  day: "numeric",
+                })}
+              </p>
             </div>
           </div>
           <Button
             variant="outline"
             className="bg-white/10 border-white/20 text-white hover:bg-white/20"
-            onClick={() => router.push("/after-sales")}
+            onClick={() => setDialogOpen(true)}
           >
-            进入订单管理
+            <Plus className="w-4 h-4 mr-1" />
+            新增待办
           </Button>
         </div>
       </div>
 
       {/* Content */}
       <div className="p-6">
-        {/* 统计卡片 */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
-          {statCards.map((card, index) => (
-            <button
-              key={index}
-              onClick={() => router.push(card.link)}
-              className={`bg-gradient-to-br ${card.color} rounded-xl p-6 text-white shadow-lg hover:shadow-xl transition-all hover:-translate-y-1 text-left`}
-            >
-              <div className="flex items-center justify-between mb-4">
-                <span className="text-4xl">{card.icon}</span>
-                <svg className="w-6 h-6 opacity-50" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
-                </svg>
-              </div>
-              <p className="text-blue-100 text-sm mb-1">{card.title}</p>
-              <p className="text-3xl font-bold">{loading ? "-" : card.value}</p>
-            </button>
-          ))}
-        </div>
-
         {/* 今日待办 */}
         <div className="bg-white rounded-xl shadow-sm border border-gray-200">
-          <div className="px-6 py-4 border-b border-gray-100">
+          <div className="px-6 py-4 border-b border-gray-100 flex items-center justify-between">
             <h2 className="text-lg font-semibold text-gray-800 flex items-center gap-2">
               <span className="text-xl">📌</span>
               今日待办
+              <span className="ml-2 px-2 py-0.5 bg-orange-100 text-orange-600 text-sm rounded-full">
+                {pendingTasks.length}
+              </span>
             </h2>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setDialogOpen(true)}
+              className="text-blue-600 border-blue-200 hover:bg-blue-50"
+            >
+              <Plus className="w-4 h-4 mr-1" />
+              添加任务
+            </Button>
           </div>
           <div className="p-6">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {/* 换货订单进行中 */}
-              <div className="border border-gray-200 rounded-lg p-4 hover:border-green-300 transition-colors">
-                <div className="flex items-center gap-4">
-                  <div className="w-12 h-12 bg-green-100 rounded-lg flex items-center justify-center">
-                    <span className="text-2xl">🔄</span>
-                  </div>
-                  <div className="flex-1">
-                    <h3 className="font-medium text-gray-800">换货订单进行中</h3>
-                    <p className="text-sm text-gray-500 mt-1">需要处理的换货申请</p>
-                  </div>
-                  <div className="text-right">
-                    <span className="text-2xl font-bold text-green-500">
-                      {loading ? "-" : stats.todayExchange}
-                    </span>
-                    <p className="text-xs text-gray-400">今日新增</p>
-                  </div>
+            {loading ? (
+              <div className="text-center py-8 text-gray-500">加载中...</div>
+            ) : tasks.length === 0 ? (
+              <div className="text-center py-12">
+                <div className="w-16 h-16 bg-gray-100 rounded-full flex items-center justify-center mx-auto mb-4">
+                  <span className="text-3xl">📝</span>
                 </div>
-                <div className="mt-4 pt-4 border-t border-gray-100">
-                  <div className="flex items-center justify-between">
-                    <span className="text-sm text-gray-500">总进行中</span>
-                    <span className="font-semibold text-gray-700">{stats.exchangeTotal}</span>
-                  </div>
-                </div>
+                <p className="text-gray-500 mb-4">暂无待办任务</p>
+                <Button
+                  variant="outline"
+                  onClick={() => setDialogOpen(true)}
+                  className="text-blue-600 border-blue-200 hover:bg-blue-50"
+                >
+                  <Plus className="w-4 h-4 mr-1" />
+                  添加第一个任务
+                </Button>
               </div>
+            ) : (
+              <div className="space-y-3">
+                {/* 待完成的任务 */}
+                {pendingTasks.length > 0 && (
+                  <div className="space-y-2">
+                    <p className="text-sm text-gray-500 font-medium">待完成</p>
+                    {pendingTasks.map((task) => (
+                      <div
+                        key={task.id}
+                        className="flex items-start gap-3 p-4 border border-gray-200 rounded-lg hover:border-blue-200 transition-colors"
+                      >
+                        <button
+                          onClick={() => toggleComplete(task)}
+                          className="w-5 h-5 mt-0.5 border-2 border-gray-300 rounded-full hover:border-green-500 hover:bg-green-50 transition-colors flex-shrink-0"
+                        />
+                        <div className="flex-1 min-w-0">
+                          <p className="text-gray-800">{task.taskContent}</p>
+                          <div className="flex items-center gap-4 mt-2 text-sm text-gray-500">
+                            {task.platform && (
+                              <span className="px-2 py-0.5 bg-gray-100 rounded">
+                                {task.platform}
+                              </span>
+                            )}
+                            {task.orderNo && (
+                              <span className="font-mono">{task.orderNo}</span>
+                            )}
+                            <span className="text-xs">
+                              {new Date(task.createdAt).toLocaleString("zh-CN", {
+                                month: "2-digit",
+                                day: "2-digit",
+                                hour: "2-digit",
+                                minute: "2-digit",
+                              })}
+                            </span>
+                          </div>
+                        </div>
+                        <button
+                          onClick={() => deleteTask(task.id)}
+                          className="text-gray-400 hover:text-red-500 transition-colors"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
 
-              {/* 维修订单进行中 */}
-              <div className="border border-gray-200 rounded-lg p-4 hover:border-purple-300 transition-colors">
-                <div className="flex items-center gap-4">
-                  <div className="w-12 h-12 bg-purple-100 rounded-lg flex items-center justify-center">
-                    <span className="text-2xl">🔧</span>
+                {/* 已完成的任务 */}
+                {completedTasks.length > 0 && (
+                  <div className="space-y-2 mt-6">
+                    <p className="text-sm text-gray-500 font-medium">
+                      已完成 ({completedTasks.length})
+                    </p>
+                    {completedTasks.map((task) => (
+                      <div
+                        key={task.id}
+                        className="flex items-start gap-3 p-4 border border-gray-100 rounded-lg bg-gray-50 opacity-60"
+                      >
+                        <button
+                          onClick={() => toggleComplete(task)}
+                          className="w-5 h-5 mt-0.5 bg-green-500 border-green-500 rounded-full flex-shrink-0 flex items-center justify-center"
+                        >
+                          <Check className="w-3 h-3 text-white" />
+                        </button>
+                        <div className="flex-1 min-w-0">
+                          <p className="text-gray-500 line-through">
+                            {task.taskContent}
+                          </p>
+                          <div className="flex items-center gap-4 mt-2 text-sm text-gray-400">
+                            {task.platform && (
+                              <span className="px-2 py-0.5 bg-gray-100 rounded">
+                                {task.platform}
+                              </span>
+                            )}
+                            {task.orderNo && (
+                              <span className="font-mono">{task.orderNo}</span>
+                            )}
+                          </div>
+                        </div>
+                        <button
+                          onClick={() => deleteTask(task.id)}
+                          className="text-gray-300 hover:text-red-500 transition-colors"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
+                    ))}
                   </div>
-                  <div className="flex-1">
-                    <h3 className="font-medium text-gray-800">维修订单进行中</h3>
-                    <p className="text-sm text-gray-500 mt-1">需要处理的维修申请</p>
-                  </div>
-                  <div className="text-right">
-                    <span className="text-2xl font-bold text-purple-500">
-                      {loading ? "-" : stats.todayRepair}
-                    </span>
-                    <p className="text-xs text-gray-400">今日新增</p>
-                  </div>
-                </div>
-                <div className="mt-4 pt-4 border-t border-gray-100">
-                  <div className="flex items-center justify-between">
-                    <span className="text-sm text-gray-500">总进行中</span>
-                    <span className="font-semibold text-gray-700">{stats.repairTotal}</span>
-                  </div>
-                </div>
+                )}
               </div>
-            </div>
+            )}
           </div>
         </div>
 
@@ -256,6 +295,80 @@ export default function DashboardIndex() {
           </button>
         </div>
       </div>
+
+      {/* 新增待办对话框 */}
+      {dialogOpen && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
+          <div className="bg-white rounded-xl shadow-lg w-full max-w-md mx-4">
+            <div className="px-6 py-4 border-b border-gray-100 flex items-center justify-between">
+              <h3 className="text-lg font-semibold text-gray-800">新增待办任务</h3>
+              <button
+                onClick={() => setDialogOpen(false)}
+                className="text-gray-400 hover:text-gray-600"
+              >
+                ✕
+              </button>
+            </div>
+            <form onSubmit={handleSubmit} className="p-6 space-y-4">
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">
+                  平台
+                </label>
+                <Input
+                  value={formData.platform}
+                  onChange={(e) =>
+                    setFormData({ ...formData, platform: e.target.value })
+                  }
+                  placeholder="如：天猫、京东"
+                />
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">
+                  订单号
+                </label>
+                <Input
+                  value={formData.orderNo}
+                  onChange={(e) =>
+                    setFormData({ ...formData, orderNo: e.target.value })
+                  }
+                  placeholder="请输入订单号"
+                />
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">
+                  待解决事项 <span className="text-red-500">*</span>
+                </label>
+                <textarea
+                  value={formData.taskContent}
+                  onChange={(e) =>
+                    setFormData({ ...formData, taskContent: e.target.value })
+                  }
+                  placeholder="请输入待解决事项"
+                  rows={3}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent resize-none"
+                />
+              </div>
+              <div className="flex gap-3 pt-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="flex-1"
+                  onClick={() => setDialogOpen(false)}
+                >
+                  取消
+                </Button>
+                <Button
+                  type="submit"
+                  className="flex-1 bg-blue-600 hover:bg-blue-700"
+                  disabled={!formData.taskContent.trim()}
+                >
+                  保存
+                </Button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

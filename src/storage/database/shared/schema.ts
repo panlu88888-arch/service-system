@@ -144,3 +144,17 @@ export const replaceOrders = pgTable("replace_orders", {
 			name: "replace_orders_user_id_fkey"
 		}),
 ]);
+
+export const todoTasks = pgTable("todo_tasks", {
+	id: varchar({ length: 36 }).default(genUuid).primaryKey().notNull(),
+	platform: varchar({ length: 50 }),
+	orderNo: varchar("order_no", { length: 100 }),
+	taskContent: varchar("task_content", { length: 500 }),
+	isCompleted: boolean("is_completed").default(false).notNull(),
+	createdBy: varchar("created_by", { length: 36 }),
+	createdAt: timestamp("created_at", { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+	updatedAt: timestamp("updated_at", { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+}, (table) => [
+	index("todo_tasks_is_completed_idx").using("btree", table.isCompleted.asc().nullsLast().op("boolean_ops")),
+	index("todo_tasks_created_by_idx").using("btree", table.createdBy.asc().nullsLast().op("text_ops")),
+]);
