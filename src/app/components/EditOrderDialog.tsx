@@ -142,20 +142,29 @@ export default function EditOrderDialog({ order, onOpenChange, onSuccess }: Edit
 
   // 移除发货时间字段
   const fields = [
-    { key: "date", label: "登记日期", type: "date", readonly: true },
-    { key: "platform", label: "平台" },
-    { key: "orderNo", label: "订单编号" },
-    { key: "customerName", label: "姓名" },
-    { key: "phone", label: "电话" },
-    { key: "address", label: "地址" },
-    { key: "price", label: "订单金额" },
-    { key: "afterSalesType", label: "售后类型 *", required: true },
-    { key: "afterSalesReason", label: "售后原因 *", required: true },
-    { key: "returnLogisticsNo", label: "退回物流" },
-    { key: "specialNote", label: "备注" },
-    { key: "model", label: "型号" },
-    { key: "defective", label: "副品" },
-    { key: "recorder", label: "录入员" },
+    // 第一行
+    { key: "date", label: "登记日期", type: "date", readonly: true, col: "left" },
+    { key: "platform", label: "平台", col: "right" },
+    // 第二行
+    { key: "orderNo", label: "订单编号", col: "left" },
+    { key: "customerName", label: "姓名", col: "right" },
+    // 第三行
+    { key: "phone", label: "电话", col: "left" },
+    { key: "address", label: "地址", col: "right" },
+    // 第四行
+    { key: "price", label: "订单金额", col: "left" },
+    { key: "afterSalesType", label: "售后类型 *", required: true, col: "right" },
+    // 第五行
+    { key: "afterSalesReason", label: "售后原因 *", required: true, col: "left" },
+    { key: "specialNote", label: "备注", col: "right" },
+    // 第六行
+    { key: "returnLogisticsNo", label: "退回物流", col: "left" },
+    { key: "model", label: "型号", col: "right" },
+    // 第七行
+    { key: "defective", label: "副品", col: "left" },
+    { key: "customerServiceNote", label: "客服备注", col: "right" },
+    // 第八行
+    { key: "recorder", label: "录入员", col: "full" },
   ];
 
   return (
@@ -168,7 +177,7 @@ export default function EditOrderDialog({ order, onOpenChange, onSuccess }: Edit
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="grid grid-cols-2 gap-4">
             {fields.map((field) => (
-              <div key={field.key}>
+              <div key={field.key} className={field.col === "full" ? "col-span-2" : ""}>
                 <label className="text-sm font-medium mb-1 block">
                   {field.label}
                 </label>
