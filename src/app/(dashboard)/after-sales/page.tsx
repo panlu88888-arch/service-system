@@ -453,7 +453,6 @@ export default function AfterSalesPage() {
                     className="rounded"
                   />
                 </TableHead>
-                <TableHead className="w-12">#</TableHead>
                 <TableHead>登记日期</TableHead>
                 <TableHead>平台</TableHead>
                 <TableHead>订单编号</TableHead>
@@ -475,7 +474,7 @@ export default function AfterSalesPage() {
             <TableBody>
               {paginatedOrders.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={19} className="text-center py-8 text-gray-500">
+                  <TableCell colSpan={18} className="text-center py-8 text-gray-500">
                     暂无数据
                   </TableCell>
                 </TableRow>
@@ -490,7 +489,6 @@ export default function AfterSalesPage() {
                         className="rounded"
                       />
                     </TableCell>
-                    <TableCell className="font-medium">{(currentPage - 1) * pageSize + index + 1}</TableCell>
                     <TableCell>{order.date}</TableCell>
                     <TableCell>{order.platform}</TableCell>
                     <TableCell className="font-mono text-sm"><CopyableCell value={order.orderNo} /></TableCell>
