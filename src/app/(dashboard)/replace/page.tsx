@@ -823,6 +823,7 @@ function ReplaceOrderDialog({ open, onOpenChange, order, onSuccess, initialData 
         deliveryDate: order.deliveryDate,
         specialNote: order.specialNote,
         recorder: order.recorder,
+        returnLogisticsNo: order.returnLogisticsNo,
       });
     } else if (initialData) {
       // 从售后订单导入模式
@@ -842,6 +843,7 @@ function ReplaceOrderDialog({ open, onOpenChange, order, onSuccess, initialData 
         deliveryDate: "",
         specialNote: initialData.specialNote || initialData.remark || "",
         recorder: initialData.recorder || "",
+        returnLogisticsNo: "",
       });
     } else {
       setFormData({ 
@@ -952,6 +954,7 @@ function ReplaceOrderDialog({ open, onOpenChange, order, onSuccess, initialData 
       afterSalesReason: "replace_reason",
       deliveryNo: "new_logistics_no",
       deliveryDate: "delivery_date",
+      returnLogisticsNo: "old_logistics_no",
     };
 
     // 将驼峰格式转换为下划线格式，并做字段名映射
@@ -1077,17 +1080,8 @@ function ReplaceOrderDialog({ open, onOpenChange, order, onSuccess, initialData 
               )}
             </div>
           )}
-          {/* 第一行：日期、平台、订单编号 */}
+          {/* 第一行：平台、订单编号、姓名 */}
           <div className="grid grid-cols-3 gap-4">
-            <div>
-              <label className="text-sm font-medium text-gray-700">日期</label>
-              <Input
-                type="date"
-                value={formData.date || ""}
-                onChange={(e) => setFormData({ ...formData, date: e.target.value })}
-                required
-              />
-            </div>
             <div>
               <label className="text-sm font-medium text-gray-700">平台</label>
               <select
@@ -1109,10 +1103,6 @@ function ReplaceOrderDialog({ open, onOpenChange, order, onSuccess, initialData 
                 required
               />
             </div>
-          </div>
-
-          {/* 第二行：姓名、电话、地址 */}
-          <div className="grid grid-cols-3 gap-4">
             <div>
               <label className="text-sm font-medium text-gray-700">姓名</label>
               <Input
@@ -1122,6 +1112,10 @@ function ReplaceOrderDialog({ open, onOpenChange, order, onSuccess, initialData 
                 required
               />
             </div>
+          </div>
+
+          {/* 第二行：电话、地址 */}
+          <div className="grid grid-cols-2 gap-4">
             <div>
               <label className="text-sm font-medium text-gray-700">电话</label>
               <Input
@@ -1191,19 +1185,7 @@ function ReplaceOrderDialog({ open, onOpenChange, order, onSuccess, initialData 
             </div>
           </div>
 
-          {/* 第五行：特殊备注 */}
-          <div className="grid grid-cols-2 gap-4">
-            <div>
-              <label className="text-sm font-medium text-gray-700">特殊备注</label>
-              <Input
-                value={formData.specialNote || ""}
-                onChange={(e) => setFormData({ ...formData, specialNote: e.target.value })}
-                placeholder="特殊备注"
-              />
-            </div>
-          </div>
-
-          {/* 第六行：寄出快递单号、出库日期 */}
+          {/* 第五行：寄出快递单号、出库日期 */}
           <div className="grid grid-cols-2 gap-4">
             <div>
               <label className="text-sm font-medium text-gray-700">寄出快递单号</label>
@@ -1219,6 +1201,34 @@ function ReplaceOrderDialog({ open, onOpenChange, order, onSuccess, initialData 
                 type="date"
                 value={formData.deliveryDate || ""}
                 onChange={(e) => setFormData({ ...formData, deliveryDate: e.target.value })}
+              />
+            </div>
+          </div>
+
+          {/* 第六行：特殊备注、录入员、退回单号 */}
+          <div className="grid grid-cols-3 gap-4">
+            <div>
+              <label className="text-sm font-medium text-gray-700">特殊备注</label>
+              <Input
+                value={formData.specialNote || ""}
+                onChange={(e) => setFormData({ ...formData, specialNote: e.target.value })}
+                placeholder="特殊备注"
+              />
+            </div>
+            <div>
+              <label className="text-sm font-medium text-gray-700">录入员</label>
+              <Input
+                value={formData.recorder || ""}
+                onChange={(e) => setFormData({ ...formData, recorder: e.target.value })}
+                placeholder="录入员"
+              />
+            </div>
+            <div>
+              <label className="text-sm font-medium text-gray-700">退回单号</label>
+              <Input
+                value={formData.returnLogisticsNo || ""}
+                onChange={(e) => setFormData({ ...formData, returnLogisticsNo: e.target.value })}
+                placeholder="退回单号"
               />
             </div>
           </div>
