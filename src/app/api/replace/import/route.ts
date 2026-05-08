@@ -120,10 +120,14 @@ export async function POST(request: NextRequest) {
       content = new TextDecoder("utf-8").decode(uint8Array);
     }
     
-    const workbook = XLSX.read(content, { type: "string", cellDates: true });
+    const workbook = XLSX.read(content, { type: "string", cellDates: true, raw: false });
     const sheetName = workbook.SheetNames[0];
     const worksheet = workbook.Sheets[sheetName];
-    const rows = XLSX.utils.sheet_to_json<ReplaceOrderRow>(worksheet, { defval: "" });
+    const rows = XLSX.utils.sheet_to_json<Record<string, any>>(worksheet, { defval: "" });
+    // 调试：输出第一行数据
+    if (rows.length > 0) {
+      console.log("第一行数据:", JSON.stringify(rows[0]));
+    }
 
     if (rows.length === 0) {
       return NextResponse.json({ success: false, error: "文件为空" }, { status: 400 });
@@ -140,7 +144,7 @@ export async function POST(request: NextRequest) {
       phone: String(row.电话 || "").trim(),
       address: String(row.地址 || "").trim(),
       model: String(row.型号 || "").trim(),
-      defective: String(row.副品 || "").trim() === "是",
+      defective: String(row["副品"] || row.副品 || "").trim() || null,
       after_sales_type: String(row.售后类型 || "").trim() || "换货",
       replace_reason: String(row.售后原因 || "").trim(),
       new_logistics_no: String(row["寄出快递单号"] || "").trim(),
