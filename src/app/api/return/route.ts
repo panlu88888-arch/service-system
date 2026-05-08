@@ -45,8 +45,7 @@ export async function GET(request: NextRequest) {
 
   const { data: orders, error } = await supabase
     .from("return_orders")
-    .select("*")
-    .order("created_at", { ascending: false });
+    .select("*");
 
   if (error) {
     console.error("Query error:", error);
@@ -54,6 +53,18 @@ export async function GET(request: NextRequest) {
   }
 
   let orderList: ReturnOrder[] = (orders || []) as ReturnOrder[];
+  
+  // 按到仓时间降序排序（最新在前），空值排到最后
+  orderList.sort((a, b) => {
+    const dateA = a.arrival_date || "";
+    const dateB = b.arrival_date || "";
+    if (dateA && dateB) {
+      return dateB.localeCompare(dateA); // 降序
+    }
+    if (dateA) return -1; // A 有值排前面
+    if (dateB) return 1;  // B 有值排前面
+    return 0;
+  });
 
   // Apply filters
   if (search) {
