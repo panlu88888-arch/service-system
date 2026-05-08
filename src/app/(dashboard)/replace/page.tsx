@@ -4,7 +4,7 @@ import { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { Search, Trash2, Edit2, ChevronLeft, ChevronRight, Plus, Download, Upload, ArrowDownFromLine, Sparkles, TableIcon, BarChart3, ScanLine, Clipboard, X, Image as ImageIcon } from "lucide-react";
+import { Search, Trash2, Edit2, ChevronLeft, ChevronRight, Plus, Download, Upload, ArrowDownFromLine, ArrowUpFromLine, Sparkles, TableIcon, BarChart3, ScanLine, Clipboard, X, Image as ImageIcon } from "lucide-react";
 import {
   Table,
   TableBody,
@@ -405,24 +405,24 @@ export default function ReplacePage() {
             />
             <Button
               variant="outline"
-              className="bg-white text-[#1E3A5F] border-white hover:bg-gray-100"
-              onClick={handleExport}
-            >
-              <Download className="w-4 h-4 mr-1" /> 导出
-            </Button>
-            <Button
-              variant="outline"
-              className="bg-white text-[#1E3A5F] border-white hover:bg-gray-100"
-              onClick={() => setImportDialogOpen(true)}
-            >
-              <ArrowDownFromLine className="w-4 h-4 mr-1" /> 从售后导入
-            </Button>
-            <Button
-              variant="outline"
-              className="bg-white text-[#1E3A5F] border-white hover:bg-gray-100"
+              className="bg-white/20 border-white/30 text-white hover:bg-white/30"
               onClick={() => setAddDialogOpen(true)}
             >
               <Plus className="w-4 h-4 mr-1" /> 新增订单
+            </Button>
+            <Button
+              variant="outline"
+              className="bg-white/20 border-white/30 text-white hover:bg-white/30"
+              onClick={() => setImportDialogOpen(true)}
+            >
+              <ArrowUpFromLine className="w-4 h-4 mr-1" /> 批量导入
+            </Button>
+            <Button
+              variant="outline"
+              className="bg-white/20 border-white/30 text-white hover:bg-white/30"
+              onClick={handleExport}
+            >
+              <Download className="w-4 h-4 mr-1" /> 导出
             </Button>
           </div>
         </div>
