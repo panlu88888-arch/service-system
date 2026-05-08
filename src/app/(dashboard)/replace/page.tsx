@@ -106,7 +106,6 @@ export default function ReplacePage() {
   const [importDialogOpen, setImportDialogOpen] = useState(false);
   const [importData, setImportData] = useState<Record<string, string> | null>(null);
   const [activeTab, setActiveTab] = useState("orders");
-  const [activePlatformTab, setActivePlatformTab] = useState("all");
   const [timeRange, setTimeRange] = useState("thisMonth");
   const [showDatePickers, setShowDatePickers] = useState(false);
 
@@ -183,31 +182,6 @@ export default function ReplacePage() {
       setFilters((prev) => ({ ...prev, startDate, endDate }));
     }
   };
-
-  // 统计每个平台的订单数量
-  const platformStats = useMemo(() => {
-    const stats: Record<string, number> = {};
-    orders.forEach((order) => {
-      const platform = order.platform || "未知";
-      stats[platform] = (stats[platform] || 0) + 1;
-    });
-    return Object.entries(stats)
-      .map(([platform, count]) => ({ platform, count }))
-      .sort((a, b) => b.count - a.count);
-  }, [orders]);
-
-  // 根据选中平台过滤订单
-  const filteredOrders = useMemo(() => {
-    if (activePlatformTab === "all") {
-      return orders;
-    }
-    return orders.filter(order => order.platform === activePlatformTab);
-  }, [orders, activePlatformTab]);
-
-  // 切换平台时重置页码
-  useEffect(() => {
-    setCurrentPage(1);
-  }, [activePlatformTab]);
 
   // 从售后订单导入
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -379,8 +353,8 @@ export default function ReplacePage() {
   };
 
   // 计算分页
-  const paginatedOrders = filteredOrders.slice((currentPage - 1) * pageSize, currentPage * pageSize);
-  const totalPages = Math.ceil(filteredOrders.length / pageSize);
+  const paginatedOrders = orders.slice((currentPage - 1) * pageSize, currentPage * pageSize);
+  const totalPages = Math.ceil(orders.length / pageSize);
 
   // 切换页码时滚动到顶部
   useEffect(() => {
@@ -555,79 +529,45 @@ export default function ReplacePage() {
             )}
           </div>
           <div className="flex items-center gap-3 flex-wrap">
-            <select
-              value={filters.platform || ""}
-              onChange={(e) => { setFilters((p) => ({ ...p, platform: e.target.value })); setCurrentPage(1); }}
-              className="border border-gray-300 rounded px-3 py-2 text-sm"
-            >
-              <option value="">全部平台</option>
-              {config?.platforms?.map((p) => <option key={p} value={p}>{p}</option>)}
-            </select>
-            <select
-              value={filters.afterSalesType || ""}
-              onChange={(e) => { setFilters((p) => ({ ...p, afterSalesType: e.target.value })); setCurrentPage(1); }}
-              className="border border-gray-300 rounded px-3 py-2 text-sm"
-            >
-              <option value="">全部类型</option>
-              {config?.afterSalesTypes?.map((t) => <option key={t} value={t}>{t}</option>)}
-            </select>
-            <Button
-              variant="ghost"
-              onClick={() => { setFilters({}); setSearchInput(""); setCurrentPage(1); }}
-              className="text-gray-500"
-            >
-              清除筛选
-            </Button>
-            {selectedRows.size > 0 && (
+              <select
+                value={filters.afterSalesType || ""}
+                onChange={(e) => { setFilters((p) => ({ ...p, afterSalesType: e.target.value })); setCurrentPage(1); }}
+                className="border border-gray-300 rounded px-3 py-2 text-sm"
+              >
+                <option value="">全部类型</option>
+                {config?.afterSalesTypes?.map((t) => <option key={t} value={t}>{t}</option>)}
+              </select>
               <Button
                 variant="ghost"
-                size="sm"
-                onClick={handleBatchDelete}
-                disabled={batchDeleting}
-                className="text-red-600 hover:text-red-700 hover:bg-red-50 ml-2"
+                onClick={() => { setFilters({}); setSearchInput(""); setCurrentPage(1); }}
+                className="text-gray-500"
               >
-                <Trash2 className="w-4 h-4 mr-1" />
-                {batchDeleting ? "删除中..." : `批量删除(${selectedRows.size})`}
+                清除筛选
               </Button>
-            )}
+              {selectedRows.size > 0 && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={handleBatchDelete}
+                  disabled={batchDeleting}
+                  className="text-red-600 hover:text-red-700 hover:bg-red-50 ml-2"
+                >
+                  <Trash2 className="w-4 h-4 mr-1" />
+                  {batchDeleting ? "删除中..." : `批量删除(${selectedRows.size})`}
+                </Button>
+              )}
           </div>
         </div>
       </div>
 
       {/* Table */}
       <div className="p-6">
-        {/* 平台快速切换 */}
-        <div className="mb-4 flex items-center gap-2 flex-wrap">
-          <span className="text-sm text-gray-500">平台:</span>
-          <div className="flex gap-1 flex-wrap">
-            <Button
-              variant={activePlatformTab === "all" ? "default" : "outline"}
-              size="sm"
-              onClick={() => setActivePlatformTab("all")}
-              className={activePlatformTab === "all" ? "bg-blue-500" : ""}
-            >
-              全部 ({orders.length})
-            </Button>
-            {platformStats.map((s) => (
-              <Button
-                key={s.platform}
-                variant={activePlatformTab === s.platform ? "default" : "outline"}
-                size="sm"
-                onClick={() => setActivePlatformTab(s.platform)}
-                className={activePlatformTab === s.platform ? "bg-blue-500" : ""}
-              >
-                {s.platform} ({s.count})
-              </Button>
-            ))}
-          </div>
-        </div>
-        
         <div className="border border-gray-200 rounded-lg overflow-hidden">
           <Table>
             <TableHeader>
               <TableRow className="bg-gray-50">
                 <TableHead className="w-10">
-                  <input type="checkbox" checked={filteredOrders.length > 0 && selectedRows.size === filteredOrders.length} onChange={handleSelectAll} className="rounded" />
+                  <input type="checkbox" checked={orders.length > 0 && selectedRows.size === orders.length} onChange={handleSelectAll} className="rounded" />
                 </TableHead>
                 <TableHead>平台</TableHead>
                 <TableHead>订单编号</TableHead>
@@ -702,7 +642,7 @@ export default function ReplacePage() {
         {/* Pagination */}
         <div className="flex items-center justify-between mt-4 flex-wrap gap-3">
           <div className="flex items-center gap-3">
-            <span className="text-sm text-gray-600">共 {filteredOrders.length} 条记录 (总 {orders.length} 条)</span>
+            <span className="text-sm text-gray-600">共 {orders.length} 条记录 (总 {orders.length} 条)</span>
             <select
               value={pageSize}
               onChange={(e) => { setPageSize(Number(e.target.value)); setCurrentPage(1); }}
