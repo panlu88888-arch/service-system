@@ -150,7 +150,14 @@ export default function ReplacePage() {
         // 导入成功后清除时间筛选，显示全部数据
         setFilters({});
         setTimeRange("");
-        alert(data.message || `成功导入 ${data.imported} 条订单`);
+        // 显示调试信息
+        if (data.debug) {
+          console.log("原始数据:", JSON.stringify(data.debug.rawFirstRow, null, 2));
+          console.log("处理后:", JSON.stringify(data.debug.processedFirstOrder, null, 2));
+          alert(`${data.message || `成功导入 ${data.imported} 条订单`}\n\n调试信息:\n原始副品: "${data.debug.rawFirstRow['副品']}"\n原始售后类型: "${data.debug.rawFirstRow['售后类型']}"\n处理后副品: "${data.debug.processedFirstOrder.defective}"\n处理后售后类型: "${data.debug.processedFirstOrder.after_sales_type}"`);
+        } else {
+          alert(data.message || `成功导入 ${data.imported} 条订单`);
+        }
         fetchOrders();
       } else {
         alert(data.error || "导入失败");

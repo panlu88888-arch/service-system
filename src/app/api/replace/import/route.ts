@@ -166,10 +166,15 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ success: false, error: "数据库错误" }, { status: 500 });
     }
 
+    // 返回调试信息和成功结果
     return NextResponse.json({
       success: true,
       message: `成功导入 ${orders.length} 条订单`,
       imported: orders.length,
+      debug: rows.length > 0 ? {
+        rawFirstRow: rows[0],
+        processedFirstOrder: orders[0]
+      } : null
     });
   } catch (error) {
     console.error("批量导入错误:", error);
