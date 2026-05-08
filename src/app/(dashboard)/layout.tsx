@@ -91,9 +91,9 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
           { href: "/settings/reasons", label: "售后原因", icon: "📋" },
           { href: "/settings/models", label: "产品型号", icon: "📱" },
           { href: "/settings/users", label: "账号管理", icon: "👤" },
+          { href: "/roles", label: "角色管理", icon: "👥" },
         ]
       },
-      { href: "/roles", label: "角色管理", icon: "👥" },
     ] : []),
   ];
 
