@@ -300,24 +300,14 @@ export default function AfterSalesPage() {
           <div className="flex items-center gap-3">
             <Button
               variant="outline"
-              className="bg-white/20 border-white/30 text-white hover:bg-white/30"
+              className="bg-white text-gray-700 border-gray-300 hover:bg-gray-50"
               onClick={() => setAddOrderOpen(true)}
             >
               <span className="mr-1">+</span> 新增订单
             </Button>
             <Button
               variant="outline"
-              className="bg-white/20 border-white/30 text-white hover:bg-white/30"
-              onClick={handleExport}
-            >
-              <svg className="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
-              </svg>
-              导出
-            </Button>
-            <Button
-              variant="outline"
-              className="bg-white/20 border-white/30 text-white hover:bg-white/30"
+              className="bg-white text-gray-700 border-gray-300 hover:bg-gray-50"
               onClick={() => fileInputRef.current?.click()}
               disabled={importing}
             >
@@ -331,6 +321,16 @@ export default function AfterSalesPage() {
                   批量导入
                 </>
               )}
+            </Button>
+            <Button
+              variant="outline"
+              className="bg-white text-gray-700 border-gray-300 hover:bg-gray-50"
+              onClick={handleExport}
+            >
+              <svg className="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+              </svg>
+              导出
             </Button>
             <input
               type="file"
