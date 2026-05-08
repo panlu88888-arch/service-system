@@ -57,13 +57,18 @@ export async function GET(request: NextRequest) {
 
   // 统计：基于当年所有订单（不受筛选条件影响）
   const yearOrders = (orders || []) as AfterSalesOrder[];
+  // 获取退货订单数量
+  const { data: returnOrders } = await supabase
+    .from("return_orders")
+    .select("id", { count: "exact" });
+  const returnOrderCount = returnOrders?.length || 0;
+
   const statistics = {
     totalOrders: yearOrders.length,
-    monthlyNew: yearOrders.filter((o) => o.date && o.date >= startOfYear).length,
-    refund: yearOrders.filter((o) => o.after_sales_type === "退款").length,
     exchange: yearOrders.filter((o) => o.after_sales_type === "换货").length,
     repair: yearOrders.filter((o) => o.after_sales_type === "维修").length,
     returnCount: yearOrders.filter((o) => o.after_sales_type === "召回").length,
+    returnOrderCount,
   };
 
   // Apply filters

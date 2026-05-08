@@ -48,10 +48,10 @@ export default function AfterSalesPage() {
   const [orders, setOrders] = useState<Order[]>([]);
   const [statistics, setStatistics] = useState<Statistics>({
     totalOrders: 0,
-    monthlyNew: 0,
-    refund: 0,
     exchange: 0,
     repair: 0,
+    returnCount: 0,
+    returnOrderCount: 0,
   });
   const [filters, setFilters] = useState<Record<string, string>>({});
   const [searchInput, setSearchInput] = useState("");
@@ -351,12 +351,8 @@ export default function AfterSalesPage() {
             <span className="text-white font-bold text-lg">{statistics.totalOrders}</span>
           </div>
           <div className="flex items-center gap-2">
-            <span className="text-white/80">本月新增:</span>
-            <span className="text-white font-bold text-lg">{statistics.monthlyNew}</span>
-          </div>
-          <div className="flex items-center gap-2">
-            <span className="text-white/80">退款:</span>
-            <span className="text-white font-bold text-lg">{statistics.refund}</span>
+            <span className="text-white/80">退货:</span>
+            <span className="text-white font-bold text-lg">{statistics.returnOrderCount || 0}</span>
           </div>
           <div className="flex items-center gap-2">
             <span className="text-white/80">换货:</span>

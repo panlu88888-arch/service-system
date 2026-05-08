@@ -118,10 +118,9 @@ export interface ReplaceOrder {
 // 统计相关
 export interface Statistics {
   totalOrders: number;
-  monthlyNew: number;
-  refund: number;
   exchange: number;
   repair: number;
   returnCount?: number;
   replaceCount?: number;
+  returnOrderCount?: number;
 }
