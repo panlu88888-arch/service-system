@@ -8,7 +8,7 @@ const defaultConfig = {
     "拼多多旗舰店", "小红书", "快手", "得物格势", "得物视感", "B站",
     "视频号格势店", "视频号视感店", "闲鱼", "荣耀", "有品", "微信商店"
   ],
-  afterSalesTypes: ["退款", "换货", "维修", "拒收退回"],
+  afterSalesTypes: ["退款", "换货", "维修", "召回"],
   afterSalesReasons: [
     { name: "七天无理由", children: ["不喜欢", "效果不好", "颜色偏差"] },
     { name: "质量问题", children: ["损坏", "无法使用"] },

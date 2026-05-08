@@ -11,7 +11,7 @@ const SYSTEM_PROMPT = `你是一个专业的售后订单信息提取助手。请
 5. 电话 (phone) - 客户联系电话，支持手机号、座机、虚拟号等各种格式，不要限制位数
 6. 地址 (address) - 客户收货地址
 7. 退款金额 (price) - 订单金额
-8. 售后类型 (afterSalesType) - 售后类型：退货/换货/维修/拒收退回
+8. 售后类型 (afterSalesType) - 售后类型：退货/换货/维修/召回
 9. 售后原因 (afterSalesReason) - 申请售后的具体原因
 10. 备注 (note) - 订单备注信息
 11. 退回物流单号 (returnLogisticsNo) - 退回商品的物流单号

@@ -367,7 +367,7 @@ export default function AfterSalesPage() {
             <span className="text-white font-bold text-lg">{statistics.repair}</span>
           </div>
           <div className="flex items-center gap-2">
-            <span className="text-white/80">拒收退回:</span>
+            <span className="text-white/80">召回:</span>
             <span className="text-white font-bold text-lg">{statistics.returnCount || 0}</span>
           </div>
         </div>
@@ -468,7 +468,7 @@ export default function AfterSalesPage() {
               <option value="退款">退款</option>
               <option value="换货">换货</option>
               <option value="维修">维修</option>
-              <option value="拒收退回">拒收退回</option>
+              <option value="召回">召回</option>
             </select>
             <input
               type="date"
@@ -581,7 +581,7 @@ export default function AfterSalesPage() {
                               ? "bg-red-100 text-red-700"
                               : order.afterSalesType === "换货"
                               ? "bg-blue-100 text-blue-700"
-                              : order.afterSalesType === "拒收退回"
+                              : order.afterSalesType === "召回"
                               ? "bg-orange-100 text-orange-700"
                               : "bg-green-100 text-green-700"
                           }`}

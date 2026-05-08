@@ -1181,7 +1181,7 @@ function ReplaceOrderDialog({ open, onOpenChange, order, onSuccess, initialData 
                 required
               >
                 <option value="">请选择</option>
-                {(config?.afterSalesTypes || ["退款", "换货", "维修", "拒收退回"]).map((t) => (
+                {(config?.afterSalesTypes || ["退款", "换货", "维修", "维修"]).map((t) => (
                   <option key={t} value={t}>{t}</option>
                 ))}
               </select>

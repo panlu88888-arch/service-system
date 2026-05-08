@@ -51,6 +51,21 @@ export async function GET(request: NextRequest) {
 
   let orderList: AfterSalesOrder[] = (orders || []) as AfterSalesOrder[];
 
+  // 计算当年1月1日的日期
+  const currentYear = new Date().getFullYear();
+  const startOfYear = `${currentYear}-01-01`;
+
+  // 统计：基于当年所有订单（不受筛选条件影响）
+  const yearOrders = (orders || []) as AfterSalesOrder[];
+  const statistics = {
+    totalOrders: yearOrders.length,
+    monthlyNew: yearOrders.filter((o) => o.date && o.date >= startOfYear).length,
+    refund: yearOrders.filter((o) => o.after_sales_type === "退款").length,
+    exchange: yearOrders.filter((o) => o.after_sales_type === "换货").length,
+    repair: yearOrders.filter((o) => o.after_sales_type === "维修").length,
+    returnCount: yearOrders.filter((o) => o.after_sales_type === "召回").length,
+  };
+
   // Apply filters
   if (search) {
     const lowerSearch = search.toLowerCase();
@@ -86,7 +101,8 @@ export async function GET(request: NextRequest) {
   return NextResponse.json({
     success: true,
     data: orderList,
-    total: orderList.length
+    total: orderList.length,
+    statistics,
   });
 }
 
