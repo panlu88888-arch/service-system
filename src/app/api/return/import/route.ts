@@ -219,6 +219,10 @@ function normalizeRecord(record: Record<string, unknown>): Record<string, string
     else if (k === "SN码" || k === "SN" || k === "序列号" || k === "sn码") {
       normalized["sn_code"] = v;
     }
+    // 客服备注 -> customer_service_note
+    else if (k === "客服备注") {
+      normalized["customer_service_note"] = v;
+    }
   }
   
   return normalized;
@@ -284,6 +288,7 @@ export async function POST(request: NextRequest) {
       sn_code: record.sn_code || null,
       refund_status: record.refund_status || "待处理",
       special_note: record.special_note || null,
+      customer_service_note: record.customer_service_note || null,
       created_at: new Date().toISOString(),
       updated_at: new Date().toISOString(),
     }));
