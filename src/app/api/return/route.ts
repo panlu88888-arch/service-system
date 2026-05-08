@@ -24,6 +24,7 @@ interface ReturnOrder {
   arrival_date: string | null;
   defective: string | null;
   sn_code: string | null;
+  customer_service_note: string | null;
   user_id: string | null;
   created_at: string;
   updated_at: string;
@@ -128,6 +129,7 @@ export async function POST(request: NextRequest) {
     sn_code: body.sn_code || null,
     arrival_date: body.arrival_date || null,
     recorder: body.recorder || null,
+    customer_service_note: body.customer_service_note || body.customerServiceNote || null,
     user_id: body.user_id || null,
     created_at: new Date().toISOString(),
     updated_at: new Date().toISOString()

@@ -1180,6 +1180,7 @@ function ReturnOrderDialog({ open, onOpenChange, order, onSuccess, initialData }
   // 将 config.defectives 转换为 DefectiveSelect 需要的格式
   const defectiveOptions = convertDefectivesToOptions(config?.defectives);
 
+  // 监听 initialData 变化，当从售后订单导入时同步表单数据
   useEffect(() => {
     if (order) {
       // 编辑模式
@@ -1203,6 +1204,7 @@ function ReturnOrderDialog({ open, onOpenChange, order, onSuccess, initialData }
         arrivalDate: order.arrivalDate || "",
         snCode: order.snCode || "",
         afterSalesType: order.afterSalesType || "",
+        customerServiceNote: order.customerServiceNote || "",
       });
     } else if (initialData) {
       // 从售后订单导入模式
@@ -1227,9 +1229,10 @@ function ReturnOrderDialog({ open, onOpenChange, order, onSuccess, initialData }
         snCode: "",
         afterSalesType: initialData.afterSalesType || "",
         defective: initialData.defective || "",
+        customerServiceNote: initialData.customerServiceNote || initialData.customer_service_note || "",
       });
-    } else {
-      // 新增模式
+    } else if (open) {
+      // 新增模式（仅在对话框打开时重置）
       setFormData({ date: new Date().toISOString().split("T")[0], refundStatus: "待处理" });
     }
   }, [order, initialData, open]);
@@ -1367,6 +1370,7 @@ function ReturnOrderDialog({ open, onOpenChange, order, onSuccess, initialData }
       refund_date: formData.refundDate,
       remark: formData.remark,
       recorder: formData.recorder,
+      customer_service_note: formData.customerServiceNote,
     };
 
     try {

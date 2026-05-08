@@ -16,6 +16,7 @@ interface ReplaceOrder {
   special_note: string | null;
   platform: string | null;
   recorder: string | null;
+  customer_service_note: string | null;
   created_at: string;
   updated_at: string;
 }

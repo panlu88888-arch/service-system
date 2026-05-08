@@ -82,6 +82,7 @@ interface ReplaceOrder {
   deliveryNo: string; // 寄出快递单号
   deliveryDate: string; // 出库日期
   specialNote: string;
+  customerServiceNote?: string;
   recorder: string;
   createdAt: string;
 }
@@ -826,6 +827,7 @@ function ReplaceOrderDialog({ open, onOpenChange, order, onSuccess, initialData 
         deliveryDate: order.deliveryDate,
         specialNote: order.specialNote,
         recorder: order.recorder,
+        customerServiceNote: order.customerServiceNote || "",
       });
     } else if (initialData) {
       // 从售后订单导入模式
@@ -844,7 +846,7 @@ function ReplaceOrderDialog({ open, onOpenChange, order, onSuccess, initialData 
         deliveryNo: "",
         deliveryDate: "",
         specialNote: initialData.specialNote || initialData.remark || "",
-        customerServiceNote: initialData.customerServiceNote || "",
+        customerServiceNote: initialData.customerServiceNote || initialData.customer_service_note || "",
         recorder: initialData.recorder || "",
       });
     } else {
