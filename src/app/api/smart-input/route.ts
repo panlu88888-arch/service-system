@@ -24,6 +24,48 @@ const SYSTEM_PROMPT = `你是一个专业的售后订单信息提取助手。请
 如果某个字段无法确定，请使用空字符串""。
 如果包含图片，请仔细分析图片内容，识别其中的文字和数字。`;
 
+// 将URL或Data URL转换为base64 Data URL
+async function convertToBase64DataUrl(url: string): Promise<string> {
+  console.log("Converting URL to base64:", url.substring(0, 100));
+  
+  // 如果已经是data URL，直接返回
+  if (url.startsWith("data:")) {
+    console.log("URL is already data URL");
+    return url;
+  }
+  
+  // 否则下载图片并转换为base64
+  try {
+    console.log("Fetching image from URL...");
+    const response = await fetch(url, {
+      method: 'GET',
+      headers: {
+        'Accept': 'image/*',
+      },
+    });
+    console.log("Fetch response status:", response.status, "ok:", response.ok);
+    
+    if (!response.ok) {
+      console.error("Fetch failed with status:", response.status);
+      throw new Error(`Failed to fetch image: ${response.status}`);
+    }
+    
+    const contentType = response.headers.get("content-type") || "image/png";
+    console.log("Content-Type:", contentType);
+    
+    const arrayBuffer = await response.arrayBuffer();
+    console.log("ArrayBuffer size:", arrayBuffer.byteLength);
+    const buffer = Buffer.from(arrayBuffer);
+    const base64 = buffer.toString("base64");
+    const dataUrl = `data:${contentType};base64,${base64}`;
+    console.log("Generated data URL length:", dataUrl.length);
+    return dataUrl;
+  } catch (error) {
+    console.error("Failed to convert image to base64:", error);
+    throw error;
+  }
+}
+
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
@@ -51,10 +93,22 @@ export async function POST(request: NextRequest) {
     }
 
     if (imageUrl) {
+      // 将图片URL转换为base64 Data URL
+      let dataUrl = imageUrl;
+      try {
+        dataUrl = await convertToBase64DataUrl(imageUrl);
+        console.log("Converted data URL (first 100 chars):", dataUrl.substring(0, 100));
+      } catch (error) {
+        return NextResponse.json(
+          { success: false, error: "图片加载失败，请检查图片链接是否有效" },
+          { status: 400 }
+        );
+      }
+      
       contentParts.push({
         type: "image_url",
         image_url: {
-          url: imageUrl,
+          url: dataUrl,
           detail: "high",
         },
       });
@@ -78,31 +132,73 @@ export async function POST(request: NextRequest) {
 
     // Parse the response
     let extractedData;
+    const rawContent = response.content.trim();
+    console.log("LLM raw response:", rawContent);
+    
     try {
-      const content = response.content.trim();
       // Try to extract JSON from the response
-      const jsonMatch = content.match(/\{[\s\S]*\}/);
+      const jsonMatch = rawContent.match(/\{[\s\S]*\}/);
       if (jsonMatch) {
         extractedData = JSON.parse(jsonMatch[0]);
       } else {
         // Try to parse the whole content as JSON
-        extractedData = JSON.parse(content);
+        extractedData = JSON.parse(rawContent);
       }
     } catch {
       // If JSON parsing fails, return raw text
+      console.log("JSON parse failed, returning raw text");
       return NextResponse.json({
         success: true,
-        data: response.content,
+        data: rawContent,
         rawText: true,
       });
+    }
+    
+    console.log("Parsed data:", extractedData);
+    
+    // 检查是否为空对象
+    const isEmptyObject = extractedData && typeof extractedData === 'object' && Object.keys(extractedData).length === 0;
+    
+    // 如果是空对象且有图片，说明图片可能无法被识别
+    if (isEmptyObject && imageUrl) {
+      return NextResponse.json({
+        success: false,
+        error: "无法从图片中识别到订单信息，请确保图片清晰且包含订单相关内容",
+      }, { status: 400 });
+    }
+    
+    // 如果是空对象且有文本，返回友好提示
+    if (isEmptyObject && text) {
+      return NextResponse.json({
+        success: false,
+        error: "无法从文本中识别到订单信息，请检查文本格式是否正确",
+      }, { status: 400 });
     }
 
     return NextResponse.json({
       success: true,
       data: extractedData,
     });
-  } catch (error) {
+  } catch (error: any) {
     console.error("Smart input error:", error);
+    
+    // 检测特定错误类型
+    const errorMessage = error?.message || '';
+    
+    if (errorMessage.includes('Image dimensions are too small')) {
+      return NextResponse.json(
+        { success: false, error: "图片尺寸太小，请使用尺寸大于14x14像素的图片" },
+        { status: 400 }
+      );
+    }
+    
+    if (errorMessage.includes('Invalid base64')) {
+      return NextResponse.json(
+        { success: false, error: "图片格式无效，请确保图片清晰且可正常加载" },
+        { status: 400 }
+      );
+    }
+    
     return NextResponse.json(
       { success: false, error: "智能识别失败，请重试" },
       { status: 500 }
