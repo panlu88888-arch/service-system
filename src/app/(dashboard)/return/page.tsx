@@ -612,9 +612,16 @@ export default function ReturnPage() {
             <Button
               variant="outline"
               className="bg-white/20 border-white/30 text-white hover:bg-white/30"
-              onClick={handleExport}
+              onClick={() => setImportDialogOpen(true)}
             >
-              <Download className="w-4 h-4 mr-1" /> 导出汇总
+              <ArrowDownFromLine className="w-4 h-4 mr-1" /> 从售后导入
+            </Button>
+            <Button
+              variant="outline"
+              className="bg-white/20 border-white/30 text-white hover:bg-white/30"
+              onClick={() => setAddDialogOpen(true)}
+            >
+              <Plus className="w-4 h-4 mr-1" /> 新增订单
             </Button>
             <Button
               variant="outline"
@@ -640,16 +647,9 @@ export default function ReturnPage() {
             <Button
               variant="outline"
               className="bg-white/20 border-white/30 text-white hover:bg-white/30"
-              onClick={() => setImportDialogOpen(true)}
+              onClick={handleExport}
             >
-              <ArrowDownFromLine className="w-4 h-4 mr-1" /> 从售后导入
-            </Button>
-            <Button
-              variant="outline"
-              className="bg-white/20 border-white/30 text-white hover:bg-white/30"
-              onClick={() => setAddDialogOpen(true)}
-            >
-              <Plus className="w-4 h-4 mr-1" /> 新增订单
+              <Download className="w-4 h-4 mr-1" /> 导出汇总
             </Button>
           </div>
         </div>
