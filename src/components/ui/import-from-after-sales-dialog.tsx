@@ -206,6 +206,7 @@ export function ImportFromAfterSalesDialog({
               <div>退回物流：<span className="font-medium">{selectedOrder.return_logistics_no || "-"}</span></div>
               <div className="col-span-3">收货地址：{selectedOrder.address || "-"}</div>
               <div className="col-span-3">备注：{selectedOrder.special_note || "-"}</div>
+              <div className="col-span-3">客服备注：{selectedOrder.customer_service_note || "-"}</div>
             </div>
           </div>
         )}
