@@ -805,6 +805,21 @@ function ReplaceOrderDialog({ open, onOpenChange, order, onSuccess, initialData 
     }))
   })) || [];
 
+  // 获取当前用户昵称
+  const getCurrentUserDisplayName = (): string => {
+    if (typeof window === "undefined") return "";
+    const cachedUser = localStorage.getItem("user");
+    if (cachedUser) {
+      try {
+        const user = JSON.parse(cachedUser);
+        return user?.displayName || user?.username || "";
+      } catch {
+        return "";
+      }
+    }
+    return "";
+  };
+
   useEffect(() => {
     if (order) {
       setFormData({
@@ -850,6 +865,7 @@ function ReplaceOrderDialog({ open, onOpenChange, order, onSuccess, initialData 
         date: new Date().toISOString().split("T")[0], 
         afterSalesType: "换货",
         defective: "",
+        recorder: getCurrentUserDisplayName(),
       });
     }
   }, [order, initialData, open]);
