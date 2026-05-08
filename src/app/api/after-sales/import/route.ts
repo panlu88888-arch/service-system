@@ -28,6 +28,7 @@ const fieldMapping: Record<string, string> = {
   "型号": "model",
   "录入员": "recorder",
   "操作员": "recorder",
+  "客服备注": "customer_service_note",
 };
 
 // 解析文件
