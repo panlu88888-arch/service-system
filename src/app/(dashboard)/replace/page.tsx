@@ -334,21 +334,22 @@ export default function ReplacePage() {
   };
 
   const handleExport = () => {
-    const headers = ["日期", "平台", "订单编号", "姓名", "电话", "地址", "型号", "售后类型", "售后原因", "寄出快递单号", "出库日期", "特殊备注", "录入员"];
+    const headers = ["平台", "订单编号", "姓名", "电话", "地址", "型号", "副品", "售后类型", "售后原因", "寄出快递单号", "出库日期", "特殊备注", "录入员", "退回单号"];
     const rows = orders.map(order => [
-      order.date,
       order.platform,
       order.orderNo,
       order.customerName,
       order.phone,
       order.address,
       order.model,
+      order.defective || "",
       order.afterSalesType,
       order.afterSalesReason,
       order.deliveryNo,
       order.deliveryDate,
       order.specialNote,
       order.recorder,
+      order.returnLogisticsNo,
     ]);
 
     const csvContent = [headers.join(","), ...rows.map(row => row.map(cell => `"${cell || ""}"`).join(","))].join("\n");
