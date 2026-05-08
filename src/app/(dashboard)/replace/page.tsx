@@ -107,7 +107,7 @@ export default function ReplacePage() {
   const [importData, setImportData] = useState<Record<string, string> | null>(null);
   const [activeTab, setActiveTab] = useState("orders");
   const [activePlatformTab, setActivePlatformTab] = useState("all");
-  const [timeRange, setTimeRange] = useState("today");
+  const [timeRange, setTimeRange] = useState("thisMonth");
   const [showDatePickers, setShowDatePickers] = useState(false);
 
   // 将 config.afterSalesReasons 转换为 ReasonSelect 需要的格式
@@ -510,22 +510,6 @@ export default function ReplacePage() {
                 className={timeRange === "yesterday" ? "bg-blue-500" : ""}
               >
                 昨天
-              </Button>
-              <Button
-                variant={timeRange === "week" ? "default" : "outline"}
-                size="sm"
-                onClick={() => handleTimeRangeChange("week")}
-                className={timeRange === "week" ? "bg-blue-500" : ""}
-              >
-                最近一周
-              </Button>
-              <Button
-                variant={timeRange === "month" ? "default" : "outline"}
-                size="sm"
-                onClick={() => handleTimeRangeChange("month")}
-                className={timeRange === "month" ? "bg-blue-500" : ""}
-              >
-                最近一月
               </Button>
               <Button
                 variant={timeRange === "thisMonth" ? "default" : "outline"}
