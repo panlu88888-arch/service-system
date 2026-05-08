@@ -13,7 +13,7 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Statistics } from "@/types";
-import { Search, Trash2, Edit2, ChevronLeft, ChevronRight, Upload, Download } from "lucide-react";
+import { Search, Trash2, Edit2, ChevronLeft, ChevronRight, Upload, Download, Plus } from "lucide-react";
 import AddOrderDialog from "@/app/components/AddOrderDialog";
 import EditOrderDialog from "@/app/components/EditOrderDialog";
 import { CopyableCell } from "@/components/ui/copyable-cell";
@@ -300,36 +300,33 @@ export default function AfterSalesPage() {
           <div className="flex items-center gap-3">
             <Button
               variant="outline"
-              className="bg-white text-gray-700 border-gray-300 hover:bg-gray-50"
+              className="bg-blue-600 text-white border-blue-600 hover:bg-blue-700"
               onClick={() => setAddOrderOpen(true)}
             >
-              <span className="mr-1">+</span> 新增订单
+              <Plus className="w-4 h-4 mr-1" />
+              新增订单
             </Button>
             <Button
               variant="outline"
-              className="bg-white text-gray-700 border-gray-300 hover:bg-gray-50"
+              className="bg-blue-600 text-white border-blue-600 hover:bg-blue-700"
               onClick={() => fileInputRef.current?.click()}
               disabled={importing}
             >
               {importing ? (
-                <span className="mr-1">导入中 {Math.round(importProgress.current.current / importProgress.current.total * 100)}%</span>
+                <span>导入中 {Math.round(importProgress.current.current / importProgress.current.total * 100)}%</span>
               ) : (
                 <>
-                  <svg className="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
-                  </svg>
+                  <Upload className="w-4 h-4 mr-1" />
                   批量导入
                 </>
               )}
             </Button>
             <Button
               variant="outline"
-              className="bg-white text-gray-700 border-gray-300 hover:bg-gray-50"
+              className="bg-blue-600 text-white border-blue-600 hover:bg-blue-700"
               onClick={handleExport}
             >
-              <svg className="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
-              </svg>
+              <Download className="w-4 h-4 mr-1" />
               导出
             </Button>
             <input
