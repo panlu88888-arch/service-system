@@ -392,28 +392,6 @@ export default function ReplacePage() {
             <Button
               variant="outline"
               className="bg-white/20 border-white/30 text-white hover:bg-white/30"
-              onClick={() => fileInputRef.current?.click()}
-              disabled={importing}
-            >
-              {importing ? "导入中..." : <><Upload className="w-4 h-4 mr-1" /> 批量导入</>}
-            </Button>
-            <input
-              type="file"
-              ref={fileInputRef}
-              className="hidden"
-              accept=".xlsx,.xls,.csv"
-              onChange={handleImport}
-            />
-            <Button
-              variant="outline"
-              className="bg-white/20 border-white/30 text-white hover:bg-white/30"
-              onClick={() => setAddDialogOpen(true)}
-            >
-              <Plus className="w-4 h-4 mr-1" /> 新增订单
-            </Button>
-            <Button
-              variant="outline"
-              className="bg-white/20 border-white/30 text-white hover:bg-white/30"
               onClick={() => setImportDialogOpen(true)}
             >
               <ArrowUpFromLine className="w-4 h-4 mr-1" /> 批量导入
@@ -434,13 +412,6 @@ export default function ReplacePage() {
               }}
             >
               <Plus className="w-4 h-4 mr-1" /> 新增订单
-            </Button>
-            <Button
-              variant="outline"
-              className="bg-white/20 border-white/30 text-white hover:bg-white/30"
-              onClick={() => setImportDialogOpen(true)}
-            >
-              <ArrowUpFromLine className="w-4 h-4 mr-1" /> 批量导入
             </Button>
             <Button
               variant="outline"
