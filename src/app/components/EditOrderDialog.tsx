@@ -32,6 +32,7 @@ interface Order {
   specialNote: string;
   model: string;
   defective: string;
+  customerServiceNote: string;
   recorder: string;
 }
 
@@ -90,6 +91,7 @@ export default function EditOrderDialog({ order, onOpenChange, onSuccess }: Edit
         specialNote: order.specialNote,
         model: order.model,
         defective: order.defective || "无",
+        customerServiceNote: order.customerServiceNote || "",
         recorder: order.recorder,
       });
       setErrors({});

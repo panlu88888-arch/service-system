@@ -92,6 +92,7 @@ export async function POST(request: NextRequest) {
       specialNote: body.specialNote || "",
       model: body.model || "",
       defective: body.defective || "",
+      customerServiceNote: body.customerServiceNote || "",
       deliveryTime: body.deliveryTime || "",
       recorder: body.recorder || "",
       createdAt: now,

@@ -13,6 +13,7 @@ export interface Order {
   specialNote: string; // 特殊备注
   model: string; // 型号
   defective: string; // 副品
+  customerServiceNote: string; // 客服备注
   deliveryTime: string; // 发货时间
   recorder: string; // 录入员
   createdAt: string;
@@ -33,6 +34,7 @@ export interface OrderFormData {
   specialNote?: string;
   model?: string;
   defective?: string;
+  customerServiceNote?: string;
   deliveryTime?: string;
   recorder?: string;
 }
