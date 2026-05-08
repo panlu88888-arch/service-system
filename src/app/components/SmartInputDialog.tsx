@@ -91,12 +91,12 @@ export default function SmartInputDialog({
       });
       const data = await res.json();
       if (data.success) {
-        // 如果是 Data URL 直接使用，否则拼接域名
-        const fullUrl = data.url.startsWith("data:") 
-          ? data.url 
-          : `${window.location.origin}${data.url}`;
-        setLocalImageUrl(fullUrl);
-        setImageUrl(fullUrl);
+        // API 现在返回公网可访问的签名 URL，直接使用
+        setLocalImageUrl(data.url);
+        setImageUrl(data.url);
+      } else {
+        console.error("Upload failed:", data.error);
+        alert("图片上传失败，请重试");
       }
     } catch (error) {
       console.error("Upload failed:", error);
