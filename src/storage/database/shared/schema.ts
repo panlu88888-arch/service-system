@@ -70,6 +70,7 @@ export const afterSalesOrders = pgTable("after_sales_orders", {
 	model: varchar({ length: 100 }),
 	deliveryTime: varchar("delivery_time", { length: 50 }),
 	recorder: varchar({ length: 50 }),
+	customerServiceNote: varchar("customer_service_note", { length: 1000 }),
 	userId: varchar("user_id", { length: 36 }),
 	createdAt: timestamp("created_at", { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
 	updatedAt: timestamp("updated_at", { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
