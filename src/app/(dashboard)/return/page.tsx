@@ -1739,6 +1739,7 @@ function AddReturnDialog({ open, onOpenChange, onSuccess, initialData }: {
           remark: initialData.specialNote || initialData.remark || "",
           returnLogisticsNo: initialData.returnLogisticsNo || "",
           refundAmount: initialData.price || "",
+          customerServiceNote: initialData.customerServiceNote || "",
           refundStatus: "待处理",
           refundDate: "",
           arrivalDate: "",
