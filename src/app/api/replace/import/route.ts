@@ -66,6 +66,15 @@ function parseDate(value: unknown): string {
     return `${year}-${m.padStart(2, "0")}-${d.padStart(2, "0")}`;
   }
 
+  // 尝试中文日期格式 (2025年5月2日 或 5月2日)
+  const chineseDateMatch = str.match(/(\d{1,4})?年(\d{1,2})月(\d{1,2})日?/);
+  if (chineseDateMatch) {
+    const year = chineseDateMatch[1] ? (chineseDateMatch[1].length === 2 ? `20${chineseDateMatch[1]}` : chineseDateMatch[1]) : String(new Date().getFullYear());
+    const month = chineseDateMatch[2].padStart(2, "0");
+    const day = chineseDateMatch[3].padStart(2, "0");
+    return `${year}-${month}-${day}`;
+  }
+
   // 尝试直接解析
   const parsed = new Date(str);
   if (!isNaN(parsed.getTime())) {
@@ -123,9 +132,10 @@ export async function POST(request: NextRequest) {
       address: String(row.地址 || "").trim(),
       model: String(row.型号 || "").trim(),
       defective: String(row.副品 || "").trim() === "是",
+      after_sales_type: String(row.售后类型 || "").trim() || "换货",
       replace_reason: String(row.售后原因 || "").trim(),
       new_logistics_no: String(row["寄出快递单号"] || "").trim(),
-      delivery_date: parseDate(row["出库日期"]),
+      delivery_date: parseDate(String(row["出库日期"] || "").trim()),
       special_note: String(row.特殊备注 || "").trim(),
       recorder: String(row.录入员 || "").trim(),
       old_logistics_no: String(row.退回单号 || "").trim(),
