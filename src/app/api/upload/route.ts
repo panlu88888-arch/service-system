@@ -1,5 +1,15 @@
 import { NextRequest, NextResponse } from "next/server";
 
+// 将 ArrayBuffer 转换为 Base64 的辅助函数（兼容 Edge Runtime）
+function arrayBufferToBase64(buffer: ArrayBuffer): string {
+  let binary = '';
+  const bytes = new Uint8Array(buffer);
+  for (let i = 0; i < bytes.byteLength; i++) {
+    binary += String.fromCharCode(bytes[i]);
+  }
+  return btoa(binary);
+}
+
 // 生产环境使用 Base64 Data URL 避免文件系统写入问题
 export async function POST(request: NextRequest) {
   try {
@@ -12,8 +22,7 @@ export async function POST(request: NextRequest) {
 
     // 将文件转换为 Base64 Data URL
     const bytes = await file.arrayBuffer();
-    const buffer = Buffer.from(bytes);
-    const base64 = buffer.toString("base64");
+    const base64 = arrayBufferToBase64(bytes);
     const mimeType = file.type || "image/png";
     const dataUrl = `data:${mimeType};base64,${base64}`;
 

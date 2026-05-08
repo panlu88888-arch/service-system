@@ -91,7 +91,10 @@ export default function SmartInputDialog({
       });
       const data = await res.json();
       if (data.success) {
-        const fullUrl = `${window.location.origin}${data.url}`;
+        // 如果是 Data URL 直接使用，否则拼接域名
+        const fullUrl = data.url.startsWith("data:") 
+          ? data.url 
+          : `${window.location.origin}${data.url}`;
         setLocalImageUrl(fullUrl);
         setImageUrl(fullUrl);
       }
