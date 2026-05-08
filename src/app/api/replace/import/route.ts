@@ -66,12 +66,21 @@ function parseDate(value: unknown): string {
     return `${year}-${m.padStart(2, "0")}-${d.padStart(2, "0")}`;
   }
 
-  // 尝试中文日期格式 (2025年5月2日 或 5月2日)
-  const chineseDateMatch = str.match(/(\d{1,4})?年(\d{1,2})月(\d{1,2})日?/);
+  // 尝试中文日期格式 (5月2日, 12月29日)
+  const chineseDateMatch = str.match(/(\d{1,2})月(\d{1,2})日?/);
   if (chineseDateMatch) {
-    const year = chineseDateMatch[1] ? (chineseDateMatch[1].length === 2 ? `20${chineseDateMatch[1]}` : chineseDateMatch[1]) : String(new Date().getFullYear());
-    const month = chineseDateMatch[2].padStart(2, "0");
-    const day = chineseDateMatch[3].padStart(2, "0");
+    const year = String(new Date().getFullYear());
+    const month = chineseDateMatch[1].padStart(2, "0");
+    const day = chineseDateMatch[2].padStart(2, "0");
+    return `${year}-${month}-${day}`;
+  }
+
+  // 尝试中文日期格式 (2025年5月2日)
+  const chineseDateFullMatch = str.match(/(\d{4})年(\d{1,2})月(\d{1,2})日?/);
+  if (chineseDateFullMatch) {
+    const year = chineseDateFullMatch[1];
+    const month = chineseDateFullMatch[2].padStart(2, "0");
+    const day = chineseDateFullMatch[3].padStart(2, "0");
     return `${year}-${month}-${day}`;
   }
 
