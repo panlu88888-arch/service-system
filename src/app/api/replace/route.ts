@@ -106,6 +106,7 @@ export async function POST(request: NextRequest) {
     old_logistics_no: body.old_logistics_no || null,
     delivery_date: body.delivery_date || null,
     special_note: body.special_note || null,
+    customer_service_note: body.customer_service_note || null,
     platform: body.platform || null,
     recorder: body.recorder || null,
     created_at: new Date().toISOString(),

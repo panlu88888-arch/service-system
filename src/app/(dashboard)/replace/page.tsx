@@ -228,6 +228,7 @@ export default function ReplacePage() {
       deliveryDate: "",
       refundAmount: "",
       defective: afterSalesOrder.defective || "",
+      customerServiceNote: afterSalesOrder.customer_service_note || afterSalesOrder.customerServiceNote || "",
       recorder: afterSalesOrder.recorder || "",
     };
     setImportData(importDataObj);
@@ -843,6 +844,7 @@ function ReplaceOrderDialog({ open, onOpenChange, order, onSuccess, initialData 
         deliveryNo: "",
         deliveryDate: "",
         specialNote: initialData.specialNote || initialData.remark || "",
+        customerServiceNote: initialData.customerServiceNote || "",
         recorder: initialData.recorder || "",
       });
     } else {
@@ -1193,8 +1195,28 @@ function ReplaceOrderDialog({ open, onOpenChange, order, onSuccess, initialData 
             </div>
           </div>
 
-          {/* 第五行：寄出快递单号、出库日期、特殊备注 */}
-          <div className="grid grid-cols-3 gap-4">
+          {/* 第五行：特殊备注 */}
+          <div className="grid grid-cols-2 gap-4">
+            <div>
+              <label className="text-sm font-medium text-gray-700">特殊备注</label>
+              <Input
+                value={formData.specialNote || ""}
+                onChange={(e) => setFormData({ ...formData, specialNote: e.target.value })}
+                placeholder="特殊备注"
+              />
+            </div>
+            <div>
+              <label className="text-sm font-medium text-gray-700">客服备注</label>
+              <Input
+                value={formData.customerServiceNote || ""}
+                onChange={(e) => setFormData({ ...formData, customerServiceNote: e.target.value })}
+                placeholder="客服备注"
+              />
+            </div>
+          </div>
+
+          {/* 第六行：寄出快递单号、出库日期 */}
+          <div className="grid grid-cols-2 gap-4">
             <div>
               <label className="text-sm font-medium text-gray-700">寄出快递单号</label>
               <Input
@@ -1211,15 +1233,8 @@ function ReplaceOrderDialog({ open, onOpenChange, order, onSuccess, initialData 
                 onChange={(e) => setFormData({ ...formData, deliveryDate: e.target.value })}
               />
             </div>
-            <div>
-              <label className="text-sm font-medium text-gray-700">特殊备注</label>
-              <Input
-                value={formData.specialNote || ""}
-                onChange={(e) => setFormData({ ...formData, specialNote: e.target.value })}
-                placeholder="特殊备注"
-              />
-            </div>
           </div>
+
           <div className="flex justify-end gap-3 pt-4">
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
               取消
