@@ -588,15 +588,14 @@ export default function AfterSalesPage() {
                     {visibleColumns.has("returnLogisticsNo") && <TableCell className="font-mono text-sm"><CopyableCell value={order.returnLogisticsNo} /></TableCell>}
                     {visibleColumns.has("model") && <TableCell>{order.model}</TableCell>}
                     {visibleColumns.has("defective") && <TableCell>
-                      {order.defective === "是" ? (
-                        <span className="px-2 py-1 rounded text-xs bg-red-100 text-red-700">是</span>
+                      {order.defective ? (
+                        <span className="px-2 py-1 rounded text-xs bg-orange-100 text-orange-700">{order.defective}</span>
                       ) : (
-                        <span className="text-gray-400">否</span>
+                        <span className="text-gray-400">-</span>
                       )}
                     </TableCell>}
                     {visibleColumns.has("customerServiceNote") && <TableCell className="max-w-[150px] truncate">{order.customerServiceNote}</TableCell>}
                     {visibleColumns.has("recorder") && <TableCell>{order.recorder}</TableCell>}
-                    <TableCell>{order.recorder}</TableCell>
                     <TableCell>
                       <div className="flex items-center gap-2">
                         <button
