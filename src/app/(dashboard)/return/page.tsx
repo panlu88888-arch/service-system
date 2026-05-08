@@ -289,6 +289,7 @@ export default function ReturnPage() {
       model: afterSalesOrder.model || "",
       defective: afterSalesOrder.defective || "",
       recorder: afterSalesOrder.recorder || "",
+      customerServiceNote: afterSalesOrder.customer_service_note || "",
     };
     setImportData(importDataObj);
     setImportDialogOpen(false);
