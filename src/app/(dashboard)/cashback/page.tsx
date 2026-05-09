@@ -1,0 +1,618 @@
+"use client";
+
+import { useState, useEffect } from "react";
+import { useConfig } from "@/contexts/config-context";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Badge } from "@/components/ui/badge";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter,
+} from "@/components/ui/dialog";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
+import { Calendar } from "@/components/ui/calendar";
+import { Textarea } from "@/components/ui/textarea";
+import { Label } from "@/components/ui/label";
+import { Checkbox } from "@/components/ui/checkbox";
+import { CopyableCell } from "@/components/ui/copyable-cell";
+import { Plus, Search, Trash2, Edit, ChevronLeft, ChevronRight, Upload, X, Image as ImageIcon } from "lucide-react";
+import { cn } from "@/lib/utils";
+import { format } from "date-fns";
+
+interface CashbackOrder {
+  id: string;
+  date: string;
+  platform: string;
+  order_no: string;
+  customer_name: string;
+  price: string;
+  cashback_reason: string;
+  cashback_amount: string;
+  cashback_account: string;
+  cashback_date: string;
+  chat_screenshot: string;
+  recorder: string;
+  user_id: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export default function CashbackPage() {
+  const { config } = useConfig();
+  const [data, setData] = useState<CashbackOrder[]>([]);
+  const [total, setTotal] = useState(0);
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(20);
+  const [search, setSearch] = useState("");
+  const [platform, setPlatform] = useState("");
+  const [startDate, setStartDate] = useState<Date | undefined>();
+  const [endDate, setEndDate] = useState<Date | undefined>();
+  const [loading, setLoading] = useState(false);
+  const [dialogOpen, setDialogOpen] = useState(false);
+  const [editingOrder, setEditingOrder] = useState<CashbackOrder | null>(null);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [imagePreview, setImagePreview] = useState<string | null>(null);
+
+  // Form state
+  const [formData, setFormData] = useState({
+    date: "",
+    platform: "",
+    order_no: "",
+    customer_name: "",
+    price: "",
+    cashback_reason: "",
+    cashback_amount: "",
+    cashback_account: "",
+    cashback_date: "",
+    chat_screenshot: "",
+    recorder: "",
+  });
+
+  useEffect(() => {
+    fetchData();
+  }, [page, pageSize, search, platform, startDate, endDate]);
+
+  const fetchData = async () => {
+    setLoading(true);
+    try {
+      const params = new URLSearchParams({
+        page: page.toString(),
+        pageSize: pageSize.toString(),
+      });
+      if (search) params.append("search", search);
+      if (platform) params.append("platform", platform);
+      if (startDate) params.append("startDate", format(startDate, "yyyy-MM-dd"));
+      if (endDate) params.append("endDate", format(endDate, "yyyy-MM-dd"));
+
+      const res = await fetch(`/api/cashback?${params}`);
+      const json = await res.json();
+      setData(json.data || []);
+      setTotal(json.total || 0);
+    } catch (error) {
+      console.error("Failed to fetch data:", error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleSearch = (value: string) => {
+    setSearch(value);
+    setPage(1);
+  };
+
+  const handlePlatformChange = (value: string) => {
+    setPlatform(value === "all" ? "" : value);
+    setPage(1);
+  };
+
+  const handleDateChange = (type: "start" | "end", date: Date | undefined) => {
+    if (type === "start") {
+      setStartDate(date);
+    } else {
+      setEndDate(date);
+    }
+    setPage(1);
+  };
+
+  const handleAdd = () => {
+    setEditingOrder(null);
+    setFormData({
+      date: format(new Date(), "yyyy-MM-dd"),
+      platform: "",
+      order_no: "",
+      customer_name: "",
+      price: "",
+      cashback_reason: "",
+      cashback_amount: "",
+      cashback_account: "",
+      cashback_date: "",
+      chat_screenshot: "",
+      recorder: "",
+    });
+    setDialogOpen(true);
+  };
+
+  const handleEdit = (order: CashbackOrder) => {
+    setEditingOrder(order);
+    setFormData({
+      date: order.date || "",
+      platform: order.platform || "",
+      order_no: order.order_no || "",
+      customer_name: order.customer_name || "",
+      price: order.price || "",
+      cashback_reason: order.cashback_reason || "",
+      cashback_amount: order.cashback_amount || "",
+      cashback_account: order.cashback_account || "",
+      cashback_date: order.cashback_date || "",
+      chat_screenshot: order.chat_screenshot || "",
+      recorder: order.recorder || "",
+    });
+    setDialogOpen(true);
+  };
+
+  const handleSave = async () => {
+    try {
+      if (editingOrder) {
+        const res = await fetch(`/api/cashback/${editingOrder.id}`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(formData),
+        });
+        if (!res.ok) throw new Error("更新失败");
+      } else {
+        const res = await fetch("/api/cashback", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(formData),
+        });
+        if (!res.ok) throw new Error("添加失败");
+      }
+      setDialogOpen(false);
+      fetchData();
+    } catch (error) {
+      console.error("Save failed:", error);
+      alert("操作失败");
+    }
+  };
+
+  const handleDelete = async (id: string) => {
+    if (!confirm("确定要删除这条记录吗？")) return;
+    try {
+      const res = await fetch(`/api/cashback/${id}`, { method: "DELETE" });
+      if (!res.ok) throw new Error("删除失败");
+      fetchData();
+    } catch (error) {
+      console.error("Delete failed:", error);
+      alert("删除失败");
+    }
+  };
+
+  const handleBatchDelete = async () => {
+    if (selectedIds.length === 0) return;
+    if (!confirm(`确定要删除选中的 ${selectedIds.length} 条记录吗？`)) return;
+    try {
+      const res = await fetch("/api/cashback/batch-delete", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ids: selectedIds }),
+      });
+      if (!res.ok) throw new Error("批量删除失败");
+      setSelectedIds([]);
+      fetchData();
+    } catch (error) {
+      console.error("Batch delete failed:", error);
+      alert("批量删除失败");
+    }
+  };
+
+  const handleSelectAll = (checked: boolean) => {
+    if (checked) {
+      setSelectedIds(data.map((item) => item.id));
+    } else {
+      setSelectedIds([]);
+    }
+  };
+
+  const handleSelect = (id: string, checked: boolean) => {
+    if (checked) {
+      setSelectedIds([...selectedIds, id]);
+    } else {
+      setSelectedIds(selectedIds.filter((i) => i !== id));
+    }
+  };
+
+  const handleImageUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (file) {
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        setFormData({ ...formData, chat_screenshot: reader.result as string });
+      };
+      reader.readAsDataURL(file);
+    }
+  };
+
+  const totalPages = Math.ceil(total / pageSize);
+
+  return (
+    <div className="container mx-auto py-6">
+      <div className="flex justify-between items-center mb-6">
+        <h1 className="text-2xl font-bold">返现订单管理</h1>
+        <div className="flex gap-2">
+          {selectedIds.length > 0 && (
+            <Button variant="destructive" onClick={handleBatchDelete}>
+              <Trash2 className="w-4 h-4 mr-2" />
+              批量删除 ({selectedIds.length})
+            </Button>
+          )}
+          <Button onClick={handleAdd}>
+            <Plus className="w-4 h-4 mr-2" />
+            新增
+          </Button>
+        </div>
+      </div>
+
+      {/* Filters */}
+      <div className="bg-white p-4 rounded-lg shadow mb-6">
+        <div className="grid grid-cols-1 md:grid-cols-5 gap-4">
+          <div>
+            <Input
+              placeholder="搜索订单号、姓名、账号..."
+              value={search}
+              onChange={(e) => handleSearch(e.target.value)}
+            />
+          </div>
+          <Select value={platform || "all"} onValueChange={handlePlatformChange}>
+            <SelectTrigger>
+              <SelectValue placeholder="全部平台" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">全部平台</SelectItem>
+              {(config?.platforms || []).map((p) => (
+                <SelectItem key={p} value={p}>
+                  {p}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <Popover>
+            <PopoverTrigger asChild>
+              <Button variant="outline" className="justify-start text-left font-normal">
+                {startDate ? format(startDate, "yyyy-MM-dd") : "开始日期"}
+              </Button>
+            </PopoverTrigger>
+            <PopoverContent className="w-auto p-0" align="start">
+              <Calendar
+                mode="single"
+                selected={startDate}
+                onSelect={(date) => handleDateChange("start", date)}
+              />
+            </PopoverContent>
+          </Popover>
+          <Popover>
+            <PopoverTrigger asChild>
+              <Button variant="outline" className="justify-start text-left font-normal">
+                {endDate ? format(endDate, "yyyy-MM-dd") : "结束日期"}
+              </Button>
+            </PopoverTrigger>
+            <PopoverContent className="w-auto p-0" align="start">
+              <Calendar
+                mode="single"
+                selected={endDate}
+                onSelect={(date) => handleDateChange("end", date)}
+              />
+            </PopoverContent>
+          </Popover>
+          <div className="flex items-center gap-2">
+            <span className="text-sm text-gray-500">共 {total} 条</span>
+            <Select value={pageSize.toString()} onValueChange={(v) => { setPageSize(parseInt(v)); setPage(1); }}>
+              <SelectTrigger className="w-[100px]">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="20">20条/页</SelectItem>
+                <SelectItem value="50">50条/页</SelectItem>
+                <SelectItem value="100">100条/页</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+        </div>
+      </div>
+
+      {/* Table */}
+      <div className="bg-white rounded-lg shadow overflow-hidden">
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead className="w-10">
+                <Checkbox
+                  checked={data.length > 0 && selectedIds.length === data.length}
+                  onCheckedChange={handleSelectAll}
+                />
+              </TableHead>
+              <TableHead>登记日期</TableHead>
+              <TableHead>平台</TableHead>
+              <TableHead>订单号</TableHead>
+              <TableHead>姓名</TableHead>
+              <TableHead>订单价格</TableHead>
+              <TableHead>返现原因</TableHead>
+              <TableHead>返现金额</TableHead>
+              <TableHead>返现账号</TableHead>
+              <TableHead>返现日期</TableHead>
+              <TableHead>聊天凭证</TableHead>
+              <TableHead className="w-24">操作</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {loading ? (
+              <TableRow>
+                <TableCell colSpan={12} className="text-center py-8">
+                  加载中...
+                </TableCell>
+              </TableRow>
+            ) : data.length === 0 ? (
+              <TableRow>
+                <TableCell colSpan={12} className="text-center py-8">
+                  暂无数据
+                </TableCell>
+              </TableRow>
+            ) : (
+              data.map((order) => (
+                <TableRow key={order.id}>
+                  <TableCell>
+                    <Checkbox
+                      checked={selectedIds.includes(order.id)}
+                      onCheckedChange={(checked) => handleSelect(order.id, checked as boolean)}
+                    />
+                  </TableCell>
+                  <TableCell>{order.date}</TableCell>
+                  <TableCell>{order.platform}</TableCell>
+                  <TableCell>
+                    <CopyableCell value={order.order_no} />
+                  </TableCell>
+                  <TableCell>{order.customer_name}</TableCell>
+                  <TableCell>{order.price}</TableCell>
+                  <TableCell className="max-w-[150px] truncate" title={order.cashback_reason}>
+                    {order.cashback_reason}
+                  </TableCell>
+                  <TableCell className="text-orange-600 font-medium">
+                    {order.cashback_amount}
+                  </TableCell>
+                  <TableCell>{order.cashback_account}</TableCell>
+                  <TableCell>{order.cashback_date}</TableCell>
+                  <TableCell>
+                    {order.chat_screenshot ? (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => setImagePreview(order.chat_screenshot)}
+                      >
+                        <ImageIcon className="w-4 h-4" />
+                      </Button>
+                    ) : (
+                      <span className="text-gray-400">-</span>
+                    )}
+                  </TableCell>
+                  <TableCell>
+                    <div className="flex gap-1">
+                      <Button variant="ghost" size="sm" onClick={() => handleEdit(order)}>
+                        <Edit className="w-4 h-4" />
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => handleDelete(order.id)}
+                        className="text-red-500 hover:text-red-700"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </Button>
+                    </div>
+                  </TableCell>
+                </TableRow>
+              ))
+            )}
+          </TableBody>
+        </Table>
+      </div>
+
+      {/* Pagination */}
+      {totalPages > 1 && (
+        <div className="flex justify-center items-center gap-2 mt-4">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => setPage(page - 1)}
+            disabled={page === 1}
+          >
+            <ChevronLeft className="w-4 h-4" />
+          </Button>
+          <span className="text-sm">
+            第 {page} / {totalPages} 页
+          </span>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => setPage(page + 1)}
+            disabled={page === totalPages}
+          >
+            <ChevronRight className="w-4 h-4" />
+          </Button>
+        </div>
+      )}
+
+      {/* Add/Edit Dialog */}
+      <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
+        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>{editingOrder ? "编辑返现订单" : "新增返现订单"}</DialogTitle>
+          </DialogHeader>
+          <div className="grid grid-cols-2 gap-4 py-4">
+            <div className="space-y-2">
+              <Label>登记日期</Label>
+              <Input
+                type="date"
+                value={formData.date}
+                onChange={(e) => setFormData({ ...formData, date: e.target.value })}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label>平台</Label>
+              <Select
+                value={formData.platform}
+                onValueChange={(v) => setFormData({ ...formData, platform: v })}
+              >
+                <SelectTrigger>
+                  <SelectValue placeholder="选择平台" />
+                </SelectTrigger>
+                <SelectContent>
+                  {(config?.platforms || []).map((p) => (
+                    <SelectItem key={p} value={p}>
+                      {p}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-2">
+              <Label>订单号</Label>
+              <Input
+                value={formData.order_no}
+                onChange={(e) => setFormData({ ...formData, order_no: e.target.value })}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label>姓名</Label>
+              <Input
+                value={formData.customer_name}
+                onChange={(e) => setFormData({ ...formData, customer_name: e.target.value })}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label>订单价格</Label>
+              <Input
+                type="number"
+                value={formData.price}
+                onChange={(e) => setFormData({ ...formData, price: e.target.value })}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label>返现原因</Label>
+              <Input
+                value={formData.cashback_reason}
+                onChange={(e) => setFormData({ ...formData, cashback_reason: e.target.value })}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label>返现金额</Label>
+              <Input
+                type="number"
+                value={formData.cashback_amount}
+                onChange={(e) => setFormData({ ...formData, cashback_amount: e.target.value })}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label>返现账号</Label>
+              <Input
+                value={formData.cashback_account}
+                onChange={(e) => setFormData({ ...formData, cashback_account: e.target.value })}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label>返现日期</Label>
+              <Input
+                type="date"
+                value={formData.cashback_date}
+                onChange={(e) => setFormData({ ...formData, cashback_date: e.target.value })}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label>录入员</Label>
+              <Input
+                value={formData.recorder}
+                onChange={(e) => setFormData({ ...formData, recorder: e.target.value })}
+              />
+            </div>
+            <div className="col-span-2 space-y-2">
+              <Label>聊天凭证</Label>
+              <div className="flex items-center gap-4">
+                <Button asChild variant="outline">
+                  <label>
+                    <Upload className="w-4 h-4 mr-2" />
+                    上传截图
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={handleImageUpload}
+                    />
+                  </label>
+                </Button>
+                {formData.chat_screenshot && (
+                  <div className="relative">
+                    <img
+                      src={formData.chat_screenshot}
+                      alt="聊天凭证预览"
+                      className="h-16 w-16 object-cover rounded border"
+                    />
+                    <Button
+                      variant="destructive"
+                      size="icon"
+                      className="absolute -top-2 -right-2 h-6 w-6"
+                      onClick={() => setFormData({ ...formData, chat_screenshot: "" })}
+                    >
+                      <X className="h-4 w-4" />
+                    </Button>
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setDialogOpen(false)}>
+              取消
+            </Button>
+            <Button onClick={handleSave}>{editingOrder ? "更新" : "添加"}</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Image Preview Dialog */}
+      <Dialog open={!!imagePreview} onOpenChange={() => setImagePreview(null)}>
+        <DialogContent className="max-w-4xl">
+          <DialogHeader>
+            <DialogTitle>聊天凭证</DialogTitle>
+          </DialogHeader>
+          {imagePreview && (
+            <img
+              src={imagePreview}
+              alt="聊天凭证"
+              className="max-h-[70vh] w-auto mx-auto"
+            />
+          )}
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}

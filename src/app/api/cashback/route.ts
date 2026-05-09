@@ -1,0 +1,167 @@
+import { NextRequest, NextResponse } from "next/server";
+import { getSupabaseClient } from "@/storage/database/supabase-client";
+import { v4 as uuidv4 } from "uuid";
+import { queryTable, insertRecord } from "@/storage/database/memory-store";
+
+export interface CashbackOrder {
+  id: string;
+  date: string;
+  platform: string;
+  order_no: string;
+  customer_name: string;
+  price: string;
+  cashback_reason: string;
+  cashback_amount: string;
+  cashback_account: string;
+  cashback_date: string;
+  chat_screenshot: string;
+  recorder: string;
+  user_id: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export async function GET(request: NextRequest) {
+  const { searchParams } = new URL(request.url);
+  const search = searchParams.get("search") || "";
+  const platform = searchParams.get("platform") || "";
+  const startDate = searchParams.get("startDate") || "";
+  const endDate = searchParams.get("endDate") || "";
+  const page = parseInt(searchParams.get("page") || "1");
+  const pageSize = parseInt(searchParams.get("pageSize") || "20");
+
+  try {
+    const supabase = getSupabaseClient();
+    
+    if (supabase) {
+      let query = supabase
+        .from("cashback_orders")
+        .select("*", { count: "exact" })
+        .order("created_at", { ascending: false });
+
+      // Apply filters
+      if (platform) {
+        query = query.eq("platform", platform);
+      }
+      if (startDate) {
+        query = query.gte("date", startDate);
+      }
+      if (endDate) {
+        query = query.lte("date", endDate);
+      }
+      if (search) {
+        query = query.or(
+          `order_no.ilike.%${search}%,customer_name.ilike.%${search}%,cashback_account.ilike.%${search}%,cashback_reason.ilike.%${search}%`
+        );
+      }
+
+      const from = (page - 1) * pageSize;
+      const to = from + pageSize - 1;
+      query = query.range(from, to);
+
+      const { data, error, count } = await query;
+
+      if (error) throw error;
+
+      return NextResponse.json({
+        data: data || [],
+        total: count || 0,
+        page,
+        pageSize,
+      });
+    } else {
+      // Memory store fallback
+      const { data: allData, error } = await queryTable<CashbackOrder>("cashback_orders");
+
+      if (error) throw error;
+
+      let filtered = allData || [];
+
+      // Apply filters
+      if (platform) {
+        filtered = filtered.filter((item) => item.platform === platform);
+      }
+      if (startDate) {
+        filtered = filtered.filter((item) => item.date >= startDate);
+      }
+      if (endDate) {
+        filtered = filtered.filter((item) => item.date <= endDate);
+      }
+      if (search) {
+        const lowerSearch = search.toLowerCase();
+        filtered = filtered.filter(
+          (item) =>
+            item.order_no?.toLowerCase().includes(lowerSearch) ||
+            item.customer_name?.toLowerCase().includes(lowerSearch) ||
+            item.cashback_account?.toLowerCase().includes(lowerSearch) ||
+            item.cashback_reason?.toLowerCase().includes(lowerSearch)
+        );
+      }
+
+      // Sort by created_at descending
+      filtered.sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
+
+      // Pagination
+      const total = filtered.length;
+      const paginatedData = filtered.slice((page - 1) * pageSize, page * pageSize);
+
+      return NextResponse.json({
+        data: paginatedData,
+        total,
+        page,
+        pageSize,
+      });
+    }
+  } catch (error: any) {
+    console.error("[CashbackOrders GET] Error:", error);
+    return NextResponse.json({ error: error.message || "获取数据失败" }, { status: 500 });
+  }
+}
+
+export async function POST(request: NextRequest) {
+  try {
+    const body = await request.json();
+    const now = new Date().toISOString();
+
+    const newOrder: Partial<CashbackOrder> = {
+      id: uuidv4(),
+      date: body.date || "",
+      platform: body.platform || "",
+      order_no: body.order_no || "",
+      customer_name: body.customer_name || "",
+      price: body.price || "",
+      cashback_reason: body.cashback_reason || "",
+      cashback_amount: body.cashback_amount || "",
+      cashback_account: body.cashback_account || "",
+      cashback_date: body.cashback_date || "",
+      chat_screenshot: body.chat_screenshot || "",
+      recorder: body.recorder || "",
+      user_id: body.user_id || "",
+      created_at: now,
+      updated_at: now,
+    };
+
+    const supabase = getSupabaseClient();
+    
+    if (supabase) {
+      const { data, error } = await supabase
+        .from("cashback_orders")
+        .insert(newOrder)
+        .select()
+        .single();
+
+      if (error) throw error;
+
+      return NextResponse.json({ data, message: "添加成功" });
+    } else {
+      const { data, error } = await insertRecord("cashback_orders", newOrder as any);
+
+      if (error) throw error;
+
+      return NextResponse.json({ data, message: "添加成功" });
+    }
+  } catch (error: any) {
+    console.error("[CashbackOrders POST] Error:", error);
+    return NextResponse.json({ error: error.message || "添加失败" }, { status: 500 });
+  }
+}

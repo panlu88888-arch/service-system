@@ -12,6 +12,9 @@ if (!g.__returnOrdersStore) {
 if (!g.__replaceOrdersStore) {
   g.__replaceOrdersStore = undefined;
 }
+if (!g.__cashbackOrdersStore) {
+  g.__cashbackOrdersStore = undefined;
+}
 if (!g.__systemConfigStore) {
   g.__systemConfigStore = undefined;
 }
@@ -192,12 +195,16 @@ if (!g.__returnOrdersStore) {
 if (!g.__replaceOrdersStore) {
   g.__replaceOrdersStore = new SimpleStore();
 }
+if (!g.__cashbackOrdersStore) {
+  g.__cashbackOrdersStore = new SimpleStore();
+}
 if (!g.__systemConfigStore) {
   g.__systemConfigStore = new SimpleStore();
 }
 export const afterSalesOrdersStore = g.__afterSalesOrdersStore;
 export const returnOrdersStore = g.__returnOrdersStore;
 export const replaceOrdersStore = g.__replaceOrdersStore;
+export const cashbackOrdersStore = g.__cashbackOrdersStore;
 export const systemConfigStore = g.__systemConfigStore;
 
 // Helper functions for querying
@@ -231,6 +238,9 @@ export async function queryTable<T = Record<string, unknown>>(
         break;
       case "replace_orders":
         store = replaceOrdersStore;
+        break;
+      case "cashback_orders":
+        store = cashbackOrdersStore;
         break;
       case "system_config":
         store = systemConfigStore;
@@ -290,6 +300,9 @@ export async function insertRecord(
       case "replace_orders":
         store = replaceOrdersStore;
         break;
+      case "cashback_orders":
+        store = cashbackOrdersStore;
+        break;
       case "system_config":
         store = systemConfigStore;
         break;
@@ -325,6 +338,9 @@ export async function updateRecord(
         break;
       case "replace_orders":
         store = replaceOrdersStore;
+        break;
+      case "cashback_orders":
+        store = cashbackOrdersStore;
         break;
       default:
         return { data: null, error: new Error(`Cannot update table: ${table}`) };
@@ -369,6 +385,9 @@ export async function deleteRecord(
         break;
       case "replace_orders":
         store = replaceOrdersStore;
+        break;
+      case "cashback_orders":
+        store = cashbackOrdersStore;
         break;
       case "system_config":
         store = systemConfigStore;

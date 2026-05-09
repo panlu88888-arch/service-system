@@ -159,6 +159,30 @@ export const todoTasks = pgTable("todo_tasks", {
 	index("todo_tasks_created_by_idx").using("btree", table.createdBy.asc().nullsLast().op("text_ops")),
 ]);
 
+// 返现订单管理表
+export const cashbackOrders = pgTable("cashback_orders", {
+	id: varchar({ length: 36 }).default(genUuid).primaryKey().notNull(),
+	date: varchar({ length: 20 }),                    // 登记日期
+	platform: varchar({ length: 50 }),               // 平台
+	orderNo: varchar("order_no", { length: 100 }),    // 订单号
+	customerName: varchar("customer_name", { length: 100 }), // 姓名
+	price: varchar({ length: 50 }),                  // 订单价格
+	cashbackReason: varchar("cashback_reason", { length: 500 }), // 返现原因
+	cashbackAmount: varchar("cashback_amount", { length: 50 }), // 返现金额
+	cashbackAccount: varchar("cashback_account", { length: 100 }), // 返现账号
+	cashbackDate: varchar("cashback_date", { length: 20 }), // 返现日期
+	chatScreenshot: varchar("chat_screenshot", { length: 10000 }), // 聊天凭证（base64）
+	recorder: varchar({ length: 50 }),               // 录入员
+	userId: varchar("user_id", { length: 36 }),
+	createdAt: timestamp("created_at", { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+	updatedAt: timestamp("updated_at", { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+}, (table) => [
+	index("cashback_orders_date_idx").using("btree", table.date.asc().nullsLast().op("text_ops")),
+	index("cashback_orders_platform_idx").using("btree", table.platform.asc().nullsLast().op("text_ops")),
+	index("cashback_orders_order_no_idx").using("btree", table.orderNo.asc().nullsLast().op("text_ops")),
+	index("cashback_orders_user_id_idx").using("btree", table.userId.asc().nullsLast().op("text_ops")),
+]);
+
 // 销售订单统计表
 export const salesStats = pgTable("sales_stats", {
 	id: varchar({ length: 36 }).default(genUuid).primaryKey().notNull(),
