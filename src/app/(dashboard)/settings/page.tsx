@@ -5,7 +5,8 @@ import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Plus, Trash2, Save, Settings, ChevronRight } from "lucide-react";
+import { Plus, Trash2, Save, Settings, ChevronRight, Download } from "lucide-react";
+import { toast } from "sonner";
 
 interface ModelItem {
   name: string;
@@ -35,6 +36,7 @@ export default function SettingsPage() {
   });
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [backing, setBacking] = useState(false);
   const [message, setMessage] = useState<{ type: "success" | "error"; text: string } | null>(null);
 
   useEffect(() => {
@@ -84,6 +86,32 @@ export default function SettingsPage() {
     }
   };
 
+  const handleBackup = async () => {
+    setBacking(true);
+    try {
+      const res = await fetch("/api/backup");
+      const data = await res.json();
+      if (data.success) {
+        toast.success(`备份成功！共 ${data.stats ? Object.values(data.stats).reduce((a: number, b: any) => a + b, 0) : 0} 条数据`);
+        // 自动下载
+        if (data.downloadUrl) {
+          const link = document.createElement("a");
+          link.href = data.downloadUrl;
+          link.download = `orders_backup_${new Date().toISOString().split("T")[0]}.xlsx`;
+          document.body.appendChild(link);
+          link.click();
+          document.body.removeChild(link);
+        }
+      } else {
+        toast.error(data.error || "备份失败");
+      }
+    } catch (error) {
+      toast.error("备份失败，请重试");
+    } finally {
+      setBacking(false);
+    }
+  };
+
   const addItem = (key: keyof Pick<ConfigData, "platforms" | "afterSalesTypes" | "defectives">) => {
     setConfig({
       ...config,
@@ -121,6 +149,14 @@ export default function SettingsPage() {
             <Settings className="w-6 h-6" />
             <h1 className="text-lg font-medium">系统配置</h1>
           </div>
+          <Button
+            onClick={handleBackup}
+            disabled={backing}
+            className="bg-white text-blue-600 hover:bg-blue-50 mr-2"
+          >
+            <Download className="w-4 h-4 mr-2" />
+            {backing ? "备份中..." : "备份数据"}
+          </Button>
           <Button
             onClick={handleSave}
             disabled={saving}
