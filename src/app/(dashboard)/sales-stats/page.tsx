@@ -70,6 +70,20 @@ export default function SalesStatsPage() {
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [selectAll, setSelectAll] = useState(false);
   const { config } = useConfig();
+  const [checked, setChecked] = useState(false);
+  const [verifiedGroups, setVerifiedGroups] = useState<Set<string>>(new Set());
+
+  const toggleVerified = (key: string) => {
+    setVerifiedGroups((prev) => {
+      const newSet = new Set(prev);
+      if (newSet.has(key)) {
+        newSet.delete(key);
+      } else {
+        newSet.add(key);
+      }
+      return newSet;
+    });
+  };
 
   const getGroupKey = (date: string, platform: string) => `${date}|${platform}`;
 
@@ -264,9 +278,21 @@ export default function SalesStatsPage() {
             <div className="text-sm text-gray-500">本月销量</div>
             <div className="text-2xl font-bold">{statistics.totalQuantity}</div>
           </div>
-          <div className="bg-white rounded-lg shadow p-4">
+          <div className="bg-white rounded-lg shadow p-4 border border-gray-200">
             <div className="text-sm text-gray-500">本月销售额</div>
-            <div className="text-2xl font-bold">¥{statistics.totalRevenue.toFixed(2)}</div>
+            <div className="flex items-center gap-2">
+              <div className="text-2xl font-bold">¥{statistics.totalRevenue.toFixed(2)}</div>
+              <button
+                onClick={() => setChecked(!checked)}
+                className={`px-3 py-1 rounded text-sm font-medium transition-colors ${
+                  checked
+                    ? 'bg-green-500 text-white'
+                    : 'bg-gray-200 text-gray-700 hover:bg-gray-300'
+                }`}
+              >
+                {checked ? '已核对' : '未核对'}
+              </button>
+            </div>
           </div>
         </div>
 
@@ -276,7 +302,7 @@ export default function SalesStatsPage() {
             <div className="flex-1 min-w-[200px]">
               <div className="text-sm text-gray-500 mb-1">平台</div>
               <select
-                className="w-full border rounded px-3 py-2"
+                className="w-full border-2 border-gray-300 rounded px-3 py-2 bg-white focus:border-blue-500 focus:outline-none"
                 value={filters.platform}
                 onChange={(e) => setFilters((f) => ({ ...f, platform: e.target.value }))}
               >
@@ -385,7 +411,19 @@ export default function SalesStatsPage() {
                           合计：{group.items.length} 个型号 | 数量：{group.totalQuantity} | 销售额：¥{group.totalRevenue.toFixed(2)}
                         </span>
                       </TableCell>
-                      <TableCell colSpan={3}></TableCell>
+                      <TableCell className="border border-gray-300">
+                        <button
+                          onClick={() => toggleVerified(group.key)}
+                          className={`px-2 py-1 rounded text-xs font-medium ${
+                            verifiedGroups.has(group.key)
+                              ? 'bg-green-500 text-white'
+                              : 'bg-gray-200 text-gray-600 hover:bg-gray-300'
+                          }`}
+                        >
+                          {verifiedGroups.has(group.key) ? '已核对' : '未核对'}
+                        </button>
+                      </TableCell>
+                      <TableCell colSpan={2}></TableCell>
                     </TableRow>
                     {/* Detail Rows */}
                     {expandedGroups.has(group.key) &&
