@@ -121,9 +121,21 @@ export async function GET(request: NextRequest) {
 
     const groupedData = Array.from(groupedMap.values());
     
-    // Calculate overall statistics
-    const totalQuantity = statList.reduce((sum, s) => sum + (parseFloat(s.quantity || "0") || 0), 0);
-    const totalRevenue = statList.reduce((sum, s) => sum + (parseFloat(s.total_price || "0") || 0), 0);
+    // Calculate overall statistics - only count models containing "双键盘"
+    const totalQuantity = statList.reduce((sum, s) => {
+      const modelName = s.model || "";
+      if (modelName.includes("双键盘")) {
+        return sum + (parseFloat(s.quantity || "0") || 0);
+      }
+      return sum;
+    }, 0);
+    const totalRevenue = statList.reduce((sum, s) => {
+      const modelName = s.model || "";
+      if (modelName.includes("双键盘")) {
+        return sum + (parseFloat(s.total_price || "0") || 0);
+      }
+      return sum;
+    }, 0);
 
     return NextResponse.json({
       success: true,
@@ -138,9 +150,21 @@ export async function GET(request: NextRequest) {
     });
   }
 
-  // 计算统计数据
-  const totalQuantity = statList.reduce((sum, s) => sum + (parseFloat(s.quantity || "0") || 0), 0);
-  const totalRevenue = statList.reduce((sum, s) => sum + (parseFloat(s.total_price || "0") || 0), 0);
+  // 计算统计数据 - 只统计包含"双键盘"的型号
+  const totalQuantity = statList.reduce((sum, s) => {
+    const modelName = s.model || "";
+    if (modelName.includes("双键盘")) {
+      return sum + (parseFloat(s.quantity || "0") || 0);
+    }
+    return sum;
+  }, 0);
+  const totalRevenue = statList.reduce((sum, s) => {
+    const modelName = s.model || "";
+    if (modelName.includes("双键盘")) {
+      return sum + (parseFloat(s.total_price || "0") || 0);
+    }
+    return sum;
+  }, 0);
 
   return NextResponse.json({
     success: true,
