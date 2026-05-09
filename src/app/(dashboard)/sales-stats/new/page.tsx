@@ -64,6 +64,7 @@ export default function SalesStatsNewPage() {
   const { config, loading } = useConfig();
   const [saving, setSaving] = useState(false);
   const [showModelPicker, setShowModelPicker] = useState(false);
+  const [showWarehousePicker, setShowWarehousePicker] = useState(false);
   const [currentEditingId, setCurrentEditingId] = useState<string | null>(null);
   const [formData, setFormData] = useState<FormData>({
     date: new Date().toISOString().split('T')[0],
@@ -419,21 +420,26 @@ export default function SalesStatsNewPage() {
                         />
                       </td>
                       <td className="px-4 py-2 border border-gray-200">
-                        <Select
-                          value={item.warehouse}
-                          onValueChange={(value) => updateDetail(item.id, 'warehouse', value)}
-                        >
-                          <SelectTrigger className="w-full">
-                            <SelectValue placeholder="选择仓库" />
-                          </SelectTrigger>
-                          <SelectContent>
-                            {warehouseOptions.map((wh) => (
-                              <SelectItem key={wh} value={wh}>
-                                {wh}
-                              </SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
+                        <div className="flex items-center gap-1">
+                          <Input
+                            value={item.warehouse}
+                            onChange={(e) => updateDetail(item.id, 'warehouse', e.target.value)}
+                            className="flex-1"
+                            placeholder="输入仓库"
+                          />
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="icon"
+                            className="h-8 w-8 shrink-0"
+                            onClick={() => {
+                              setCurrentEditingId(item.id);
+                              setShowWarehousePicker(true);
+                            }}
+                          >
+                            <ListFilter className="h-3.5 w-3.5" />
+                          </Button>
+                        </div>
                       </td>
                       <td className="px-4 py-2 border border-gray-200">
                         <Input
@@ -511,6 +517,40 @@ export default function SalesStatsNewPage() {
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setShowModelPicker(false)}>
+              关闭
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* 仓库选择对话框 */}
+      <Dialog open={showWarehousePicker} onOpenChange={setShowWarehousePicker}>
+        <DialogContent className="max-w-sm">
+          <DialogHeader>
+            <DialogTitle>选择仓库</DialogTitle>
+          </DialogHeader>
+          <div className="py-4">
+            <div className="grid grid-cols-2 gap-2 px-2">
+              {warehouseOptions.map((wh) => (
+                <Button
+                  key={wh}
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    if (currentEditingId) {
+                      updateDetail(currentEditingId, 'warehouse', wh);
+                    }
+                    setShowWarehousePicker(false);
+                  }}
+                  className="justify-start text-left"
+                >
+                  {wh}
+                </Button>
+              ))}
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShowWarehousePicker(false)}>
               关闭
             </Button>
           </DialogFooter>
