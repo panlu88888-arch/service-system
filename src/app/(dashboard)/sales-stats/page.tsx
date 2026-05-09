@@ -13,7 +13,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
-import { Plus, Trash2, Edit2, Search, ChevronDown, ChevronRight, Upload, Download } from "lucide-react";
+import { Plus, Trash2, Edit2, ChevronDown, ChevronRight, Upload, Download } from "lucide-react";
 import { CopyableCell } from "@/components/ui/copyable-cell";
 import { ModelCell } from "@/components/ui/model-cell";
 import { useConfig } from "@/contexts/config-context";
@@ -58,7 +58,7 @@ export default function SalesStatsPage() {
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
   const [totalPages, setTotalPages] = useState(1);
-  const [search, setSearch] = useState("");
+
   const [filters, setFilters] = useState({
     platform: "",
     model: "",
@@ -97,7 +97,6 @@ export default function SalesStatsPage() {
       const params = new URLSearchParams();
       params.append("page", String(page));
       params.append("pageSize", String(pageSize));
-      if (search) params.append("search", search);
       if (filters.platform) params.append("platform", filters.platform);
       if (filters.model) params.append("model", filters.model);
       if (filters.startDate) params.append("startDate", filters.startDate);
@@ -141,7 +140,7 @@ export default function SalesStatsPage() {
     } catch (error) {
       console.error("Failed to fetch sales stats:", error);
     }
-  }, [page, pageSize, search, filters]);
+  }, [page, pageSize, filters]);
 
   useEffect(() => {
     fetchStats();
@@ -266,7 +265,6 @@ export default function SalesStatsPage() {
     if (filters.model) params.append("model", filters.model);
     if (filters.startDate) params.append("startDate", filters.startDate);
     if (filters.endDate) params.append("endDate", filters.endDate);
-    if (search) params.append("search", search);
     window.open(`/api/sales-stats/export?${params.toString()}`, "_blank");
   };
 
@@ -354,15 +352,7 @@ export default function SalesStatsPage() {
         </div>
 
         {/* Statistics Cards */}
-        <div className="grid grid-cols-4 gap-4 mb-6">
-          <div className="bg-white rounded-lg shadow p-4">
-            <div className="text-sm text-gray-500">总记录数</div>
-            <div className="text-2xl font-bold">{statistics.total}</div>
-          </div>
-          <div className="bg-white rounded-lg shadow p-4">
-            <div className="text-sm text-gray-500">本月新增</div>
-            <div className="text-2xl font-bold">{statistics.thisMonth}</div>
-          </div>
+        <div className="grid grid-cols-2 gap-4 mb-6">
           <div className="bg-white rounded-lg shadow p-4">
             <div className="text-sm text-gray-500">本月销量</div>
             <div className="text-2xl font-bold">{statistics.totalQuantity}</div>
@@ -420,18 +410,7 @@ export default function SalesStatsPage() {
                 <Button variant="outline" size="sm" onClick={setThisMonth}>本月</Button>
               </div>
             </div>
-            <div className="flex-1 min-w-[200px]">
-              <div className="text-sm text-gray-500 mb-1">搜索</div>
-              <div className="relative">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
-                <Input
-                  className="pl-9"
-                  placeholder="搜索型号、备注..."
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                />
-              </div>
-            </div>
+
           </div>
         </div>
 
