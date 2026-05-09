@@ -602,7 +602,7 @@ export default function ReplacePage() {
                       <input type="checkbox" checked={selectedRows.has(order.id)} onChange={() => handleSelectRow(order.id)} className="rounded" />
                     </TableCell>
                     <TableCell>{order.platform}</TableCell>
-                    <TableCell className="font-mono text-sm min-w-[300px]"><CopyableCell value={order.orderNo} /></TableCell>
+                    <TableCell className="font-mono text-sm whitespace-nowrap">{order.orderNo}</TableCell>
                     <TableCell><CopyableCell value={order.customerName} /></TableCell>
                     <TableCell><CopyableCell value={order.phone} /></TableCell>
                     <TableCell className="max-w-[150px] truncate">
