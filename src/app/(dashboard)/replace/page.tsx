@@ -121,6 +121,9 @@ export default function ReplacePage() {
   const [activeTab, setActiveTab] = useState("orders");
   const [timeRange, setTimeRange] = useState("thisMonth");
   const [showDatePickers, setShowDatePickers] = useState(false);
+  const [batchSetDialogOpen, setBatchSetDialogOpen] = useState(false);
+  const [batchSetDeliveryDate, setBatchSetDeliveryDate] = useState("");
+  const [batchSetting, setBatchSetting] = useState(false);
 
   // 将 config.afterSalesReasons 转换为 ReasonSelect 需要的格式
   const reasonOptions = config?.afterSalesReasons?.map(item => ({
@@ -347,6 +350,41 @@ export default function ReplacePage() {
       }
     } finally {
       setBatchDeleting(false);
+    }
+  };
+
+  // 批量设置出库日期
+  const handleBatchSetDeliveryDate = async () => {
+    if (selectedRows.size === 0) return;
+    if (!batchSetDeliveryDate) {
+      alert("请选择出库日期");
+      return;
+    }
+    if (!confirm(`确定要为选中的 ${selectedRows.size} 条订单设置出库日期为 ${batchSetDeliveryDate} 吗？`)) return;
+
+    setBatchSetting(true);
+    try {
+      const ids = Array.from(selectedRows);
+      const res = await fetch("/api/replace/batch-update", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ids, delivery_date: batchSetDeliveryDate }),
+      });
+      const data = await res.json();
+
+      if (data.success) {
+        setSelectedRows(new Set());
+        setBatchSetDialogOpen(false);
+        setBatchSetDeliveryDate("");
+        alert(data.message || `成功更新 ${ids.length} 条订单的出库日期`);
+        fetchOrders();
+      } else {
+        alert(data.error || "批量设置失败");
+      }
+    } catch (error) {
+      alert("批量设置失败，请重试");
+    } finally {
+      setBatchSetting(false);
     }
   };
 
@@ -620,16 +658,27 @@ export default function ReplacePage() {
                 清除筛选
               </Button>
               {selectedRows.size > 0 && (
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={handleBatchDelete}
-                  disabled={batchDeleting}
-                  className="text-red-600 hover:text-red-700 hover:bg-red-50 ml-2"
-                >
-                  <Trash2 className="w-4 h-4 mr-1" />
-                  {batchDeleting ? "删除中..." : `批量删除(${selectedRows.size})`}
-                </Button>
+                <>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => setBatchSetDialogOpen(true)}
+                    className="text-blue-600 hover:text-blue-700 hover:bg-blue-50 ml-2"
+                  >
+                    <span className="mr-1">设置出库日期</span>
+                    ({selectedRows.size})
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={handleBatchDelete}
+                    disabled={batchDeleting}
+                    className="text-red-600 hover:text-red-700 hover:bg-red-50 ml-2"
+                  >
+                    <Trash2 className="w-4 h-4 mr-1" />
+                    {batchDeleting ? "删除中..." : `批量删除(${selectedRows.size})`}
+                  </Button>
+                </>
               )}
           </div>
         </div>
@@ -864,6 +913,39 @@ export default function ReplacePage() {
               </div>
             )}
           </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* 批量设置出库日期对话框 */}
+      <Dialog open={batchSetDialogOpen} onOpenChange={setBatchSetDialogOpen}>
+        <DialogContent className="max-w-sm">
+          <DialogHeader>
+            <DialogTitle>批量设置出库日期</DialogTitle>
+            <DialogDescription>
+              将为选中的 {selectedRows.size} 条订单设置出库日期
+            </DialogDescription>
+          </DialogHeader>
+          
+          <div className="space-y-4 py-4">
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">出库日期</label>
+              <input
+                type="date"
+                value={batchSetDeliveryDate}
+                onChange={(e) => setBatchSetDeliveryDate(e.target.value)}
+                className="w-full border border-gray-300 rounded px-3 py-2"
+              />
+            </div>
+          </div>
+
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setBatchSetDialogOpen(false)} disabled={batchSetting}>
+              取消
+            </Button>
+            <Button onClick={handleBatchSetDeliveryDate} disabled={batchSetting || !batchSetDeliveryDate}>
+              {batchSetting ? "设置中..." : "确定"}
+            </Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
     </div>
