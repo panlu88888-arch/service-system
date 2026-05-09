@@ -13,7 +13,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
-import { Plus, Trash2, Edit2, Search, ChevronDown, ChevronRight } from "lucide-react";
+import { Plus, Trash2, Edit2, Search, ChevronDown, ChevronRight, Upload, Download } from "lucide-react";
 import { CopyableCell } from "@/components/ui/copyable-cell";
 import { useConfig } from "@/contexts/config-context";
 
@@ -72,6 +72,10 @@ export default function SalesStatsPage() {
   const { config } = useConfig();
   const [checked, setChecked] = useState(false);
   const [verifiedGroups, setVerifiedGroups] = useState<Set<string>>(new Set());
+  const [showImportDialog, setShowImportDialog] = useState(false);
+  const [importFile, setImportFile] = useState<File | null>(null);
+  const [importing, setImporting] = useState(false);
+  const [importResult, setImportResult] = useState<{ success: boolean; message: string } | null>(null);
 
   const toggleVerified = (key: string) => {
     setVerifiedGroups((prev) => {
@@ -249,6 +253,73 @@ export default function SalesStatsPage() {
     setFilters((prev) => ({ ...prev, startDate: range.start, endDate: range.end }));
   };
 
+  // 下载导入模板
+  const downloadTemplate = () => {
+    window.open("/api/sales-stats/template", "_blank");
+  };
+
+  // 处理文件选择
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      const validTypes = [
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        "application/vnd.ms-excel",
+        "text/csv"
+      ];
+      if (!validTypes.includes(file.type) && !file.name.endsWith(".xlsx") && !file.name.endsWith(".xls") && !file.name.endsWith(".csv")) {
+        alert("请上传 Excel 或 CSV 文件");
+        return;
+      }
+      setImportFile(file);
+      setImportResult(null);
+    }
+  };
+
+  // 执行导入
+  const handleImport = async () => {
+    if (!importFile) {
+      alert("请选择要导入的文件");
+      return;
+    }
+
+    setImporting(true);
+    setImportResult(null);
+
+    try {
+      const formData = new FormData();
+      formData.append("file", importFile);
+
+      const res = await fetch("/api/sales-stats/import", {
+        method: "POST",
+        body: formData,
+      });
+
+      const data = await res.json();
+
+      if (res.ok && data.success) {
+        setImportResult({
+          success: true,
+          message: `成功导入 ${data.imported} 条记录`,
+        });
+        setImportFile(null);
+        fetchStats();
+      } else {
+        setImportResult({
+          success: false,
+          message: data.error || "导入失败",
+        });
+      }
+    } catch (error) {
+      setImportResult({
+        success: false,
+        message: "导入失败：" + String(error),
+      });
+    } finally {
+      setImporting(false);
+    }
+  };
+
   const platforms = config?.platforms || [];
 
   return (
@@ -258,6 +329,9 @@ export default function SalesStatsPage() {
         <div className="flex items-center justify-between mb-6">
           <h1 className="text-2xl font-bold text-gray-900">销售订单统计</h1>
           <div className="flex gap-2">
+            <Button variant="outline" onClick={() => setShowImportDialog(true)}>
+              <Upload className="w-4 h-4 mr-1" /> 批量导入
+            </Button>
             <Button onClick={() => router.push("/sales-stats/new")}>
               <Plus className="w-4 h-4 mr-1" /> 新增记录
             </Button>
@@ -665,6 +739,73 @@ export default function SalesStatsPage() {
           <DialogFooter className="mt-4">
             <Button variant="outline" onClick={() => setEditItem(null)}>取消</Button>
             <Button onClick={handleEditSave} className="bg-blue-600 hover:bg-blue-700">保存</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* 导入对话框 */}
+      <Dialog open={showImportDialog} onOpenChange={setShowImportDialog}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>批量导入销售订单</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4 py-4">
+            {/* 下载模板 */}
+            <div className="flex justify-end">
+              <Button variant="ghost" size="sm" onClick={downloadTemplate}>
+                <Download className="w-4 h-4 mr-1" /> 下载导入模板
+              </Button>
+            </div>
+            
+            {/* 上传区域 */}
+            <div className="border-2 border-dashed border-gray-300 rounded-lg p-6 text-center hover:border-gray-400 transition-colors">
+              <input
+                type="file"
+                id="import-file"
+                accept=".xlsx,.xls,.csv"
+                onChange={handleFileChange}
+                className="hidden"
+              />
+              <label htmlFor="import-file" className="cursor-pointer">
+                <Upload className="w-10 h-10 mx-auto text-gray-400 mb-2" />
+                {importFile ? (
+                  <div className="text-sm">
+                    <p className="text-blue-600 font-medium">{importFile.name}</p>
+                    <p className="text-gray-500">{(importFile.size / 1024).toFixed(2)} KB</p>
+                  </div>
+                ) : (
+                  <p className="text-gray-600">
+                    点击选择文件 或 拖拽文件到此处
+                  </p>
+                )}
+              </label>
+            </div>
+            
+            {/* 支持格式说明 */}
+            <p className="text-xs text-gray-500 text-center">
+              支持 .xlsx、.xls、.csv 格式
+            </p>
+            
+            {/* 导入结果 */}
+            {importResult && (
+              <div className={`p-3 rounded-lg text-sm ${importResult.success ? 'bg-green-50 text-green-700' : 'bg-red-50 text-red-700'}`}>
+                {importResult.message}
+              </div>
+            )}
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => { setShowImportDialog(false); setImportFile(null); setImportResult(null); }}>
+              取消
+            </Button>
+            <Button onClick={handleImport} disabled={!importFile || importing}>
+              {importing ? (
+                <>
+                  <span className="animate-spin mr-2">⏳</span> 导入中...
+                </>
+              ) : (
+                "开始导入"
+              )}
+            </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
