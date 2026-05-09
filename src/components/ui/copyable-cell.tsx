@@ -9,7 +9,7 @@ interface CopyableCellProps {
   maxLength?: number;
 }
 
-export function CopyableCell({ value, className = "", maxLength = 8 }: CopyableCellProps) {
+export function CopyableCell({ value, className = "", maxLength = 15 }: CopyableCellProps) {
   const [copied, setCopied] = useState(false);
   const [showTooltip, setShowTooltip] = useState(false);
   const [tooltipPos, setTooltipPos] = useState({ x: 0, y: 0 });
