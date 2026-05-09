@@ -512,6 +512,14 @@ export default function ReturnPage() {
     setSelectedRows(newSet);
   };
 
+  // CSV转义函数：处理包含逗号、引号或换行符的内容
+  const escapeCSV = (value: string): string => {
+    if (value.includes(",") || value.includes('"') || value.includes("\n") || value.includes("\r")) {
+      return `"${value.replace(/"/g, '""')}"`;
+    }
+    return value;
+  };
+
   const handleExport = () => {
     // 导出列名与表格列顺序一致
     const headers = ["退款日期", "平台", "订单编号", "客户姓名", "电话", "地址", "退款金额", "售后类型", "售后原因", "备注", "退回物流单号", "到仓日期", "型号", "副品", "客服备注", "SN码", "退款状态"];
@@ -533,7 +541,7 @@ export default function ReturnPage() {
       order.customerServiceNote || "",
       order.snCode || "",
       order.refundStatus || "",
-    ]);
+    ].map(cell => escapeCSV(cell)));
 
     const csvContent = [headers.join(","), ...rows.map(row => row.join(","))].join("\n");
     const blob = new Blob(["\ufeff" + csvContent], { type: "text/csv;charset=utf-8;" });
