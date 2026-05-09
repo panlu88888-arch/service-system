@@ -129,24 +129,33 @@ export async function POST(request: NextRequest) {
         continue;
       }
       
-      let quantity = parseNumber(row[quantityIdx] || "");
-      let avgPrice = parseNumber(row[avgPriceIdx] || "");
-      let totalPrice = parseNumber(row[totalPriceIdx] || "");
+      let quantity = parseNumber(row[quantityIdx] || "") || 0;
+      let avgPrice = parseNumber(row[avgPriceIdx] || "") || "";
+      let totalPrice = parseNumber(row[totalPriceIdx] || "") || "";
       
       // 自动计算
       if (!totalPrice && quantity && avgPrice) {
-        totalPrice = calculateTotal(quantity, avgPrice);
+        totalPrice = calculateTotal(String(quantity), String(avgPrice));
       } else if (!avgPrice && quantity && totalPrice) {
-        avgPrice = (Number(totalPrice) / Number(quantity)).toFixed(2);
+        avgPrice = (Number(totalPrice) / Number(quantity)).toFixed(4);
+      } else if (!totalPrice && !avgPrice) {
+        // 均价和总价都为0时，默认填0
+        totalPrice = "0";
+        avgPrice = "0.0000";
+      }
+      
+      // 确保均价保留4位小数
+      if (avgPrice && !avgPrice.toString().includes(".")) {
+        avgPrice = Number(avgPrice).toFixed(4);
       }
       
       stats.push({
         date,
         platform,
         model,
-        quantity,
-        avg_price: avgPrice,
-        total_price: totalPrice,
+        quantity: String(quantity),
+        avg_price: String(avgPrice),
+        total_price: String(totalPrice),
         warehouse: String(row[warehouseIdx] || "").trim(),
         customer_service_note: String(row[noteIdx] || "").trim(),
         recorder: String(row[recorderIdx] || "").trim(),
