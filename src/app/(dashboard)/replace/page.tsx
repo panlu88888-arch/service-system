@@ -572,7 +572,7 @@ export default function ReplacePage() {
                   <input type="checkbox" checked={orders.length > 0 && selectedRows.size === orders.length} onChange={handleSelectAll} className="rounded" />
                 </TableHead>
                 <TableHead>平台</TableHead>
-                <TableHead>订单编号</TableHead>
+                <TableHead className="w-[320px]">订单编号</TableHead>
                 <TableHead>姓名</TableHead>
                 <TableHead>电话</TableHead>
                 <TableHead>地址</TableHead>
@@ -602,7 +602,7 @@ export default function ReplacePage() {
                       <input type="checkbox" checked={selectedRows.has(order.id)} onChange={() => handleSelectRow(order.id)} className="rounded" />
                     </TableCell>
                     <TableCell>{order.platform}</TableCell>
-                    <TableCell className="font-mono text-sm whitespace-nowrap">{order.orderNo}</TableCell>
+                    <TableCell className="w-[320px] font-mono text-sm">{order.orderNo}</TableCell>
                     <TableCell><CopyableCell value={order.customerName} /></TableCell>
                     <TableCell><CopyableCell value={order.phone} /></TableCell>
                     <TableCell className="max-w-[150px] truncate">
