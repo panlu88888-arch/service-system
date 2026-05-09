@@ -1163,8 +1163,11 @@ function ReturnOrderDialog({ open, onOpenChange, order, onSuccess, initialData }
   initialData?: ReturnOrderFormData;
 }) {
   const { config } = useConfig();
+  const today = new Date().toISOString().split("T")[0];
   const [formData, setFormData] = useState<Record<string, string>>({
-    date: new Date().toISOString().split("T")[0],
+    date: today,
+    refundDate: today,
+    arrivalDate: today,
     refundStatus: "待处理",
   });
   const [saving, setSaving] = useState(false);
@@ -1254,7 +1257,8 @@ function ReturnOrderDialog({ open, onOpenChange, order, onSuccess, initialData }
       });
     } else if (open) {
       // 新增模式（仅在对话框打开时重置）
-      setFormData({ date: new Date().toISOString().split("T")[0], refundStatus: "待处理" });
+      const today = new Date().toISOString().split("T")[0];
+      setFormData({ date: today, refundDate: today, arrivalDate: today, refundStatus: "待处理" });
     }
   }, [order, initialData, open]);
 
