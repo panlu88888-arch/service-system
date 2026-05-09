@@ -14,7 +14,7 @@ export async function GET(request: NextRequest) {
 
   let query = supabase
     .from("users")
-    .select("id, username, display_name, email, is_active, created_at, updated_at")
+    .select("id, username, display_name, email, role, is_active, created_at, updated_at")
     .order("created_at", { ascending: false });
 
   if (search) {
