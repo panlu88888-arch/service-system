@@ -354,6 +354,9 @@ export async function deleteRecords(
       case "users":
         store = usersStore;
         break;
+      case "roles":
+        store = rolesStore;
+        break;
       case "after_sales_orders":
         store = afterSalesOrdersStore;
         break;
