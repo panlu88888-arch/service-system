@@ -364,7 +364,7 @@ export default function ReplacePage() {
   }, [currentPage]);
 
   return (
-    <div className="bg-gray-50">
+    <div className="bg-gray-50 min-h-[calc(100vh-64px)]">
       {/* Header */}
       <div className="bg-blue-600 text-white px-5 py-4">
         <div className="flex items-center justify-between">
