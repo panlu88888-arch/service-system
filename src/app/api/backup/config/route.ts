@@ -13,8 +13,8 @@ export async function GET() {
   try {
     const { data, error } = await supabase
       .from("system_config")
-      .select("value")
-      .eq("key", "backup_config")
+      .select("config_value")
+      .eq("config_key", "backup_config")
       .single();
 
     if (error || !data) {
@@ -32,7 +32,7 @@ export async function GET() {
 
     return NextResponse.json({ 
       success: true, 
-      config: JSON.parse(data.value) 
+      config: JSON.parse(data.config_value) 
     });
   } catch (error) {
     console.error("[Backup Config] Error:", error);
@@ -68,17 +68,43 @@ export async function POST(request: NextRequest) {
       updatedAt: new Date().toISOString(),
     };
 
-    // 保存到system_config
-    const { error } = await supabase
+    // 先查询是否存在
+    const { data: existing, error: queryError } = await supabase
       .from("system_config")
-      .upsert({ 
-        key: "backup_config", 
-        value: JSON.stringify(config),
-        updated_at: new Date().toISOString(),
-      }, { onConflict: "key" });
+      .select("id")
+      .eq("config_key", "backup_config")
+      .single();
 
-    if (error) {
-      console.error("[Backup Config] Save error:", error);
+    if (queryError && queryError.code !== "PGRST116") {
+      // PGRST116 是 "no rows returned" 错误，这是正常的
+      console.error("[Backup Config] Query error:", queryError);
+      return NextResponse.json({ 
+        success: false, 
+        message: "Failed to query config" 
+      }, { status: 500 });
+    }
+
+    let result;
+    if (existing) {
+      // 更新现有记录
+      result = await supabase
+        .from("system_config")
+        .update({ 
+          config_value: JSON.stringify(config),
+        })
+        .eq("id", existing.id);
+    } else {
+      // 插入新记录
+      result = await supabase
+        .from("system_config")
+        .insert({ 
+          config_key: "backup_config", 
+          config_value: JSON.stringify(config),
+        });
+    }
+
+    if (result?.error) {
+      console.error("[Backup Config] Save error:", result.error);
       return NextResponse.json({ 
         success: false, 
         message: "Failed to save config" 
