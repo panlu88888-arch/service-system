@@ -102,7 +102,7 @@ export async function GET() {
     status: 200,
     headers: {
       "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-      "Content-Disposition": "attachment; filename=销售订单统计导入模板.xlsx",
+      "Content-Disposition": "attachment; filename=sales_stats_import_template.xlsx; filename*=UTF-8''sales_stats_import_template.xlsx",
     },
   });
 }
