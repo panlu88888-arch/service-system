@@ -91,7 +91,7 @@ export default function DashboardIndex() {
   const completedTasks = tasks.filter((t) => t.isCompleted);
 
   return (
-    <div className="min-h-screen bg-gray-50">
+    <div className="h-full bg-gray-50">
       {/* Header */}
       <div className="bg-[#1E3A5F] text-white px-6 py-4">
         <div className="flex items-center justify-between">
