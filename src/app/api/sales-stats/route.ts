@@ -97,30 +97,41 @@ export async function POST(request: NextRequest) {
 
   const body = await request.json();
 
-  const newStat: Record<string, unknown> = {
-    id: uuidv4(),
-    date: body.date || null,
-    platform: body.platform || null,
-    model: body.model || null,
-    quantity: body.quantity || null,
-    avg_price: body.avg_price || null,
-    total_price: body.total_price || null,
-    warehouse: body.warehouse || null,
-    customer_service_note: body.customer_service_note || null,
-    recorder: body.recorder || null,
-    user_id: body.user_id || null,
-    created_at: new Date().toISOString(),
-    updated_at: new Date().toISOString(),
-  };
+  // Support both single record and batch insert
+  const records = Array.isArray(body.details) 
+    ? body.details  // Batch insert from new page
+    : [body];       // Single record
+
+  const statsToInsert = records
+    .filter((r: Record<string, unknown>) => r.model || r.quantity || r.total_price)
+    .map((r: Record<string, unknown>) => ({
+      id: uuidv4(),
+      date: body.date || r.date || null,
+      platform: body.platform || r.platform || null,
+      model: r.model || null,
+      quantity: r.quantity != null ? String(r.quantity) : null,
+      avg_price: r.avg_price || r.unitPrice ? String(r.avg_price || r.unitPrice) : null,
+      total_price: r.total_price || String(r.totalPrice) || null,
+      warehouse: r.warehouse || null,
+      customer_service_note: r.customer_service_note || r.note || null,
+      recorder: r.recorder || body.recorder || null,
+      user_id: r.user_id || body.user_id || null,
+      created_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+    }));
+
+  if (statsToInsert.length === 0) {
+    return NextResponse.json({ success: false, error: "没有有效数据需要保存" }, { status: 400 });
+  }
 
   const { error } = await supabase
     .from("sales_stats")
-    .insert(newStat);
+    .insert(statsToInsert);
 
   if (error) {
     console.error("Insert error:", error);
     return NextResponse.json({ success: false, error: error.message }, { status: 500 });
   }
 
-  return NextResponse.json({ success: true, message: "记录添加成功" });
+  return NextResponse.json({ success: true, message: `成功添加 ${statsToInsert.length} 条记录` });
 }

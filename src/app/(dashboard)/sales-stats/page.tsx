@@ -444,9 +444,9 @@ export default function SalesStatsPage() {
                 <TableHead className="whitespace-nowrap">日期</TableHead>
                 <TableHead className="whitespace-nowrap">平台</TableHead>
                 <TableHead className="whitespace-nowrap">型号</TableHead>
-                <TableHead className="whitespace-nowrap text-right">数量</TableHead>
-                <TableHead className="whitespace-nowrap text-right">均价</TableHead>
-                <TableHead className="whitespace-nowrap text-right">总价</TableHead>
+                <TableHead className="whitespace-nowrap w-20">数量</TableHead>
+                <TableHead className="whitespace-nowrap w-24">均价</TableHead>
+                <TableHead className="whitespace-nowrap w-28">总价</TableHead>
                 <TableHead className="whitespace-nowrap">仓库</TableHead>
                 <TableHead className="whitespace-nowrap">客服备注</TableHead>
                 <TableHead className="whitespace-nowrap">录入员</TableHead>
