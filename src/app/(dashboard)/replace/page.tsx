@@ -4,7 +4,7 @@ import { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { Search, Trash2, Edit2, ChevronLeft, ChevronRight, Plus, Download, Upload, ArrowDownFromLine, ArrowUpFromLine, Sparkles, TableIcon, BarChart3, ScanLine, Clipboard, X, Image as ImageIcon } from "lucide-react";
+import { Search, Trash2, Edit2, ChevronLeft, ChevronRight, Plus, Download, Upload, ArrowDownFromLine, ArrowUpFromLine, Sparkles, TableIcon, BarChart3, ScanLine, Clipboard, X, Image as ImageIcon, FileText } from "lucide-react";
 import {
   Table,
   TableBody,
@@ -20,6 +20,7 @@ import {
   DialogContent,
   DialogHeader,
   DialogTitle,
+  DialogDescription,
 } from "@/components/ui/dialog";
 import { ImportFromAfterSalesDialog } from "@/components/ui/import-from-after-sales-dialog";
 import { TruncatedCell } from "@/components/ui/truncated-cell";
@@ -105,8 +106,18 @@ export default function ReplacePage() {
   const [batchDeleting, setBatchDeleting] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const importFileInputRef = useRef<HTMLInputElement>(null);
+  const supplementFileInputRef = useRef<HTMLInputElement>(null);
   const [importDialogOpen, setImportDialogOpen] = useState(false);
   const [importData, setImportData] = useState<Record<string, string> | null>(null);
+  const [supplementDialogOpen, setSupplementDialogOpen] = useState(false);
+  const [supplementing, setSupplementing] = useState(false);
+  const [supplementResult, setSupplementResult] = useState<{
+    updateCount: number;
+    successCount: number;
+    skipCount: number;
+    successList: { orderNo: string; message: string }[];
+    errorList: { orderNo: string; message: string }[];
+  } | null>(null);
   const [activeTab, setActiveTab] = useState("orders");
   const [timeRange, setTimeRange] = useState("thisMonth");
   const [showDatePickers, setShowDatePickers] = useState(false);
@@ -169,6 +180,44 @@ export default function ReplacePage() {
       setImporting(false);
       if (fileInputRef.current) {
         fileInputRef.current.value = "";
+      }
+    }
+  };
+
+  // 批量补充处理
+  const handleSupplement = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    if (file.size > 10 * 1024 * 1024) {
+      alert("文件大小不能超过10MB");
+      if (supplementFileInputRef.current) supplementFileInputRef.current.value = "";
+      return;
+    }
+
+    setSupplementing(true);
+    setSupplementResult(null);
+    const formData = new FormData();
+    formData.append("file", file);
+
+    try {
+      const res = await fetch("/api/replace/supplement", {
+        method: "POST",
+        body: formData,
+      });
+      const data = await res.json();
+      if (data.success) {
+        setSupplementResult(data.data);
+        fetchOrders();
+      } else {
+        alert(data.error || "批量补充失败");
+      }
+    } catch (error) {
+      alert("批量补充失败，请检查文件格式");
+    } finally {
+      setSupplementing(false);
+      if (supplementFileInputRef.current) {
+        supplementFileInputRef.current.value = "";
       }
     }
   };
@@ -412,6 +461,30 @@ export default function ReplacePage() {
               className="hidden"
               accept=".xlsx,.xls,.csv"
               onChange={handleImport}
+            />
+            <Button
+              variant="outline"
+              className="bg-white/20 border-white/30 text-white hover:bg-white/30"
+              onClick={() => {
+                setSupplementResult(null);
+                setSupplementDialogOpen(true);
+              }}
+              disabled={supplementing}
+            >
+              {supplementing ? (
+                <span className="mr-1">补充中...</span>
+              ) : (
+                <>
+                  <FileText className="w-4 h-4 mr-1" /> 批量补充
+                </>
+              )}
+            </Button>
+            <input
+              type="file"
+              ref={supplementFileInputRef}
+              className="hidden"
+              accept=".xlsx,.xls,.csv"
+              onChange={handleSupplement}
             />
             <Button
               variant="outline"
@@ -717,6 +790,82 @@ export default function ReplacePage() {
         onOpenChange={setImportDialogOpen}
         onImport={handleImportFromAfterSales}
       />
+      {/* 批量补充对话框 */}
+      <Dialog open={supplementDialogOpen} onOpenChange={setSupplementDialogOpen}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>批量补充寄出快递信息</DialogTitle>
+            <DialogDescription>
+              上传模板文件，为已有订单补充寄出快递单号和出库时间。
+              <br />
+              <span className="text-amber-600 font-medium">注意：只会更新现有订单，不会新增订单。</span>
+            </DialogDescription>
+          </DialogHeader>
+          
+          <div className="space-y-4 py-4">
+            <div className="flex items-center gap-4">
+              <Button
+                variant="outline"
+                onClick={() => supplementFileInputRef.current?.click()}
+                disabled={supplementing}
+                className="flex-1"
+              >
+                <Upload className="w-4 h-4 mr-2" />
+                {supplementing ? "处理中..." : "选择文件"}
+              </Button>
+              <input
+                type="file"
+                ref={supplementFileInputRef}
+                className="hidden"
+                accept=".xlsx,.xls,.csv"
+                onChange={handleSupplement}
+              />
+              <a
+                href="/补发订单批量补充模板.xlsx"
+                download
+                className="text-blue-600 hover:text-blue-800 text-sm flex items-center gap-1"
+              >
+                <FileText className="w-4 h-4" />
+                下载模板
+              </a>
+            </div>
+            
+            {/* 补充结果 */}
+            {supplementResult && (
+              <div className="space-y-3 border rounded-lg p-4 bg-gray-50">
+                <div className="flex gap-4 text-sm">
+                  <div className="text-green-600">
+                    <span className="font-medium">{supplementResult.updateCount}</span> 条已更新
+                  </div>
+                  <div className="text-gray-500">
+                    <span className="font-medium">{supplementResult.skipCount}</span> 条无需更新
+                  </div>
+                  <div className="text-red-500">
+                    <span className="font-medium">{supplementResult.errorList.length}</span> 条失败
+                  </div>
+                </div>
+                
+                {/* 失败列表 */}
+                {supplementResult.errorList.length > 0 && (
+                  <div className="text-sm">
+                    <div className="font-medium text-red-600 mb-1">失败列表：</div>
+                    <div className="max-h-32 overflow-y-auto text-red-500 text-xs space-y-1">
+                      {supplementResult.errorList.slice(0, 10).map((item, idx) => (
+                        <div key={idx}>
+                          <span className="font-mono">{item.orderNo}</span>: {item.message}
+                        </div>
+                      ))}
+                      {supplementResult.errorList.length > 10 && (
+                        <div className="text-gray-500">...还有 {supplementResult.errorList.length - 10} 条</div>
+                      )}
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
