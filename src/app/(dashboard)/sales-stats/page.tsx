@@ -59,11 +59,25 @@ export default function SalesStatsPage() {
   const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
   const [totalPages, setTotalPages] = useState(1);
 
-  const [filters, setFilters] = useState({
-    platform: "",
-    model: "",
-    startDate: "",
-    endDate: "",
+  // 获取当月第一天和最后一天
+  const getCurrentMonthRange = () => {
+    const now = new Date();
+    const firstDay = new Date(now.getFullYear(), now.getMonth(), 1);
+    const lastDay = new Date(now.getFullYear(), now.getMonth() + 1, 0);
+    return {
+      start: firstDay.toISOString().split('T')[0],
+      end: lastDay.toISOString().split('T')[0]
+    };
+  };
+
+  const [filters, setFilters] = useState(() => {
+    const month = getCurrentMonthRange();
+    return {
+      platform: "",
+      model: "",
+      startDate: month.start,
+      endDate: month.end,
+    };
   });
   const [editItem, setEditItem] = useState<SalesStat | null>(null);
   const [editForm, setEditForm] = useState<Partial<SalesStat>>({});
