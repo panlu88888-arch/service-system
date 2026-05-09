@@ -350,49 +350,12 @@ export default function SalesStatsNewPage() {
                         </Button>
                       </td>
                       <td className="px-4 py-2 border border-gray-200">
-                        {item.model === '__custom__' ? (
-                          <Input
-                            value=""
-                            onChange={(e) => updateDetail(item.id, 'model', e.target.value)}
-                            onBlur={(e) => {
-                              if (!e.target.value) {
-                                updateDetail(item.id, 'model', '');
-                              }
-                            }}
-                            placeholder="请输入自定义型号"
-                            className="w-full min-w-48"
-                            autoFocus
-                          />
-                        ) : (
-                          <Select
-                            value={item.model || ''}
-                            onValueChange={(value) => updateDetail(item.id, 'model', value)}
-                          >
-                            <SelectTrigger className="w-full min-w-48">
-                              <SelectValue placeholder="请选择型号" />
-                            </SelectTrigger>
-                            <SelectContent>
-                              {Object.keys(groupedModels).length > 0 ? (
-                                Object.entries(groupedModels).map(([category, models]) => (
-                                  <SelectGroup key={category}>
-                                    <SelectLabel className="text-blue-600 font-medium bg-blue-50 border border-blue-300 rounded px-2 py-1 mx-1 my-1 flex items-center gap-1">
-                                      <ChevronDownIcon className="w-3 h-3" />
-                                      {category}
-                                    </SelectLabel>
-                                    {models.map((model) => (
-                                      <SelectItem key={model} value={model} className="pl-8 text-gray-700">
-                                        <span className="mr-2">•</span>{model}
-                                      </SelectItem>
-                                    ))}
-                                  </SelectGroup>
-                                ))
-                              ) : (
-                                <SelectItem value="单键盘黑色">单键盘黑色</SelectItem>
-                              )}
-                              <SelectItem value="__custom__" className="text-blue-600 font-medium">+ 自定义型号</SelectItem>
-                            </SelectContent>
-                          </Select>
-                        )}
+                        <Input
+                          value={item.model || ''}
+                          onChange={(e) => updateDetail(item.id, 'model', e.target.value)}
+                          placeholder="直接输入型号"
+                          className="w-full min-w-48"
+                        />
                       </td>
                       <td className="px-4 py-2 border border-gray-200">
                         <Input
