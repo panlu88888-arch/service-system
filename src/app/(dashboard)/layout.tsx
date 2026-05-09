@@ -120,9 +120,9 @@ const navItems: NavItem[] = [
   };
 
   return (
-    <div className="min-h-screen flex bg-gray-50">
+    <div className="h-screen flex bg-gray-50 overflow-hidden">
       {/* Sidebar */}
-      <aside className={`${sidebarOpen ? "w-56" : "w-16"} bg-white border-r border-gray-200 transition-all duration-200 flex flex-col`}>
+      <aside className={`${sidebarOpen ? "w-56" : "w-16"} bg-white border-r border-gray-200 transition-all duration-200 flex flex-col flex-shrink-0`}>
         {/* Logo */}
         <div className="h-14 flex items-center justify-center border-b border-gray-200">
           <div className={`flex items-center ${sidebarOpen ? "gap-2" : "justify-center"}`}>
@@ -136,7 +136,7 @@ const navItems: NavItem[] = [
         </div>
 
         {/* Navigation */}
-        <nav className="flex-1 py-3 overflow-y-auto">
+        <nav className="flex-1 py-3 overflow-y-auto min-h-0">
           {[...navItems, ...systemMenu].map((item) => {
             const isActive = pathname === item.href;
             const hasChildren = item.children && item.children.length > 0;
@@ -228,16 +228,16 @@ const navItems: NavItem[] = [
       </aside>
 
       {/* Main Content */}
-      <main className="flex-1 flex flex-col min-w-0">
+      <main className="flex-1 flex flex-col min-w-0 overflow-hidden">
         {/* Page Header */}
-        <header className="h-16 bg-white border-b border-gray-200 flex items-center px-6">
+        <header className="h-14 bg-white border-b border-gray-200 flex items-center px-6 flex-shrink-0">
           <h2 className="text-lg font-semibold text-gray-800">
             {navItems.find((item) => pathname === item.href)?.label || "数据管理"}
           </h2>
         </header>
 
         {/* Page Content */}
-        <div className="flex-1 overflow-auto">
+        <div className="flex-1 overflow-auto min-h-0">
           {children}
         </div>
       </main>
