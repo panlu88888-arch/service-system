@@ -66,12 +66,21 @@ export default function SalesStatsNewPage() {
     // models 结构: { name: string, children: string[] }[]
     return configData.models.flatMap((cat) => {
       if (cat.children && cat.children.length > 0) {
-        // 有子分类的情况
-        return cat.children.map((child: string) => ({
-          label: child,
-          value: child,
-          category: cat.name,
-        }));
+        // 有子分类的情况：同时返回一级分类和子分类
+        return [
+          // 添加一级分类
+          {
+            label: cat.name,
+            value: cat.name,
+            category: cat.name,
+          },
+          // 添加子分类
+          ...cat.children.map((child: string) => ({
+            label: child,
+            value: child,
+            category: cat.name,
+          })),
+        ];
       } else {
         // 没有子分类的情况，型号就是分类名本身
         return [{
@@ -323,25 +332,41 @@ export default function SalesStatsNewPage() {
                         </Button>
                       </td>
                       <td className="px-4 py-2 border border-gray-200">
-                        <Select
-                          value={item.model}
-                          onValueChange={(value) => updateDetail(item.id, 'model', value)}
-                        >
-                          <SelectTrigger className="w-full min-w-48">
-                            <SelectValue placeholder="请选择型号" />
-                          </SelectTrigger>
-                          <SelectContent>
-                            {flatModels.length > 0 ? (
-                              flatModels.map((model) => (
-                                <SelectItem key={model.value} value={model.value}>
-                                  {model.value}
-                                </SelectItem>
-                              ))
-                            ) : (
-                              <SelectItem value="单键盘黑色">单键盘黑色</SelectItem>
-                            )}
-                          </SelectContent>
-                        </Select>
+                        {item.model === '__custom__' ? (
+                          <Input
+                            value=""
+                            onChange={(e) => updateDetail(item.id, 'model', e.target.value)}
+                            onBlur={(e) => {
+                              if (!e.target.value) {
+                                updateDetail(item.id, 'model', '');
+                              }
+                            }}
+                            placeholder="请输入自定义型号"
+                            className="w-full min-w-48"
+                            autoFocus
+                          />
+                        ) : (
+                          <Select
+                            value={item.model || ''}
+                            onValueChange={(value) => updateDetail(item.id, 'model', value)}
+                          >
+                            <SelectTrigger className="w-full min-w-48">
+                              <SelectValue placeholder="请选择型号" />
+                            </SelectTrigger>
+                            <SelectContent>
+                              {flatModels.length > 0 ? (
+                                flatModels.map((model) => (
+                                  <SelectItem key={model.value} value={model.value}>
+                                    {model.category !== model.value ? `[${model.category}] ${model.value}` : model.value}
+                                  </SelectItem>
+                                ))
+                              ) : (
+                                <SelectItem value="单键盘黑色">单键盘黑色</SelectItem>
+                              )}
+                              <SelectItem value="__custom__">+ 自定义型号</SelectItem>
+                            </SelectContent>
+                          </Select>
+                        )}
                       </td>
                       <td className="px-4 py-2 border border-gray-200">
                         <Input
