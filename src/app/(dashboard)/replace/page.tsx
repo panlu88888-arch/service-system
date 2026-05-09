@@ -21,6 +21,7 @@ import {
   DialogHeader,
   DialogTitle,
   DialogDescription,
+  DialogFooter,
 } from "@/components/ui/dialog";
 import { ImportFromAfterSalesDialog } from "@/components/ui/import-from-after-sales-dialog";
 import { TruncatedCell } from "@/components/ui/truncated-cell";
