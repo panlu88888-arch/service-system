@@ -158,3 +158,25 @@ export const todoTasks = pgTable("todo_tasks", {
 	index("todo_tasks_is_completed_idx").using("btree", table.isCompleted.asc().nullsLast().op("boolean_ops")),
 	index("todo_tasks_created_by_idx").using("btree", table.createdBy.asc().nullsLast().op("text_ops")),
 ]);
+
+// 销售订单统计表
+export const salesStats = pgTable("sales_stats", {
+	id: varchar({ length: 36 }).default(genUuid).primaryKey().notNull(),
+	date: varchar({ length: 20 }),           // 日期
+	platform: varchar({ length: 50 }),      // 平台
+	model: varchar({ length: 100 }),         // 型号
+	quantity: varchar({ length: 20 }),       // 数量
+	avgPrice: varchar("avg_price", { length: 20 }),  // 均价
+	totalPrice: varchar("total_price", { length: 20 }), // 总价
+	warehouse: varchar({ length: 50 }),      // 仓库
+	customerServiceNote: varchar("customer_service_note", { length: 1000 }), // 客服备注
+	recorder: varchar({ length: 50 }),     // 录入员
+	userId: varchar("user_id", { length: 36 }),
+	createdAt: timestamp("created_at", { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+	updatedAt: timestamp("updated_at", { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+}, (table) => [
+	index("sales_stats_date_idx").using("btree", table.date.asc().nullsLast().op("text_ops")),
+	index("sales_stats_platform_idx").using("btree", table.platform.asc().nullsLast().op("text_ops")),
+	index("sales_stats_model_idx").using("btree", table.model.asc().nullsLast().op("text_ops")),
+	index("sales_stats_user_id_idx").using("btree", table.userId.asc().nullsLast().op("text_ops")),
+]);
