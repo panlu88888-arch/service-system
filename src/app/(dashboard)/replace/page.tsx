@@ -633,28 +633,10 @@ export default function ReplacePage() {
                     <TableCell className="font-mono text-sm"><CopyableCell value={order.deliveryNo} /></TableCell>
                     <TableCell>{order.deliveryDate || "-"}</TableCell>
                     <TableCell className="min-w-[150px]">
-                      <TooltipProvider>
-                        <Tooltip>
-                          <TooltipTrigger asChild>
-                            <span className="cursor-help truncate block max-w-[200px]">{order.specialNote || "-"}</span>
-                          </TooltipTrigger>
-                          <TooltipContent side="top" className="max-w-md break-all z-50">
-                            <p>{order.specialNote || "-"}</p>
-                          </TooltipContent>
-                        </Tooltip>
-                      </TooltipProvider>
+                      <span className="cursor-help truncate block max-w-[200px]" title={order.specialNote || ""}>{order.specialNote || "-"}</span>
                     </TableCell>
                     <TableCell className="min-w-[100px]">
-                      <TooltipProvider>
-                        <Tooltip>
-                          <TooltipTrigger asChild>
-                            <span className="cursor-help">{order.recorder || "-"}</span>
-                          </TooltipTrigger>
-                          <TooltipContent side="top" className="z-50">
-                            <p>{order.recorder || "-"}</p>
-                          </TooltipContent>
-                        </Tooltip>
-                      </TooltipProvider>
+                      <span className="cursor-help" title={order.recorder || ""}>{order.recorder || "-"}</span>
                     </TableCell>
                     <TableCell className="font-mono text-sm"><CopyableCell value={order.returnLogisticsNo} /></TableCell>
                     <TableCell>
