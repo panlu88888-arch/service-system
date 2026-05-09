@@ -381,7 +381,7 @@ export default function SalesStatsPage() {
             <div className="flex-1 min-w-[200px]">
               <div className="text-sm text-gray-500 mb-1">平台</div>
               <select
-                className="w-full border-2 border-gray-300 rounded px-3 py-2 bg-white focus:border-blue-500 focus:outline-none"
+                className="flex h-10 w-full rounded-md border border-input bg-white px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
                 value={filters.platform}
                 onChange={(e) => setFilters((f) => ({ ...f, platform: e.target.value }))}
               >
