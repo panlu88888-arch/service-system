@@ -15,6 +15,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Plus, Trash2, Edit2, Search, ChevronDown, ChevronRight, Upload, Download } from "lucide-react";
 import { CopyableCell } from "@/components/ui/copyable-cell";
+import { ModelCell } from "@/components/ui/model-cell";
 import { useConfig } from "@/contexts/config-context";
 
 // 默认每页条数
@@ -528,7 +529,7 @@ export default function SalesStatsPage() {
                           <TableCell></TableCell>
                           <TableCell></TableCell>
                           <TableCell>
-                            <CopyableCell value={item.model} />
+                            <ModelCell value={item.model} />
                           </TableCell>
                           <TableCell className="w-20">{item.quantity}</TableCell>
                           <TableCell className="w-24">¥{item.avg_price}</TableCell>

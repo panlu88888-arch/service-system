@@ -1,0 +1,92 @@
+"use client";
+
+import { useState, useRef } from "react";
+import { Copy, Check } from "lucide-react";
+
+// ERP编码映射表
+export const ERP_CODE_MAP: Record<string, string> = {
+  "黑色双键盘": "31.0000.20",
+  "白色双键盘": "31.0000.19",
+  "黑色音箱": "61.0000.06",
+  "白色音箱": "61.0000.07",
+  "M1白色": "11.0000.01",
+  "M1黑色加振": "11.0000.09",
+};
+
+interface ModelCellProps {
+  value: string;
+  className?: string;
+}
+
+export function ModelCell({ value, className = "" }: ModelCellProps) {
+  const [copied, setCopied] = useState(false);
+  const [showTooltip, setShowTooltip] = useState(false);
+  const timeoutRef = useRef<NodeJS.Timeout | null>(null);
+
+  const erpCode = ERP_CODE_MAP[value];
+
+  const handleCopy = async (e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (!erpCode) return;
+    
+    try {
+      await navigator.clipboard.writeText(erpCode);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1500);
+    } catch (err) {
+      console.error("Failed to copy:", err);
+    }
+  };
+
+  const handleMouseEnter = () => {
+    if (erpCode) {
+      timeoutRef.current = setTimeout(() => {
+        setShowTooltip(true);
+      }, 300);
+    }
+  };
+
+  const handleMouseLeave = () => {
+    if (timeoutRef.current) {
+      clearTimeout(timeoutRef.current);
+    }
+    setShowTooltip(false);
+  };
+
+  return (
+    <div 
+      className={`relative cursor-pointer group ${className}`}
+      onMouseEnter={handleMouseEnter}
+      onMouseLeave={handleMouseLeave}
+    >
+      <div 
+        className="flex items-center gap-1"
+        onClick={handleCopy}
+      >
+        <span className="flex-1">
+          {value || "-"}
+        </span>
+        {erpCode && (
+          <span className={`opacity-0 group-hover:opacity-100 transition-opacity shrink-0 ${copied ? 'text-green-600' : 'text-gray-400'}`}>
+            {copied ? (
+              <Check className="w-3 h-3" />
+            ) : (
+              <Copy className="w-3 h-3" />
+            )}
+          </span>
+        )}
+      </div>
+      
+      {/* 悬停提示 - 显示ERP编码 */}
+      {showTooltip && erpCode && (
+        <div 
+          className="absolute z-[9999] left-0 top-full mt-1 bg-blue-600 text-white text-xs rounded px-3 py-2 shadow-lg whitespace-nowrap"
+          onClick={handleCopy}
+        >
+          <div className="font-medium mb-1">ERP编码：{erpCode}</div>
+          <div className="text-blue-200 text-[10px]">点击复制</div>
+        </div>
+      )}
+    </div>
+  );
+}
