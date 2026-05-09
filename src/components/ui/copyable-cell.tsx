@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useRef } from "react";
 import { Copy, Check } from "lucide-react";
 import { Tooltip, TooltipContent, TooltipTrigger, TooltipProvider } from "@/components/ui/tooltip";
 
@@ -12,6 +12,9 @@ interface CopyableCellProps {
 
 export function CopyableCell({ value, className = "", maxLength = 15 }: CopyableCellProps) {
   const [copied, setCopied] = useState(false);
+  const [showTooltip, setShowTooltip] = useState(false);
+  const [tooltipContent, setTooltipContent] = useState("");
+  const timeoutRef = useRef<NodeJS.Timeout | null>(null);
 
   const handleCopy = async (e: React.MouseEvent) => {
     e.stopPropagation();
@@ -30,28 +33,48 @@ export function CopyableCell({ value, className = "", maxLength = 15 }: Copyable
     ? value.slice(0, maxLength) + "..." 
     : value;
 
+  const handleMouseEnter = () => {
+    if (needsTruncate) {
+      timeoutRef.current = setTimeout(() => {
+        setTooltipContent(value);
+        setShowTooltip(true);
+      }, 300);
+    }
+  };
+
+  const handleMouseLeave = () => {
+    if (timeoutRef.current) {
+      clearTimeout(timeoutRef.current);
+    }
+    setShowTooltip(false);
+  };
+
   return (
-    <TooltipProvider>
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <div 
-            className={`group relative cursor-pointer hover:text-blue-600 truncate ${className}`}
-            onClick={handleCopy}
-          >
-            <span className="block truncate">{displayValue || "-"}</span>
-            <span className={`absolute right-0 top-1/2 -translate-y-1/2 opacity-0 group-hover:opacity-100 transition-opacity ${copied ? 'text-green-600' : 'text-gray-400'}`}>
-              {copied ? (
-                <Check className="w-3 h-3" />
-              ) : (
-                <Copy className="w-3 h-3" />
-              )}
-            </span>
-          </div>
-        </TooltipTrigger>
-        <TooltipContent side="top" className="max-w-md">
-          <p className="whitespace-pre-wrap break-all">{value || "-"}</p>
-        </TooltipContent>
-      </Tooltip>
-    </TooltipProvider>
+    <div 
+      className={`relative cursor-pointer group ${className}`}
+      onClick={handleCopy}
+      onMouseEnter={handleMouseEnter}
+      onMouseLeave={handleMouseLeave}
+    >
+      <div className="flex items-center gap-1">
+        <span className={`truncate flex-1 ${needsTruncate ? 'text-gray-500' : ''}`}>
+          {displayValue || "-"}
+        </span>
+        <span className={`opacity-0 group-hover:opacity-100 transition-opacity shrink-0 ${copied ? 'text-green-600' : 'text-gray-400'}`}>
+          {copied ? (
+            <Check className="w-3 h-3" />
+          ) : (
+            <Copy className="w-3 h-3" />
+          )}
+        </span>
+      </div>
+      
+      {/* 自定义 Tooltip */}
+      {showTooltip && tooltipContent && (
+        <div className="absolute z-50 left-0 top-full mt-1 bg-gray-900 text-white text-xs rounded px-3 py-2 shadow-lg whitespace-pre-wrap break-all max-w-lg">
+          {tooltipContent}
+        </div>
+      )}
+    </div>
   );
 }
