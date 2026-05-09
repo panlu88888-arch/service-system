@@ -244,9 +244,9 @@ export default function AddOrderDialog({ open, onOpenChange, onSuccess, defaultD
     setLoading(false);
   };
 
-  const fields = [
+  const fields: { key: string; label: string; type?: string; required?: boolean; readonly?: boolean; col: string }[] = [
     // 第一行
-    { key: "date", label: "登记日期", type: "date", readonly: true, col: "left" },
+    { key: "date", label: "登记日期", type: "date", col: "left" },
     { key: "platform", label: "平台", col: "right" },
     // 第二行
     { key: "orderNo", label: "订单编号", col: "left" },
@@ -436,7 +436,7 @@ export default function AddOrderDialog({ open, onOpenChange, onSuccess, defaultD
                     type={field.type || "text"}
                     value={formData[field.key] || ""}
                     onChange={(e) => setFormData((prev) => ({ ...prev, [field.key]: e.target.value }))}
-                    readOnly={field.readonly}
+                    readOnly={field.readonly ?? false}
                     className={field.readonly ? "bg-gray-100 cursor-not-allowed" : errors[field.key || ""] ? "border-red-500" : ""}
                   />
                 )}
