@@ -513,25 +513,26 @@ export default function ReturnPage() {
   };
 
   const handleExport = () => {
-    const headers = ["退款日期", "平台", "订单编号", "姓名", "电话", "地址", "退款金额", "售后类型", "售后原因", "备注", "退回物流单号", "到仓日期", "特殊备注", "型号", "副品", "客服备注", "SN码"];
+    // 导出列名与表格列顺序一致
+    const headers = ["退款日期", "平台", "订单编号", "客户姓名", "电话", "地址", "退款金额", "售后类型", "售后原因", "备注", "退回物流单号", "到仓日期", "型号", "副品", "客服备注", "SN码", "退款状态"];
     const rows = orders.map(order => [
       order.refundDate || "",
-      order.platform,
-      order.orderNo,
-      order.customerName,
-      order.phone,
-      order.address,
-      order.refundAmount,
-      order.afterSalesType || order.returnReason,
-      order.returnReason,
-      order.special_note || "",
-      order.returnLogisticsNo,
+      order.platform || "",
+      order.orderNo || "",
+      order.customerName || "",
+      order.phone || "",
+      order.address || "",
+      order.refundAmount || "",
+      order.afterSalesType || "",
+      order.returnReason || "",
+      order.remark || "",
+      order.returnLogisticsNo || "",
       order.arrivalDate || "",
-      order.specialNote,
-      order.model,
+      order.model || "",
       order.defective || "",
       order.customerServiceNote || "",
       order.snCode || "",
+      order.refundStatus || "",
     ]);
 
     const csvContent = [headers.join(","), ...rows.map(row => row.join(","))].join("\n");
