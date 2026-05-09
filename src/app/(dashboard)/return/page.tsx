@@ -28,6 +28,7 @@ import { CopyableCell } from "@/components/ui/copyable-cell";
 import { ReasonSelect } from "@/components/ui/reason-select";
 import { ModelSelect } from "@/components/ui/model-select";
 import { DefectiveSelect } from "@/components/ui/defective-select";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useConfig } from "@/contexts/config-context";
 import { convertDefectivesToOptions } from "@/config/options";
 import { AfterSalesOrder } from "@/types";
@@ -909,7 +910,18 @@ export default function ReturnPage() {
                         {visibleColumns.has("orderNo") && <td className="px-4 py-3 text-sm whitespace-nowrap"><CopyableCell value={order.orderNo} /></td>}
                         {visibleColumns.has("customerName") && <td className="px-4 py-3 text-sm text-gray-700 whitespace-nowrap">{order.customerName}</td>}
                         {visibleColumns.has("phone") && <td className="px-4 py-3 text-sm whitespace-nowrap"><CopyableCell value={order.phone} /></td>}
-                        {visibleColumns.has("address") && <td className="px-4 py-3 text-sm text-gray-500 whitespace-normal">{order.address}</td>}
+                        {visibleColumns.has("address") && (
+                          <td className="px-4 py-3 text-sm text-gray-500 whitespace-normal max-w-xs truncate">
+                            <Tooltip>
+                              <TooltipTrigger asChild>
+                                <span>{order.address}</span>
+                              </TooltipTrigger>
+                              <TooltipContent side="top" className="max-w-sm whitespace-pre-wrap break-all">
+                                {order.address}
+                              </TooltipContent>
+                            </Tooltip>
+                          </td>
+                        )}
                         {visibleColumns.has("refundAmount") && <td className="px-4 py-3 text-sm text-red-600 font-medium whitespace-nowrap">{order.refundAmount ? `¥${order.refundAmount}` : "-"}</td>}
                         {visibleColumns.has("afterSalesType") && <td className="px-4 py-3 text-sm text-gray-700 whitespace-nowrap">{order.afterSalesType || order.returnReason}</td>}
                         {visibleColumns.has("returnReason") && <td className="px-4 py-3 text-sm text-gray-700 whitespace-nowrap">{order.returnReason}</td>}
