@@ -76,31 +76,45 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
     );
   }
 
-  const navItems = [
-    { href: "/", label: "工作台", icon: "🏠" },
-    { href: "/after-sales", label: "售后订单管理", icon: "📋" },
-    { href: "/return", label: "退货订单管理", icon: "📦" },
-    { href: "/replace", label: "补发订单管理", icon: "🔄" },
-    { href: "/sales-stats", label: "销售订单统计", icon: "📈" },
-    { href: "/cashback", label: "返现订单管理", icon: "💰" },
-    ...(user?.role?.name === "admin" ? [
-      { 
-        href: "/settings", 
-        label: "系统设置", 
-        icon: "⚙️",
-        children: [
-          { href: "/settings", label: "基础配置", icon: "📝" },
-          { href: "/settings/reasons", label: "售后原因", icon: "📋" },
-          { href: "/settings/models", label: "产品型号", icon: "📱" },
-          { href: "/settings/users", label: "账号管理", icon: "👤" },
-          { href: "/roles", label: "角色管理", icon: "👥" },
-        ]
-      },
-    ] : []),
-  ];
+interface NavItem {
+  href: string;
+  label: string;
+  icon: string;
+  children?: {
+    href: string;
+    label: string;
+    icon: string;
+  }[];
+}
+
+// 导航菜单 - 使用 useMemo 确保服务端和客户端渲染一致
+const navItems: NavItem[] = [
+  { href: "/", label: "工作台", icon: "🏠" },
+  { href: "/after-sales", label: "售后订单管理", icon: "📋" },
+  { href: "/return", label: "退货订单管理", icon: "📦" },
+  { href: "/replace", label: "补发订单管理", icon: "🔄" },
+  { href: "/sales-stats", label: "销售订单统计", icon: "📈" },
+  { href: "/cashback", label: "返现订单管理", icon: "💰" },
+];
+
+  // 系统设置菜单（仅管理员可见）
+  const systemMenu: NavItem[] = user?.role?.name === "admin" ? [
+    { 
+      href: "/settings", 
+      label: "系统设置", 
+      icon: "⚙️",
+      children: [
+        { href: "/settings", label: "基础配置", icon: "📝" },
+        { href: "/settings/reasons", label: "售后原因", icon: "📋" },
+        { href: "/settings/models", label: "产品型号", icon: "📱" },
+        { href: "/settings/users", label: "账号管理", icon: "👤" },
+        { href: "/roles", label: "角色管理", icon: "👥" },
+      ]
+    },
+  ] : [];
 
   // 检查是否在子菜单激活
-  const isInSubMenu = (item: typeof navItems[0]) => {
+  const isInSubMenu = (item: NavItem) => {
     if (!item.children) return pathname === item.href;
     return item.children.some(child => pathname === child.href);
   };
@@ -123,7 +137,7 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
 
         {/* Navigation */}
         <nav className="flex-1 py-3 overflow-y-auto">
-          {navItems.map((item) => {
+          {[...navItems, ...systemMenu].map((item) => {
             const isActive = pathname === item.href;
             const hasChildren = item.children && item.children.length > 0;
             const isSubActive = hasChildren && isInSubMenu(item);
