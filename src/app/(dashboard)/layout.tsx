@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter, usePathname } from "next/navigation";
 import Link from "next/link";
-import { Loader2, LogOut, User, ChevronDown } from "lucide-react";
+import { Loader2, LogOut, User, ChevronDown, ChevronRight } from "lucide-react";
 import { UserWithRole } from "@/types";
 
 interface DashboardLayoutProps {
@@ -38,6 +38,19 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
   const [loading, setLoading] = useState(true);
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [mounted, setMounted] = useState(false);
+  const [expandedMenus, setExpandedMenus] = useState<Set<string>>(new Set());
+
+  const toggleMenu = (href: string) => {
+    setExpandedMenus(prev => {
+      const newSet = new Set(prev);
+      if (newSet.has(href)) {
+        newSet.delete(href);
+      } else {
+        newSet.add(href);
+      }
+      return newSet;
+    });
+  };
 
   useEffect(() => {
     setMounted(true);
@@ -149,36 +162,40 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
             const isSubActive = hasChildren && isInSubMenu(item);
 
             if (hasChildren && sidebarOpen) {
+              const isExpanded = expandedMenus.has(item.href);
               return (
                 <div key={item.href}>
-                  <Link
-                    href={item.href}
-                    className={`flex items-center mx-2 my-0.5 px-3 py-2.5 rounded-lg transition-colors ${
+                  <button
+                    onClick={() => toggleMenu(item.href)}
+                    className={`w-full flex items-center mx-2 my-0.5 px-3 py-2.5 rounded-lg transition-colors ${
                       isSubActive
                         ? "bg-blue-50 text-blue-600 font-medium"
                         : "text-gray-600 hover:bg-gray-50 hover:text-gray-900"
                     }`}
                   >
                     <span className="text-lg">{item.icon}</span>
-                    <span className="ml-3 text-sm whitespace-nowrap">{item.label}</span>
-                  </Link>
-                  {/* 子菜单 */}
-                  <div className="ml-4">
-                    {item.children!.map((child) => (
-                      <Link
-                        key={child.href}
-                        href={child.href}
-                        className={`flex items-center mx-2 my-0.5 px-3 py-2 rounded-lg transition-colors text-sm ${
-                          pathname === child.href
-                            ? "bg-blue-50 text-blue-600 font-medium"
-                            : "text-gray-500 hover:bg-gray-50 hover:text-gray-900"
-                        }`}
-                      >
-                        <span className="text-base mr-2">{child.icon}</span>
-                        <span className="whitespace-nowrap">{child.label}</span>
-                      </Link>
-                    ))}
-                  </div>
+                    <span className="ml-3 text-sm whitespace-nowrap flex-1 text-left">{item.label}</span>
+                    <ChevronRight className={`h-4 w-4 transition-transform ${isExpanded ? "rotate-90" : ""}`} />
+                  </button>
+                  {/* 子菜单 - 仅在展开时显示 */}
+                  {isExpanded && (
+                    <div className="ml-4">
+                      {item.children!.map((child) => (
+                        <Link
+                          key={child.href}
+                          href={child.href}
+                          className={`flex items-center mx-2 my-0.5 px-3 py-2 rounded-lg transition-colors text-sm ${
+                            pathname === child.href
+                              ? "bg-blue-50 text-blue-600 font-medium"
+                              : "text-gray-500 hover:bg-gray-50 hover:text-gray-900"
+                          }`}
+                        >
+                          <span className="text-base mr-2">{child.icon}</span>
+                          <span className="whitespace-nowrap">{child.label}</span>
+                        </Link>
+                      ))}
+                    </div>
+                  )}
                 </div>
               );
             }
