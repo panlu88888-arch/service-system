@@ -19,9 +19,21 @@ export default function ReasonsPage() {
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<{ type: "success" | "error"; text: string } | null>(null);
   const [expandedItems, setExpandedItems] = useState<Set<number>>(new Set([0]));
+  const [userRole, setUserRole] = useState<string>("");
+  const isAdmin = userRole === "admin";
 
   useEffect(() => {
     fetchData();
+    // 获取用户角色
+    const userData = localStorage.getItem("user");
+    if (userData) {
+      try {
+        const user = JSON.parse(userData);
+        setUserRole(user.role?.name || user.role?.role || "");
+      } catch (e) {
+        console.error("Failed to parse user data:", e);
+      }
+    }
   }, []);
 
   const fetchData = async () => {
@@ -158,7 +170,7 @@ export default function ReasonsPage() {
           </div>
           <Button
             onClick={handleSave}
-            disabled={saving}
+            disabled={saving || !isAdmin}
             className="bg-white text-blue-600 hover:bg-blue-50"
           >
             <Save className="w-4 h-4 mr-2" />
@@ -205,6 +217,7 @@ export default function ReasonsPage() {
                       variant="ghost"
                       size="sm"
                       onClick={() => addChild(reasonIndex)}
+                      disabled={!isAdmin}
                       className="text-blue-600 hover:text-blue-700 hover:bg-blue-50"
                       title="添加子选项"
                     >
@@ -214,6 +227,7 @@ export default function ReasonsPage() {
                       variant="ghost"
                       size="sm"
                       onClick={() => removeReason(reasonIndex)}
+                      disabled={!isAdmin}
                       className="text-red-500 hover:text-red-700 hover:bg-red-50"
                       title="删除原因"
                     >
@@ -237,6 +251,7 @@ export default function ReasonsPage() {
                             variant="ghost"
                             size="sm"
                             onClick={() => removeChild(reasonIndex, childIndex)}
+                            disabled={!isAdmin}
                             className="text-red-500 hover:text-red-700 hover:bg-red-50"
                           >
                             <Trash2 className="w-4 h-4" />
@@ -251,6 +266,7 @@ export default function ReasonsPage() {
                     <div className="ml-6 mt-2">
                       <button
                         onClick={() => addChild(reasonIndex)}
+                        disabled={!isAdmin}
                         className="text-sm text-gray-400 hover:text-blue-600 flex items-center gap-1"
                       >
                         <Plus className="w-3 h-3" />
@@ -266,6 +282,7 @@ export default function ReasonsPage() {
               variant="outline"
               size="sm"
               onClick={addReason}
+              disabled={!isAdmin}
               className="mt-4"
             >
               <Plus className="w-4 h-4 mr-1" /> 添加售后原因

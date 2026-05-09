@@ -47,10 +47,22 @@ export default function SettingsPage() {
     keepBackups: 7,
   });
   const [backupLoading, setBackupLoading] = useState(false);
+  const [userRole, setUserRole] = useState<string>("");
+  const isAdmin = userRole === "admin";
 
   useEffect(() => {
     fetchConfig();
     fetchBackupConfig();
+    // 获取用户角色
+    const userData = localStorage.getItem("user");
+    if (userData) {
+      try {
+        const user = JSON.parse(userData);
+        setUserRole(user.role?.name || user.role?.role || "");
+      } catch (e) {
+        console.error("Failed to parse user data:", e);
+      }
+    }
   }, []);
 
   // 获取备份配置
@@ -218,7 +230,7 @@ export default function SettingsPage() {
           </Button>
           <Button
             onClick={handleSave}
-            disabled={saving}
+            disabled={saving || !isAdmin}
             className="bg-white text-blue-600 hover:bg-blue-50"
           >
             <Save className="w-4 h-4 mr-2" />
@@ -249,11 +261,13 @@ export default function SettingsPage() {
                       value={item}
                       onChange={(e) => updateItem("platforms", index, e.target.value)}
                       placeholder="平台名称"
+                      disabled={!isAdmin}
                     />
                     <Button
                       variant="ghost"
                       size="sm"
                       onClick={() => removeItem("platforms", index)}
+                      disabled={!isAdmin}
                       className="text-red-500 hover:text-red-700 hover:bg-red-50"
                     >
                       <Trash2 className="w-4 h-4" />
@@ -265,6 +279,7 @@ export default function SettingsPage() {
                 variant="outline"
                 size="sm"
                 onClick={() => addItem("platforms")}
+                disabled={!isAdmin}
                 className="mt-3"
               >
                 <Plus className="w-4 h-4 mr-1" /> 添加平台
@@ -286,11 +301,13 @@ export default function SettingsPage() {
                       value={item}
                       onChange={(e) => updateItem("afterSalesTypes", index, e.target.value)}
                       placeholder="售后类型"
+                      disabled={!isAdmin}
                     />
                     <Button
                       variant="ghost"
                       size="sm"
                       onClick={() => removeItem("afterSalesTypes", index)}
+                      disabled={!isAdmin}
                       className="text-red-500 hover:text-red-700 hover:bg-red-50"
                     >
                       <Trash2 className="w-4 h-4" />
@@ -302,6 +319,7 @@ export default function SettingsPage() {
                 variant="outline"
                 size="sm"
                 onClick={() => addItem("afterSalesTypes")}
+                disabled={!isAdmin}
                 className="mt-3"
               >
                 <Plus className="w-4 h-4 mr-1" /> 添加类型
