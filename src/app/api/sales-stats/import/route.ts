@@ -3,9 +3,24 @@ import { NextRequest, NextResponse } from "next/server";
 import { insertRecord } from "@/storage/database/memory-store";
 
 // 解析日期格式
-function parseDate(value: string): string {
+function parseDate(value: any): string {
   if (!value) return "";
   const str = String(value).trim();
+  
+  // 如果是数字（Excel日期序列号），转换为日期
+  // Excel 日期序列号：1900-01-01 = 1
+  if (/^\d+$/.test(str)) {
+    const excelDate = Number(str);
+    // Excel 的 1900 年 bug：认为 1900 年是闰年，所以 60 以后要减 1
+    const excelEpoch = new Date(Date.UTC(1899, 11, 30)); // 1899-12-30
+    const date = new Date(excelEpoch.getTime() + excelDate * 24 * 60 * 60 * 1000);
+    if (!isNaN(date.getTime())) {
+      const year = date.getUTCFullYear();
+      const month = String(date.getUTCMonth() + 1).padStart(2, "0");
+      const day = String(date.getUTCDate()).padStart(2, "0");
+      return `${year}-${month}-${day}`;
+    }
+  }
   
   // 标准格式：2025-12-29 或 2025/12/29
   if (/^\d{4}[-/]\d{1,2}[-/]\d{1,2}$/.test(str)) {
