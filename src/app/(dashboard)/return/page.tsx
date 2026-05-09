@@ -283,7 +283,7 @@ export default function ReturnPage() {
       price: afterSalesOrder.price || "",
       refundAmount: extractPrice(afterSalesOrder.price),
       afterSalesReason: afterSalesOrder.after_sales_reason || "",
-      afterSalesType: afterSalesOrder.after_sales_type || "退货",
+      afterSalesType: "退货", // 强制设为"退货"
       returnLogisticsNo: afterSalesOrder.return_logistics_no || "",
       specialNote: afterSalesOrder.special_note || "",
       remark: afterSalesOrder.special_note || "", // 备注使用特殊备注的值
