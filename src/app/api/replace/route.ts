@@ -88,6 +88,14 @@ export async function GET(request: NextRequest) {
     orderList = orderList.filter((o) => o.date && o.date <= endDate);
   }
 
+  // 按出库日期排序：没有出库日期的在最上面，其他的按出库日期降序（最近的在前）
+  orderList.sort((a, b) => {
+    if (!a.delivery_date && !b.delivery_date) return 0;
+    if (!a.delivery_date) return -1;
+    if (!b.delivery_date) return 1;
+    return b.delivery_date.localeCompare(a.delivery_date);
+  });
+
   return NextResponse.json({
     success: true,
     data: orderList,
