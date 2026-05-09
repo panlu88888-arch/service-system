@@ -564,27 +564,27 @@ export default function ReplacePage() {
 
       {/* Table */}
       <div className="p-6">
-        <div className="border border-gray-200 rounded-lg overflow-hidden">
-          <Table>
+        <div className="border border-gray-200 rounded-lg overflow-x-auto">
+          <Table className="min-w-[1200px]">
             <TableHeader>
               <TableRow className="bg-gray-50">
                 <TableHead className="w-10">
                   <input type="checkbox" checked={orders.length > 0 && selectedRows.size === orders.length} onChange={handleSelectAll} className="rounded" />
                 </TableHead>
-                <TableHead>平台</TableHead>
-                <TableHead>订单编号</TableHead>
-                <TableHead>姓名</TableHead>
-                <TableHead>电话</TableHead>
-                <TableHead>地址</TableHead>
-                <TableHead>型号</TableHead>
-                <TableHead>副品</TableHead>
-                <TableHead>售后类型</TableHead>
-                <TableHead>售后原因</TableHead>
-                <TableHead>寄出快递单号</TableHead>
-                <TableHead>出库日期</TableHead>
-                <TableHead>特殊备注</TableHead>
-                <TableHead>录入员</TableHead>
-                <TableHead>退回单号</TableHead>
+                <TableHead className="min-w-[80px]">平台</TableHead>
+                <TableHead className="min-w-[150px]">订单编号</TableHead>
+                <TableHead className="min-w-[80px]">姓名</TableHead>
+                <TableHead className="min-w-[120px]">电话</TableHead>
+                <TableHead className="min-w-[200px]">地址</TableHead>
+                <TableHead className="min-w-[100px]">型号</TableHead>
+                <TableHead className="min-w-[60px]">副品</TableHead>
+                <TableHead className="min-w-[80px]">售后类型</TableHead>
+                <TableHead className="min-w-[100px]">售后原因</TableHead>
+                <TableHead className="min-w-[150px]">寄出快递单号</TableHead>
+                <TableHead className="min-w-[100px]">出库日期</TableHead>
+                <TableHead className="min-w-[150px]">特殊备注</TableHead>
+                <TableHead className="min-w-[80px]">录入员</TableHead>
+                <TableHead className="min-w-[150px]">退回单号</TableHead>
                 <TableHead className="w-24">操作</TableHead>
               </TableRow>
             </TableHeader>
