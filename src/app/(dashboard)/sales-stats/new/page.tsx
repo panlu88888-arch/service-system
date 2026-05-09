@@ -4,7 +4,7 @@ import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { ArrowLeft, Plus, Trash2, Save, ChevronDownIcon } from 'lucide-react';
+import { ArrowLeft, Plus, Trash2, Save, ChevronDownIcon, ListFilter } from 'lucide-react';
 import { useConfig } from '@/contexts/config-context';
 import {
   Select,
@@ -15,6 +15,13 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter,
+} from '@/components/ui/dialog';
 
 interface ConfigData {
   platforms?: string[];
@@ -56,6 +63,8 @@ export default function SalesStatsNewPage() {
   const router = useRouter();
   const { config, loading } = useConfig();
   const [saving, setSaving] = useState(false);
+  const [showModelPicker, setShowModelPicker] = useState(false);
+  const [currentEditingId, setCurrentEditingId] = useState<string | null>(null);
   const [formData, setFormData] = useState<FormData>({
     date: new Date().toISOString().split('T')[0],
     platform: '',
@@ -350,12 +359,26 @@ export default function SalesStatsNewPage() {
                         </Button>
                       </td>
                       <td className="px-4 py-2 border border-gray-200">
-                        <Input
-                          value={item.model || ''}
-                          onChange={(e) => updateDetail(item.id, 'model', e.target.value)}
-                          placeholder="直接输入型号"
-                          className="w-full min-w-48"
-                        />
+                        <div className="flex items-center gap-2">
+                          <Input
+                            value={item.model || ''}
+                            onChange={(e) => updateDetail(item.id, 'model', e.target.value)}
+                            placeholder="直接输入型号"
+                            className="w-full min-w-48"
+                          />
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => {
+                              setCurrentEditingId(item.id);
+                              setShowModelPicker(true);
+                            }}
+                            className="flex-shrink-0"
+                            title="选择型号"
+                          >
+                            <ListFilter className="w-4 h-4" />
+                          </Button>
+                        </div>
                       </td>
                       <td className="px-4 py-2 border border-gray-200">
                         <Input
@@ -428,6 +451,71 @@ export default function SalesStatsNewPage() {
           </div>
         </div>
       </div>
+
+      {/* 型号选择对话框 */}
+      <Dialog open={showModelPicker} onOpenChange={setShowModelPicker}>
+        <DialogContent className="max-w-lg max-h-[70vh] overflow-hidden flex flex-col">
+          <DialogHeader>
+            <DialogTitle>选择型号</DialogTitle>
+          </DialogHeader>
+          <div className="flex-1 overflow-y-auto py-2">
+            {loading ? (
+              <div className="text-center py-8 text-gray-500">加载中...</div>
+            ) : !config?.models || config.models.length === 0 ? (
+              <div className="text-center py-8 text-gray-500">暂无型号配置</div>
+            ) : (
+              <div className="space-y-3">
+                {config.models.map((category) => (
+                  <div key={category.name}>
+                    <div className="font-medium text-gray-700 mb-2 px-2">{category.name}</div>
+                    {category.children && category.children.length > 0 ? (
+                      <div className="grid grid-cols-2 gap-2 px-2">
+                        {category.children.map((subModel) => (
+                          <Button
+                            key={subModel}
+                            variant="outline"
+                            size="sm"
+                            onClick={() => {
+                              if (currentEditingId) {
+                                updateDetail(currentEditingId, 'model', subModel);
+                              }
+                              setShowModelPicker(false);
+                            }}
+                            className="justify-start text-left"
+                          >
+                            {subModel}
+                          </Button>
+                        ))}
+                      </div>
+                    ) : (
+                      <div className="grid grid-cols-2 gap-2 px-2">
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => {
+                            if (currentEditingId) {
+                              updateDetail(currentEditingId, 'model', category.name);
+                            }
+                            setShowModelPicker(false);
+                          }}
+                          className="justify-start text-left"
+                        >
+                          {category.name}
+                        </Button>
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShowModelPicker(false)}>
+              关闭
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
