@@ -629,33 +629,11 @@ export default function ReplacePage() {
                         {order.afterSalesType}
                       </span>
                     </TableCell>
-                    <TableCell className="max-w-[120px] truncate">
-                      <TooltipProvider>
-                        <Tooltip>
-                          <TooltipTrigger asChild>
-                            <span className="cursor-help">{order.afterSalesReason || "-"}</span>
-                          </TooltipTrigger>
-                          <TooltipContent side="top" className="max-w-md break-all">
-                            <p className="whitespace-pre-wrap">{order.afterSalesReason || "-"}</p>
-                          </TooltipContent>
-                        </Tooltip>
-                      </TooltipProvider>
-                    </TableCell>
+                    <TableCell className="max-w-[120px]"><CopyableCell value={order.afterSalesReason} /></TableCell>
                     <TableCell className="font-mono text-sm"><CopyableCell value={order.deliveryNo} /></TableCell>
                     <TableCell>{order.deliveryDate || "-"}</TableCell>
-                    <TableCell className="max-w-[100px] truncate text-sm text-gray-500">
-                      <TooltipProvider>
-                        <Tooltip>
-                          <TooltipTrigger asChild>
-                            <span className="cursor-help">{order.specialNote || "-"}</span>
-                          </TooltipTrigger>
-                          <TooltipContent side="top" className="max-w-md break-all">
-                            <p className="whitespace-pre-wrap">{order.specialNote || "-"}</p>
-                          </TooltipContent>
-                        </Tooltip>
-                      </TooltipProvider>
-                    </TableCell>
-                    <TableCell>{order.recorder || "-"}</TableCell>
+                    <TableCell className="max-w-[100px]"><CopyableCell value={order.specialNote} /></TableCell>
+                    <TableCell className="max-w-[80px]"><CopyableCell value={order.recorder} /></TableCell>
                     <TableCell className="font-mono text-sm"><CopyableCell value={order.returnLogisticsNo} /></TableCell>
                     <TableCell>
                       <div className="flex gap-2">
