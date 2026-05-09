@@ -13,6 +13,8 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { Tooltip, TooltipContent, TooltipTrigger, TooltipProvider } from "@/components/ui/tooltip";
+import { CopyableCell } from "@/components/ui/copyable-cell";
 import {
   Dialog,
   DialogContent,
@@ -20,7 +22,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { ImportFromAfterSalesDialog } from "@/components/ui/import-from-after-sales-dialog";
-import { CopyableCell } from "@/components/ui/copyable-cell";
+import { TruncatedCell } from "@/components/ui/truncated-cell";
 import { ReasonSelect } from "@/components/ui/reason-select";
 import { ModelSelect } from "@/components/ui/model-select";
 import { DefectiveSelect } from "@/components/ui/defective-select";
@@ -603,7 +605,18 @@ export default function ReplacePage() {
                     <TableCell className="font-mono text-sm"><CopyableCell value={order.orderNo} /></TableCell>
                     <TableCell><CopyableCell value={order.customerName} /></TableCell>
                     <TableCell><CopyableCell value={order.phone} /></TableCell>
-                    <TableCell className="max-w-[150px] truncate"><CopyableCell value={order.address} /></TableCell>
+                    <TableCell className="max-w-[150px] truncate">
+                      <TooltipProvider>
+                        <Tooltip>
+                          <TooltipTrigger asChild>
+                            <span className="cursor-help">{order.address}</span>
+                          </TooltipTrigger>
+                          <TooltipContent side="top" className="max-w-md break-all">
+                            <p className="whitespace-pre-wrap">{order.address}</p>
+                          </TooltipContent>
+                        </Tooltip>
+                      </TooltipProvider>
+                    </TableCell>
                     <TableCell>{order.model}</TableCell>
                     <TableCell>{order.defective || "-"}</TableCell>
                     <TableCell>
@@ -616,10 +629,32 @@ export default function ReplacePage() {
                         {order.afterSalesType}
                       </span>
                     </TableCell>
-                    <TableCell className="max-w-[120px] truncate">{order.afterSalesReason}</TableCell>
+                    <TableCell className="max-w-[120px] truncate">
+                      <TooltipProvider>
+                        <Tooltip>
+                          <TooltipTrigger asChild>
+                            <span className="cursor-help">{order.afterSalesReason || "-"}</span>
+                          </TooltipTrigger>
+                          <TooltipContent side="top" className="max-w-md break-all">
+                            <p className="whitespace-pre-wrap">{order.afterSalesReason || "-"}</p>
+                          </TooltipContent>
+                        </Tooltip>
+                      </TooltipProvider>
+                    </TableCell>
                     <TableCell className="font-mono text-sm"><CopyableCell value={order.deliveryNo} /></TableCell>
                     <TableCell>{order.deliveryDate || "-"}</TableCell>
-                    <TableCell className="max-w-[100px] truncate text-sm text-gray-500">{order.specialNote}</TableCell>
+                    <TableCell className="max-w-[100px] truncate text-sm text-gray-500">
+                      <TooltipProvider>
+                        <Tooltip>
+                          <TooltipTrigger asChild>
+                            <span className="cursor-help">{order.specialNote || "-"}</span>
+                          </TooltipTrigger>
+                          <TooltipContent side="top" className="max-w-md break-all">
+                            <p className="whitespace-pre-wrap">{order.specialNote || "-"}</p>
+                          </TooltipContent>
+                        </Tooltip>
+                      </TooltipProvider>
+                    </TableCell>
                     <TableCell>{order.recorder || "-"}</TableCell>
                     <TableCell className="font-mono text-sm"><CopyableCell value={order.returnLogisticsNo} /></TableCell>
                     <TableCell>
