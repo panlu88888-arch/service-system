@@ -180,20 +180,22 @@ export default function CashbackPage() {
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(formData),
         });
-        if (!res.ok) throw new Error("更新失败");
+        const data = await res.json();
+        if (!res.ok || data.error) throw new Error(data.error || "更新失败");
       } else {
         const res = await fetch("/api/cashback", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(formData),
         });
-        if (!res.ok) throw new Error("添加失败");
+        const data = await res.json();
+        if (!res.ok || data.error) throw new Error(data.error || "添加失败");
       }
       setDialogOpen(false);
       fetchData();
     } catch (error) {
       console.error("Save failed:", error);
-      alert("操作失败");
+      alert(error instanceof Error ? error.message : "操作失败");
     }
   };
 

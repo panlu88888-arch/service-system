@@ -1,4 +1,4 @@
-import { pgTable, serial, timestamp, index, unique, varchar, boolean, jsonb, foreignKey } from "drizzle-orm/pg-core"
+import { pgTable, serial, timestamp, index, unique, varchar, boolean, jsonb, foreignKey, text } from "drizzle-orm/pg-core"
 import { sql } from "drizzle-orm"
 
 // gen_random_uuid 是 PostgreSQL 内置函数
@@ -171,7 +171,7 @@ export const cashbackOrders = pgTable("cashback_orders", {
 	cashbackAmount: varchar("cashback_amount", { length: 50 }), // 返现金额
 	cashbackAccount: varchar("cashback_account", { length: 100 }), // 返现账号
 	cashbackDate: varchar("cashback_date", { length: 20 }), // 返现日期
-	chatScreenshot: varchar("chat_screenshot", { length: 10000 }), // 聊天凭证（base64）
+	chatScreenshot: text("chat_screenshot"), // 聊天凭证（base64）
 	recorder: varchar({ length: 50 }),               // 录入员
 	userId: varchar("user_id", { length: 36 }),
 	createdAt: timestamp("created_at", { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
