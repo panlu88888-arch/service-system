@@ -142,10 +142,19 @@ export default function EditOrderDialog({ order, onOpenChange, onSuccess }: Edit
     setLoading(false);
   };
 
-  // 移除发货时间字段
-  const fields = [
+  // 字段定义
+  type FieldType = {
+    key: string;
+    label: string;
+    type?: string;
+    col: string;
+    required?: boolean;
+    readonly?: boolean;
+  };
+
+  const fields: FieldType[] = [
     // 第一行
-    { key: "date", label: "登记日期", type: "date", readonly: true, col: "left" },
+    { key: "date", label: "登记日期", type: "date", col: "left" },
     { key: "platform", label: "平台", col: "right" },
     // 第二行
     { key: "orderNo", label: "订单编号", col: "left" },
