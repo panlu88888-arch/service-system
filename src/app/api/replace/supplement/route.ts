@@ -91,7 +91,7 @@ export async function POST(request: NextRequest) {
       
       const sheetName = workbook.SheetNames[0];
       const worksheet = workbook.Sheets[sheetName];
-      rows = XLSX.utils.sheet_to_json(rows, { defval: "" });
+      rows = XLSX.utils.sheet_to_json(worksheet, { defval: "" });
     }
 
     if (rows.length === 0) {
