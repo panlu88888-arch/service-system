@@ -1258,7 +1258,7 @@ function ReturnOrderDialog({ open, onOpenChange, order, onSuccess, initialData }
     } else if (open) {
       // 新增模式（仅在对话框打开时重置）
       const today = new Date().toISOString().split("T")[0];
-      setFormData({ date: today, refundDate: today, arrivalDate: today, refundStatus: "待处理" });
+      setFormData({ date: today, refundDate: today, arrivalDate: today, refundStatus: "待处理", afterSalesType: "退货" });
     }
   }, [order, initialData, open]);
 
