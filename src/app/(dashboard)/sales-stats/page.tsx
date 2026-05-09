@@ -258,6 +258,17 @@ export default function SalesStatsPage() {
     window.open("/api/sales-stats/template", "_blank");
   };
 
+  // 导出汇总
+  const handleExport = () => {
+    const params = new URLSearchParams();
+    if (filters.platform) params.append("platform", filters.platform);
+    if (filters.model) params.append("model", filters.model);
+    if (filters.startDate) params.append("startDate", filters.startDate);
+    if (filters.endDate) params.append("endDate", filters.endDate);
+    if (search) params.append("search", search);
+    window.open(`/api/sales-stats/export?${params.toString()}`, "_blank");
+  };
+
   // 处理文件选择
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -331,6 +342,9 @@ export default function SalesStatsPage() {
           <div className="flex gap-2">
             <Button variant="outline" onClick={() => setShowImportDialog(true)}>
               <Upload className="w-4 h-4 mr-1" /> 批量导入
+            </Button>
+            <Button variant="outline" onClick={handleExport}>
+              <Download className="w-4 h-4 mr-1" /> 导出汇总
             </Button>
             <Button onClick={() => router.push("/sales-stats/new")}>
               <Plus className="w-4 h-4 mr-1" /> 新增记录
