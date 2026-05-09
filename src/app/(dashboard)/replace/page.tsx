@@ -925,7 +925,7 @@ function ReplaceOrderDialog({ open, onOpenChange, order, onSuccess, initialData 
 
     // 字段名映射：前端字段名 -> 数据库字段名
     const fieldMapping: Record<string, string> = {
-      afterSalesType: "replace_status",
+      afterSalesType: "after_sales_type",
       afterSalesReason: "replace_reason",
       deliveryNo: "new_logistics_no",
       deliveryDate: "delivery_date",
