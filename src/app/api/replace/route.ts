@@ -30,6 +30,8 @@ export async function GET(request: NextRequest) {
   const replaceType = searchParams.get("replaceType") || "";
   const startDate = searchParams.get("startDate") || "";
   const endDate = searchParams.get("endDate") || "";
+  const startDeliveryDate = searchParams.get("startDeliveryDate") || "";
+  const endDeliveryDate = searchParams.get("endDeliveryDate") || "";
 
   if (!supabase) {
     return NextResponse.json({ success: false, error: "Database not initialized" }, { status: 500 });
@@ -66,11 +68,21 @@ export async function GET(request: NextRequest) {
     orderList = orderList.filter((o) => o.replace_reason === replaceType);
   }
 
-  if (startDate) {
+  // 按出库日期筛选（优先使用）
+  if (startDeliveryDate) {
+    orderList = orderList.filter((o) => o.delivery_date && o.delivery_date >= startDeliveryDate);
+  }
+
+  if (endDeliveryDate) {
+    orderList = orderList.filter((o) => o.delivery_date && o.delivery_date <= endDeliveryDate);
+  }
+
+  // 按日期筛选（备用）
+  if (!startDeliveryDate && startDate) {
     orderList = orderList.filter((o) => o.date && o.date >= startDate);
   }
 
-  if (endDate) {
+  if (!endDeliveryDate && endDate) {
     orderList = orderList.filter((o) => o.date && o.date <= endDate);
   }
 

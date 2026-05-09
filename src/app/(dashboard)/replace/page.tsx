@@ -299,8 +299,8 @@ export default function ReplacePage() {
     if (filters.search) params.set("search", filters.search);
     if (filters.platform) params.set("platform", filters.platform);
     if (filters.afterSalesType) params.set("afterSalesType", filters.afterSalesType);
-    if (filters.startDate) params.set("startDate", filters.startDate);
-    if (filters.endDate) params.set("endDate", filters.endDate);
+    if (filters.startDate) params.set("startDeliveryDate", filters.startDate);
+    if (filters.endDate) params.set("endDeliveryDate", filters.endDate);
 
     const res = await fetch(`/api/replace?${params.toString()}`);
     const data = await res.json();

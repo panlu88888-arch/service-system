@@ -21,6 +21,19 @@ import { useConfig } from "@/contexts/config-context";
 // 默认每页条数
 const DEFAULT_PAGE_SIZE = 50;
 
+// 获取当月日期范围
+const getCurrentMonthRange = () => {
+  const now = new Date();
+  const year = now.getFullYear();
+  const month = now.getMonth();
+  const lastDay = new Date(year, month + 1, 0).getDate();
+  const monthStr = String(month + 1).padStart(2, "0");
+  return {
+    start: `${year}-${monthStr}-01`,
+    end: `${year}-${monthStr}-${String(lastDay).padStart(2, "0")}`,
+  };
+};
+
 interface SalesStat {
   id: string;
   date: string;
@@ -238,19 +251,6 @@ export default function SalesStatsPage() {
     } catch (error) {
       console.error("Delete failed:", error);
     }
-  };
-
-  // Get current month's date range
-  const getCurrentMonthRange = () => {
-    const now = new Date();
-    const year = now.getFullYear();
-    const month = now.getMonth();
-    const lastDay = new Date(year, month + 1, 0).getDate();
-    const monthStr = String(month + 1).padStart(2, "0");
-    return {
-      start: `${year}-${monthStr}-01`,
-      end: `${year}-${monthStr}-${String(lastDay).padStart(2, "0")}`,
-    };
   };
 
   const setThisMonth = () => {
