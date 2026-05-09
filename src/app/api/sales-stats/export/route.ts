@@ -254,16 +254,17 @@ const col = cell.col?.toString();
 
     // Generate buffer
     const buffer = await workbook.xlsx.writeBuffer();
+    const uint8Array = buffer instanceof Uint8Array ? buffer : new Uint8Array(buffer);
 
     // Return file with Chinese filename
-    const filename = `销售订单汇总_${new Date().toISOString().split("T")[0]}.xlsx`;
+    const filename = `sales_summary_${new Date().toISOString().split("T")[0]}.xlsx`;
 
-    return new NextResponse(buffer, {
+    return new NextResponse(uint8Array, {
       status: 200,
       headers: {
         "Content-Type":
           "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-        "Content-Disposition": `attachment; filename="${filename}"; filename*=UTF-8''${encodeURIComponent(filename)}`,
+        "Content-Disposition": `attachment; filename="${filename}"`,
       },
     });
   } catch (error) {
