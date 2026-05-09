@@ -355,11 +355,18 @@ export default function SalesStatsNewPage() {
                             </SelectTrigger>
                             <SelectContent>
                               {flatModels.length > 0 ? (
-                                flatModels.map((model) => (
-                                  <SelectItem key={model.value} value={model.value}>
-                                    {model.category !== model.value ? `[${model.category}] ${model.value}` : model.value}
-                                  </SelectItem>
-                                ))
+                                flatModels.map((model) => {
+                                  const isCategory = model.category === model.value;
+                                  return (
+                                    <SelectItem 
+                                      key={model.value} 
+                                      value={model.value}
+                                      className={isCategory ? "text-blue-600 font-medium border border-blue-300 rounded-md my-1 bg-blue-50" : "text-gray-700"}
+                                    >
+                                      {isCategory ? model.category : `[${model.category}] ${model.value}`}
+                                    </SelectItem>
+                                  );
+                                })
                               ) : (
                                 <SelectItem value="单键盘黑色">单键盘黑色</SelectItem>
                               )}
