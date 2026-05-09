@@ -18,15 +18,15 @@ interface UserItem {
   created_at?: string;
 }
 
-const ROLE_OPTIONS = [
-  { value: "admin", label: "管理员" },
-  { value: "manager", label: "经理" },
-  { value: "user", label: "普通用户" },
-];
+interface RoleOption {
+  value: string;
+  label: string;
+}
 
 export default function UsersPage() {
   const router = useRouter();
   const [users, setUsers] = useState<UserItem[]>([]);
+  const [roleOptions, setRoleOptions] = useState<RoleOption[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<{ type: "success" | "error"; text: string } | null>(null);
@@ -43,7 +43,24 @@ export default function UsersPage() {
 
   useEffect(() => {
     fetchUsers();
+    fetchRoles();
   }, []);
+
+  const fetchRoles = async () => {
+    try {
+      const res = await fetch("/api/roles");
+      const data = await res.json();
+      if (data.success && data.data) {
+        const options = data.data.map((role: { id: string; name: string; description?: string }) => ({
+          value: role.id,
+          label: role.description || role.name,
+        }));
+        setRoleOptions(options);
+      }
+    } catch (error) {
+      console.error("Failed to fetch roles:", error);
+    }
+  };
 
   const fetchUsers = async () => {
     try {
@@ -184,7 +201,7 @@ export default function UsersPage() {
   };
 
   const getRoleLabel = (role: string) => {
-    return ROLE_OPTIONS.find(r => r.value === role)?.label || role;
+    return roleOptions.find(r => r.value === role)?.label || role;
   };
 
   const getRoleBadgeClass = (role: string) => {
@@ -408,7 +425,7 @@ export default function UsersPage() {
                   onChange={(e) => setFormData({ ...formData, role: e.target.value })}
                   className="mt-1 w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
                 >
-                  {ROLE_OPTIONS.map((option) => (
+                  {roleOptions.map((option) => (
                     <option key={option.value} value={option.value}>
                       {option.label}
                     </option>
