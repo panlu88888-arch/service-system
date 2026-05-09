@@ -74,7 +74,8 @@ export async function GET(request: NextRequest) {
       (o) =>
         o.order_no?.toLowerCase().includes(lowerSearch) ||
         o.customer_name?.toLowerCase().includes(lowerSearch) ||
-        o.phone?.includes(search)
+        o.phone?.includes(search) ||
+        o.return_logistics_no?.toLowerCase().includes(lowerSearch)
     );
   }
 
