@@ -44,7 +44,18 @@ export default function SalesStatsPage() {
     totalRevenue: 0,
     recordCount: 0,
   });
-  const [filters, setFilters] = useState<Record<string, string>>({});
+  // 获取本月日期范围
+  const getThisMonth = () => {
+    const now = new Date();
+    const year = now.getFullYear();
+    const month = String(now.getMonth() + 1).padStart(2, '0');
+    return {
+      startDate: `${year}-${month}-01`,
+      endDate: `${year}-${month}-${new Date(year, now.getMonth() + 1, 0).getDate()}`
+    };
+  };
+
+  const [filters, setFilters] = useState<Record<string, string>>(getThisMonth());
   const [searchInput, setSearchInput] = useState("");
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
@@ -397,6 +408,16 @@ export default function SalesStatsPage() {
               className="border border-gray-300 rounded px-3 py-2 text-sm"
               placeholder="结束日期"
             />
+            <button
+              onClick={() => {
+                const thisMonth = getThisMonth();
+                setFilters((prev) => ({ ...prev, ...thisMonth }));
+                setCurrentPage(1);
+              }}
+              className="px-3 py-2 text-sm bg-blue-50 text-blue-600 border border-blue-200 rounded hover:bg-blue-100 transition-colors"
+            >
+              本月
+            </button>
           </div>
         </div>
       </div>
