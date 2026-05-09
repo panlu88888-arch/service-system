@@ -95,7 +95,7 @@ export default function SalesStatsNewPage() {
   };
 
   // 仓库选项
-  const warehouseOptions = ['惠州仓', '京东仓', '京东POP仓', '自定义'];
+  const warehouseOptions = ['惠州仓', '京东仓', 'pop仓', '自定义'];
 
   const flatModels = getFlatModels(config);
 

@@ -718,7 +718,7 @@ export default function SalesStatsPage() {
                         <option value="">选择仓库</option>
                         <option value="惠州仓">惠州仓</option>
                         <option value="京东仓">京东仓</option>
-                        <option value="京东POP仓">京东POP仓</option>
+                        <option value="pop仓">pop仓</option>
                         <option value="自定义">自定义</option>
                       </select>
                     </td>
