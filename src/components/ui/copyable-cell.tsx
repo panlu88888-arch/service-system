@@ -2,7 +2,6 @@
 
 import { useState, useRef } from "react";
 import { Copy, Check } from "lucide-react";
-import { Tooltip, TooltipContent, TooltipTrigger, TooltipProvider } from "@/components/ui/tooltip";
 
 interface CopyableCellProps {
   value: string;
@@ -14,6 +13,8 @@ export function CopyableCell({ value, className = "", maxLength = 15 }: Copyable
   const [copied, setCopied] = useState(false);
   const [showTooltip, setShowTooltip] = useState(false);
   const [tooltipContent, setTooltipContent] = useState("");
+  const [isTruncated, setIsTruncated] = useState(false);
+  const containerRef = useRef<HTMLDivElement>(null);
   const timeoutRef = useRef<NodeJS.Timeout | null>(null);
 
   const handleCopy = async (e: React.MouseEvent) => {
@@ -51,13 +52,14 @@ export function CopyableCell({ value, className = "", maxLength = 15 }: Copyable
 
   return (
     <div 
+      ref={containerRef}
       className={`relative cursor-pointer group ${className}`}
       onClick={handleCopy}
       onMouseEnter={handleMouseEnter}
       onMouseLeave={handleMouseLeave}
     >
       <div className="flex items-center gap-1">
-        <span className={`truncate flex-1 ${needsTruncate ? 'text-gray-500' : ''}`}>
+        <span className={`flex-1 ${needsTruncate ? 'text-gray-500' : ''}`} style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
           {displayValue || "-"}
         </span>
         <span className={`opacity-0 group-hover:opacity-100 transition-opacity shrink-0 ${copied ? 'text-green-600' : 'text-gray-400'}`}>
@@ -69,9 +71,9 @@ export function CopyableCell({ value, className = "", maxLength = 15 }: Copyable
         </span>
       </div>
       
-      {/* 自定义 Tooltip */}
+      {/* 自定义悬停提示 - 显示完整内容 */}
       {showTooltip && tooltipContent && (
-        <div className="absolute z-50 left-0 top-full mt-1 bg-gray-900 text-white text-xs rounded px-3 py-2 shadow-lg whitespace-pre-wrap break-all max-w-lg">
+        <div className="absolute z-[9999] left-0 top-full mt-1 bg-gray-900 text-white text-xs rounded px-3 py-2 shadow-lg whitespace-pre-wrap break-all max-w-md">
           {tooltipContent}
         </div>
       )}
