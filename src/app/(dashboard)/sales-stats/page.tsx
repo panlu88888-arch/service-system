@@ -526,26 +526,34 @@ export default function SalesStatsPage() {
         </div>
       </div>
 
-      {/* Edit Dialog */}
+      {/* Edit Dialog - 使用新增页面相同的排版 */}
       <Dialog open={!!editItem} onOpenChange={() => setEditItem(null)}>
-        <DialogContent>
+        <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
-            <DialogTitle>编辑记录</DialogTitle>
+            <DialogTitle className="text-xl font-semibold">编辑记录</DialogTitle>
           </DialogHeader>
-          <div className="grid gap-4 py-4">
+          
+          {/* 基本信息 */}
+          <div className="bg-gray-50 rounded-lg p-4 mb-4">
+            <h3 className="text-sm font-medium text-gray-700 mb-3">基本信息</h3>
             <div className="grid grid-cols-2 gap-4">
               <div>
-                <label className="text-sm font-medium">日期</label>
+                <label className="block text-sm font-medium text-gray-700 mb-1">
+                  日期 <span className="text-red-500">*</span>
+                </label>
                 <Input
                   type="date"
                   value={editForm.date || ""}
                   onChange={(e) => setEditForm((f) => ({ ...f, date: e.target.value }))}
+                  className="w-full"
                 />
               </div>
               <div>
-                <label className="text-sm font-medium">平台</label>
+                <label className="block text-sm font-medium text-gray-700 mb-1">
+                  平台 <span className="text-red-500">*</span>
+                </label>
                 <select
-                  className="w-full border rounded px-3 py-2"
+                  className="w-full border border-gray-300 rounded px-3 py-2 bg-white focus:border-blue-500 focus:outline-none"
                   value={editForm.platform || ""}
                   onChange={(e) => setEditForm((f) => ({ ...f, platform: e.target.value }))}
                 >
@@ -556,66 +564,107 @@ export default function SalesStatsPage() {
                 </select>
               </div>
             </div>
-            <div>
-              <label className="text-sm font-medium">型号</label>
-              <Input
-                value={editForm.model || ""}
-                onChange={(e) => setEditForm((f) => ({ ...f, model: e.target.value }))}
-              />
-            </div>
-            <div className="grid grid-cols-3 gap-4">
-              <div>
-                <label className="text-sm font-medium">数量</label>
-                <Input
-                  type="number"
-                  value={editForm.quantity || ""}
-                  onChange={(e) => setEditForm((f) => ({ ...f, quantity: e.target.value }))}
-                />
-              </div>
-              <div>
-                <label className="text-sm font-medium">均价</label>
-                <Input
-                  type="number"
-                  value={editForm.avg_price || ""}
-                  onChange={(e) => setEditForm((f) => ({ ...f, avg_price: e.target.value }))}
-                />
-              </div>
-              <div>
-                <label className="text-sm font-medium">总价</label>
-                <Input
-                  type="number"
-                  value={editForm.total_price || ""}
-                  onChange={(e) => setEditForm((f) => ({ ...f, total_price: e.target.value }))}
-                />
-              </div>
-            </div>
-            <div className="grid grid-cols-2 gap-4">
-              <div>
-                <label className="text-sm font-medium">仓库</label>
-                <select
-                  className="w-full border rounded px-3 py-2"
-                  value={editForm.warehouse || ""}
-                  onChange={(e) => setEditForm((f) => ({ ...f, warehouse: e.target.value }))}
-                >
-                  <option value="">选择仓库</option>
-                  <option value="惠州仓">惠州仓</option>
-                  <option value="京东仓">京东仓</option>
-                  <option value="京东POP仓">京东POP仓</option>
-                  <option value="自定义">自定义</option>
-                </select>
-              </div>
-              <div>
-                <label className="text-sm font-medium">客服备注</label>
-                <Input
-                  value={editForm.customer_service_note || ""}
-                  onChange={(e) => setEditForm((f) => ({ ...f, customer_service_note: e.target.value }))}
-                />
-              </div>
+          </div>
+
+          {/* 明细信息 */}
+          <div className="bg-gray-50 rounded-lg p-4">
+            <h3 className="text-sm font-medium text-gray-700 mb-3">明细信息</h3>
+            <div className="overflow-x-auto">
+              <table className="w-full border-collapse">
+                <thead>
+                  <tr className="bg-white">
+                    <th className="px-4 py-3 text-left text-sm font-medium text-gray-700 border border-gray-200 min-w-48">
+                      型号 <span className="text-red-500">*</span>
+                    </th>
+                    <th className="px-4 py-3 text-left text-sm font-medium text-gray-700 border border-gray-200 w-24">
+                      数量
+                    </th>
+                    <th className="px-4 py-3 text-left text-sm font-medium text-gray-700 border border-gray-200 w-32">
+                      均价
+                    </th>
+                    <th className="px-4 py-3 text-left text-sm font-medium text-gray-700 border border-gray-200 w-32">
+                      总价
+                    </th>
+                    <th className="px-4 py-3 text-left text-sm font-medium text-gray-700 border border-gray-200 min-w-32">
+                      仓库
+                    </th>
+                    <th className="px-4 py-3 text-left text-sm font-medium text-gray-700 border border-gray-200 min-w-48">
+                      客服备注
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td className="px-4 py-2 border border-gray-200">
+                      <Input
+                        value={editForm.model || ""}
+                        onChange={(e) => setEditForm((f) => ({ ...f, model: e.target.value }))}
+                        placeholder="请输入型号"
+                        className="w-full"
+                      />
+                    </td>
+                    <td className="px-4 py-2 border border-gray-200">
+                      <Input
+                        type="number"
+                        min="0"
+                        value={editForm.quantity || ""}
+                        onChange={(e) => setEditForm((f) => ({ ...f, quantity: e.target.value }))}
+                        placeholder="0"
+                        className="w-full"
+                      />
+                    </td>
+                    <td className="px-4 py-2 border border-gray-200">
+                      <Input
+                        type="number"
+                        min="0"
+                        step="0.01"
+                        value={editForm.avg_price || ""}
+                        onChange={(e) => setEditForm((f) => ({ ...f, avg_price: e.target.value }))}
+                        placeholder="0.00"
+                        className="w-full"
+                      />
+                    </td>
+                    <td className="px-4 py-2 border border-gray-200">
+                      <Input
+                        type="number"
+                        min="0"
+                        step="0.01"
+                        value={editForm.total_price || ""}
+                        onChange={(e) => setEditForm((f) => ({ ...f, total_price: e.target.value }))}
+                        placeholder="0.00"
+                        className="w-full"
+                      />
+                    </td>
+                    <td className="px-4 py-2 border border-gray-200">
+                      <select
+                        className="w-full border border-gray-300 rounded px-3 py-2 bg-white focus:border-blue-500 focus:outline-none"
+                        value={editForm.warehouse || ""}
+                        onChange={(e) => setEditForm((f) => ({ ...f, warehouse: e.target.value }))}
+                      >
+                        <option value="">选择仓库</option>
+                        <option value="惠州仓">惠州仓</option>
+                        <option value="京东仓">京东仓</option>
+                        <option value="京东POP仓">京东POP仓</option>
+                        <option value="自定义">自定义</option>
+                      </select>
+                    </td>
+                    <td className="px-4 py-2 border border-gray-200">
+                      <Input
+                        value={editForm.customer_service_note || ""}
+                        onChange={(e) => setEditForm((f) => ({ ...f, customer_service_note: e.target.value }))}
+                        placeholder="备注"
+                        className="w-full"
+                      />
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
             </div>
           </div>
-          <DialogFooter>
+
+          <DialogFooter className="mt-4">
             <Button variant="outline" onClick={() => setEditItem(null)}>取消</Button>
-            <Button onClick={handleEditSave}>保存</Button>
+            <Button onClick={handleEditSave} className="bg-blue-600 hover:bg-blue-700">保存</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
