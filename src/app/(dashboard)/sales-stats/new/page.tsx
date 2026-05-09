@@ -1,15 +1,17 @@
 'use client';
 
-import { useState } from 'react';
+import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { ArrowLeft, Plus, Trash2, Save } from 'lucide-react';
+import { ArrowLeft, Plus, Trash2, Save, ChevronDownIcon } from 'lucide-react';
 import { useConfig } from '@/contexts/config-context';
 import {
   Select,
   SelectContent,
+  SelectGroup,
   SelectItem,
+  SelectLabel,
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
@@ -96,6 +98,22 @@ export default function SalesStatsNewPage() {
   const warehouseOptions = ['惠州仓', '京东仓', '京东POP仓', '自定义'];
 
   const flatModels = getFlatModels(config);
+
+  // Group models by category
+  const groupedModels = React.useMemo(() => {
+    const groups: { [key: string]: string[] } = {};
+    flatModels.forEach((model) => {
+      const cat = model.category;
+      if (!groups[cat]) {
+        groups[cat] = [];
+      }
+      // Only add sub-models (not the category itself)
+      if (cat !== model.value) {
+        groups[cat].push(model.value);
+      }
+    });
+    return groups;
+  }, [flatModels]);
 
   // Update totalPrice when quantity or unitPrice changes
   const updateDetail = (id: string, field: keyof SalesDetailItem, value: string | number) => {
@@ -354,23 +372,24 @@ export default function SalesStatsNewPage() {
                               <SelectValue placeholder="请选择型号" />
                             </SelectTrigger>
                             <SelectContent>
-                              {flatModels.length > 0 ? (
-                                flatModels.map((model) => {
-                                  const isCategory = model.category === model.value;
-                                  return (
-                                    <SelectItem 
-                                      key={model.value} 
-                                      value={model.value}
-                                      className={isCategory ? "text-blue-600 font-medium border border-blue-300 rounded-md my-1 bg-blue-50" : "text-gray-700"}
-                                    >
-                                      {isCategory ? model.category : `[${model.category}] ${model.value}`}
-                                    </SelectItem>
-                                  );
-                                })
+                              {Object.keys(groupedModels).length > 0 ? (
+                                Object.entries(groupedModels).map(([category, models]) => (
+                                  <SelectGroup key={category}>
+                                    <SelectLabel className="text-blue-600 font-medium bg-blue-50 border border-blue-300 rounded px-2 py-1 mx-1 my-1 flex items-center gap-1">
+                                      <ChevronDownIcon className="w-3 h-3" />
+                                      {category}
+                                    </SelectLabel>
+                                    {models.map((model) => (
+                                      <SelectItem key={model} value={model} className="pl-8 text-gray-700">
+                                        <span className="mr-2">•</span>{model}
+                                      </SelectItem>
+                                    ))}
+                                  </SelectGroup>
+                                ))
                               ) : (
                                 <SelectItem value="单键盘黑色">单键盘黑色</SelectItem>
                               )}
-                              <SelectItem value="__custom__">+ 自定义型号</SelectItem>
+                              <SelectItem value="__custom__" className="text-blue-600 font-medium">+ 自定义型号</SelectItem>
                             </SelectContent>
                           </Select>
                         )}
