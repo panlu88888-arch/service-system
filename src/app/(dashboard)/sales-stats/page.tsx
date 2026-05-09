@@ -59,17 +59,6 @@ export default function SalesStatsPage() {
   const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
   const [totalPages, setTotalPages] = useState(1);
 
-  // 获取当月第一天和最后一天
-  const getCurrentMonthRange = () => {
-    const now = new Date();
-    const firstDay = new Date(now.getFullYear(), now.getMonth(), 1);
-    const lastDay = new Date(now.getFullYear(), now.getMonth() + 1, 0);
-    return {
-      start: firstDay.toISOString().split('T')[0],
-      end: lastDay.toISOString().split('T')[0]
-    };
-  };
-
   const [filters, setFilters] = useState(() => {
     const month = getCurrentMonthRange();
     return {
@@ -255,10 +244,12 @@ export default function SalesStatsPage() {
   const getCurrentMonthRange = () => {
     const now = new Date();
     const year = now.getFullYear();
-    const month = String(now.getMonth() + 1).padStart(2, "0");
+    const month = now.getMonth();
+    const lastDay = new Date(year, month + 1, 0).getDate();
+    const monthStr = String(month + 1).padStart(2, "0");
     return {
-      start: `${year}-${month}-01`,
-      end: `${year}-${month}-31`,
+      start: `${year}-${monthStr}-01`,
+      end: `${year}-${monthStr}-${String(lastDay).padStart(2, "0")}`,
     };
   };
 
