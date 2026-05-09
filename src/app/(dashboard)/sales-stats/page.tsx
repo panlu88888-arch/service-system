@@ -288,22 +288,22 @@ export default function SalesStatsPage() {
             </div>
             <div className="flex-1 min-w-[200px]">
               <div className="text-sm text-gray-500 mb-1">开始日期</div>
-              <div className="flex gap-2">
-                <Input
-                  type="date"
-                  value={filters.startDate}
-                  onChange={(e) => setFilters((f) => ({ ...f, startDate: e.target.value }))}
-                />
-                <Button variant="outline" size="sm" onClick={setThisMonth}>本月</Button>
-              </div>
+              <Input
+                type="date"
+                value={filters.startDate}
+                onChange={(e) => setFilters((f) => ({ ...f, startDate: e.target.value }))}
+              />
             </div>
             <div className="flex-1 min-w-[200px]">
               <div className="text-sm text-gray-500 mb-1">结束日期</div>
-              <Input
-                type="date"
-                value={filters.endDate}
-                onChange={(e) => setFilters((f) => ({ ...f, endDate: e.target.value }))}
-              />
+              <div className="flex gap-2">
+                <Input
+                  type="date"
+                  value={filters.endDate}
+                  onChange={(e) => setFilters((f) => ({ ...f, endDate: e.target.value }))}
+                />
+                <Button variant="outline" size="sm" onClick={setThisMonth}>本月</Button>
+              </div>
             </div>
             <div className="flex-1 min-w-[200px]">
               <div className="text-sm text-gray-500 mb-1">搜索</div>
