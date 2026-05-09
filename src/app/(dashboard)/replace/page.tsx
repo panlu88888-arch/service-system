@@ -632,8 +632,30 @@ export default function ReplacePage() {
                     <TableCell className="max-w-[120px]"><CopyableCell value={order.afterSalesReason} /></TableCell>
                     <TableCell className="font-mono text-sm"><CopyableCell value={order.deliveryNo} /></TableCell>
                     <TableCell>{order.deliveryDate || "-"}</TableCell>
-                    <TableCell className="min-w-[150px]"><CopyableCell value={order.specialNote} maxLength={30} /></TableCell>
-                    <TableCell className="min-w-[100px]"><CopyableCell value={order.recorder} maxLength={20} /></TableCell>
+                    <TableCell className="min-w-[150px]">
+                      <TooltipProvider>
+                        <Tooltip>
+                          <TooltipTrigger asChild>
+                            <span className="cursor-help truncate block max-w-[200px]">{order.specialNote || "-"}</span>
+                          </TooltipTrigger>
+                          <TooltipContent side="top" className="max-w-md break-all z-50">
+                            <p>{order.specialNote || "-"}</p>
+                          </TooltipContent>
+                        </Tooltip>
+                      </TooltipProvider>
+                    </TableCell>
+                    <TableCell className="min-w-[100px]">
+                      <TooltipProvider>
+                        <Tooltip>
+                          <TooltipTrigger asChild>
+                            <span className="cursor-help">{order.recorder || "-"}</span>
+                          </TooltipTrigger>
+                          <TooltipContent side="top" className="z-50">
+                            <p>{order.recorder || "-"}</p>
+                          </TooltipContent>
+                        </Tooltip>
+                      </TooltipProvider>
+                    </TableCell>
                     <TableCell className="font-mono text-sm"><CopyableCell value={order.returnLogisticsNo} /></TableCell>
                     <TableCell>
                       <div className="flex gap-2">
