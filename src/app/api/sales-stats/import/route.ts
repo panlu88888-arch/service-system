@@ -1,6 +1,6 @@
 import * as XLSX from "xlsx";
 import { NextRequest, NextResponse } from "next/server";
-import { insertRecord } from "@/storage/database/memory-store";
+import { getSupabaseClient } from "@/storage/database/supabase-client";
 
 // 解析日期格式
 function parseDate(value: any): string {
@@ -162,21 +162,22 @@ export async function POST(request: NextRequest) {
       });
     }
 
-    // 保存到存储
+    // 保存到 Supabase 数据库
+    const supabase = getSupabaseClient();
     let successCount = 0;
-    for (const stat of stats) {
-      try {
-        const now = new Date().toISOString();
-        const record = {
-          id: `sales_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
-          ...stat,
-          created_at: now,
-          updated_at: now,
-        };
-        await insertRecord("sales_stats", record);
-        successCount++;
-      } catch (e) {
-        console.error("Failed to add stat:", e);
+    
+    if (supabase) {
+      for (const stat of stats) {
+        try {
+          const { error } = await supabase.from("sales_stats").insert(stat);
+          if (!error) {
+            successCount++;
+          } else {
+            console.error("Failed to insert:", error);
+          }
+        } catch (e) {
+          console.error("Failed to add stat:", e);
+        }
       }
     }
 

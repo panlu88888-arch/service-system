@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseClient } from "@/storage/database/supabase-client";
-import { deleteRecords } from "@/storage/database/memory-store";
 
 export async function POST(request: NextRequest) {
   const body = await request.json();
@@ -25,13 +24,7 @@ export async function POST(request: NextRequest) {
     }
   }
 
-  // 从内存存储删除
-  const memoryResult = await deleteRecords("sales_stats", ids);
-  if (memoryResult.error) {
-    console.error("Memory store delete error:", memoryResult.error);
-  }
-
-  if (supabaseError && memoryResult.error) {
+  if (supabaseError) {
     return NextResponse.json({ success: false, error: "删除失败" }, { status: 500 });
   }
 

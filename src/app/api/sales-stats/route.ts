@@ -54,21 +54,6 @@ export async function GET(request: NextRequest) {
 
   let statList: SalesStat[] = (stats || []) as SalesStat[];
 
-  // Also get data from memory store (for imported data)
-  const { data: memoryStats } = await queryTable<SalesStat>("sales_stats");
-  if (memoryStats && memoryStats.length > 0) {
-    // Merge memory store data with Supabase data, avoiding duplicates by ID
-    const existingIds = new Set(statList.map(s => s.id));
-    const newFromMemory = memoryStats.filter(s => !existingIds.has(s.id));
-    statList = [...statList, ...newFromMemory];
-    // Sort by date descending
-    statList.sort((a, b) => {
-      const dateA = a.date || "";
-      const dateB = b.date || "";
-      return dateB.localeCompare(dateA);
-    });
-  }
-
   // Apply filters
   if (search) {
     const lowerSearch = search.toLowerCase();
