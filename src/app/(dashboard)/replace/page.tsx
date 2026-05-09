@@ -632,8 +632,8 @@ export default function ReplacePage() {
                     <TableCell className="max-w-[120px]"><CopyableCell value={order.afterSalesReason} /></TableCell>
                     <TableCell className="font-mono text-sm"><CopyableCell value={order.deliveryNo} /></TableCell>
                     <TableCell>{order.deliveryDate || "-"}</TableCell>
-                    <TableCell className="min-w-[150px]">
-                      <span className="cursor-help truncate block max-w-[200px]" title={order.specialNote || ""}>{order.specialNote || "-"}</span>
+                    <TableCell className="whitespace-pre-wrap break-words max-w-[300px]">
+                      {order.specialNote || "-"}
                     </TableCell>
                     <TableCell className="min-w-[100px]">
                       <span className="cursor-help" title={order.recorder || ""}>{order.recorder || "-"}</span>
