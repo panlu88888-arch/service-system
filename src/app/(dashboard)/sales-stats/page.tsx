@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useCallback, useRef } from "react";
+import { useState, useEffect, useCallback, Fragment } from "react";
 import { useRouter } from "next/navigation";
 import {
   Table,
@@ -13,13 +13,12 @@ import {
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
-import { Textarea } from "@/components/ui/textarea";
-import { Plus, Trash2, Edit2, Search, ChevronLeft, ChevronRight, Download } from "lucide-react";
+import { Plus, Trash2, Edit2, Search, ChevronDown, ChevronRight } from "lucide-react";
 import { CopyableCell } from "@/components/ui/copyable-cell";
 import { useConfig } from "@/contexts/config-context";
 
 // 默认每页条数
-const DEFAULT_PAGE_SIZE = 20;
+const DEFAULT_PAGE_SIZE = 50;
 
 interface SalesStat {
   id: string;
@@ -27,505 +26,404 @@ interface SalesStat {
   platform: string;
   model: string;
   quantity: string;
-  avgPrice: string;
-  totalPrice: string;
+  avg_price: string;
+  total_price: string;
   warehouse: string;
-  customerServiceNote: string;
+  customer_service_note: string;
   recorder: string;
-  createdAt: string;
-  updatedAt: string;
+  created_at: string;
+  updated_at: string;
+}
+
+interface GroupedStat {
+  key: string;
+  date: string;
+  platform: string;
+  items: SalesStat[];
+  totalQuantity: number;
+  totalRevenue: number;
 }
 
 export default function SalesStatsPage() {
   const router = useRouter();
-  const [stats, setStats] = useState<SalesStat[]>([]);
-  const [statistics, setStatistics] = useState<{ totalQuantity: number; totalRevenue: number; recordCount: number }>({
+  const [groups, setGroups] = useState<GroupedStat[]>([]);
+  const [expandedGroups, setExpandedGroups] = useState<Set<string>>(new Set());
+  const [statistics, setStatistics] = useState({
+    total: 0,
+    thisMonth: 0,
     totalQuantity: 0,
     totalRevenue: 0,
-    recordCount: 0,
   });
-  // 获取本月日期范围
-  const getThisMonth = () => {
-    const now = new Date();
-    const year = now.getFullYear();
-    const month = String(now.getMonth() + 1).padStart(2, '0');
-    return {
-      startDate: `${year}-${month}-01`,
-      endDate: `${year}-${month}-${new Date(year, now.getMonth() + 1, 0).getDate()}`
-    };
-  };
-
-  const [filters, setFilters] = useState<Record<string, string>>(getThisMonth());
-  const [searchInput, setSearchInput] = useState("");
-  const [currentPage, setCurrentPage] = useState(1);
+  const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
-  const [selectedRows, setSelectedRows] = useState<Set<string>>(new Set());
-  const [dialogOpen, setDialogOpen] = useState(false);
-  const [editStat, setEditStat] = useState<SalesStat | null>(null);
-  const [formData, setFormData] = useState({
-    date: "",
+  const [totalPages, setTotalPages] = useState(1);
+  const [search, setSearch] = useState("");
+  const [filters, setFilters] = useState({
     platform: "",
     model: "",
-    quantity: "",
-    avgPrice: "",
-    totalPrice: "",
-    warehouse: "",
-    customerServiceNote: "",
-    recorder: "",
+    startDate: "",
+    endDate: "",
   });
+  const [editItem, setEditItem] = useState<SalesStat | null>(null);
+  const [editForm, setEditForm] = useState<Partial<SalesStat>>({});
+  const [deleteId, setDeleteId] = useState<string | null>(null);
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [selectAll, setSelectAll] = useState(false);
   const { config } = useConfig();
 
-  // 计算总价（当数量或均价变化时）
-  const calculateTotal = useCallback((qty: string, avg: string) => {
-    const q = parseFloat(qty) || 0;
-    const a = parseFloat(avg) || 0;
-    return (q * a).toFixed(2);
-  }, []);
-
-  // 自动更新总价
-  useEffect(() => {
-    const total = calculateTotal(formData.quantity, formData.avgPrice);
-    if (total !== formData.totalPrice && !editStat) {
-      setFormData(prev => ({ ...prev, totalPrice: total }));
-    }
-  }, [formData.quantity, formData.avgPrice, calculateTotal, editStat, formData.totalPrice]);
-
-  // 数据库字段映射到前端字段
-  const mapDbToFrontend = (record: Record<string, unknown>): SalesStat => ({
-    id: String(record.id || ""),
-    date: String(record.date || ""),
-    platform: String(record.platform || ""),
-    model: String(record.model || ""),
-    quantity: String(record.quantity || ""),
-    avgPrice: String(record.avg_price || ""),
-    totalPrice: String(record.total_price || ""),
-    warehouse: String(record.warehouse || ""),
-    customerServiceNote: String(record.customer_service_note || ""),
-    recorder: String(record.recorder || ""),
-    createdAt: String(record.created_at || ""),
-    updatedAt: String(record.updated_at || ""),
-  });
+  const getGroupKey = (date: string, platform: string) => `${date}|${platform}`;
 
   const fetchStats = useCallback(async () => {
-    const params = new URLSearchParams();
-    if (filters.search) params.set("search", filters.search);
-    if (filters.platform) params.set("platform", filters.platform);
-    if (filters.model) params.set("model", filters.model);
-    if (filters.startDate) params.set("startDate", filters.startDate);
-    if (filters.endDate) params.set("endDate", filters.endDate);
+    try {
+      const params = new URLSearchParams();
+      params.append("page", String(page));
+      params.append("pageSize", String(pageSize));
+      if (search) params.append("search", search);
+      if (filters.platform) params.append("platform", filters.platform);
+      if (filters.model) params.append("model", filters.model);
+      if (filters.startDate) params.append("startDate", filters.startDate);
+      if (filters.endDate) params.append("endDate", filters.endDate);
 
-    const res = await fetch(`/api/sales-stats?${params.toString()}`);
-    const data = await res.json();
-    setStats(Array.isArray(data.data) ? data.data.map(mapDbToFrontend) : []);
-    setStatistics(data.statistics || { totalQuantity: 0, totalRevenue: 0, recordCount: 0 });
-  }, [filters]);
+      const res = await fetch(`/api/sales-stats?${params.toString()}`);
+      const data = await res.json();
+
+      // Group by date and platform
+      const grouped: Map<string, GroupedStat> = new Map();
+      data.data?.forEach((record: SalesStat) => {
+        const key = getGroupKey(record.date, record.platform);
+        const qty = parseFloat(record.quantity) || 0;
+        const revenue = parseFloat(record.total_price) || 0;
+        
+        if (grouped.has(key)) {
+          const existing = grouped.get(key)!;
+          existing.items.push(record);
+          existing.totalQuantity += qty;
+          existing.totalRevenue += revenue;
+        } else {
+          grouped.set(key, {
+            key,
+            date: record.date,
+            platform: record.platform,
+            items: [record],
+            totalQuantity: qty,
+            totalRevenue: revenue,
+          });
+        }
+      });
+
+      // Sort groups by date descending
+      const sortedGroups = Array.from(grouped.values()).sort((a, b) => {
+        return b.date.localeCompare(a.date) || b.platform.localeCompare(a.platform);
+      });
+
+      setGroups(sortedGroups);
+      setStatistics(data.statistics || { total: 0, thisMonth: 0, totalQuantity: 0, totalRevenue: 0 });
+      setTotalPages(data.pagination?.totalPages || 1);
+    } catch (error) {
+      console.error("Failed to fetch sales stats:", error);
+    }
+  }, [page, pageSize, search, filters]);
 
   useEffect(() => {
     fetchStats();
   }, [fetchStats]);
 
-  const handleSearch = () => {
-    setFilters((prev) => ({ ...prev, search: searchInput }));
-    setCurrentPage(1);
+  const toggleGroup = (key: string) => {
+    setExpandedGroups((prev) => {
+      const next = new Set(prev);
+      if (next.has(key)) {
+        next.delete(key);
+      } else {
+        next.add(key);
+      }
+      return next;
+    });
+  };
+
+  const toggleSelectAll = () => {
+    if (selectAll) {
+      setSelectedIds(new Set());
+      setSelectAll(false);
+    } else {
+      const allIds = groups.flatMap((g) => g.items.map((item) => item.id));
+      setSelectedIds(new Set(allIds));
+      setSelectAll(true);
+    }
+  };
+
+  const toggleSelectItem = (id: string) => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) {
+        next.delete(id);
+      } else {
+        next.add(id);
+      }
+      return next;
+    });
+  };
+
+  const handleBatchDelete = async () => {
+    if (selectedIds.size === 0) return;
+    if (!confirm(`确定要删除选中的 ${selectedIds.size} 条记录吗？`)) return;
+
+    try {
+      const res = await fetch("/api/sales-stats/batch-delete", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ids: Array.from(selectedIds) }),
+      });
+      if (res.ok) {
+        setSelectedIds(new Set());
+        setSelectAll(false);
+        fetchStats();
+      }
+    } catch (error) {
+      console.error("Batch delete failed:", error);
+    }
+  };
+
+  const handleEdit = (item: SalesStat) => {
+    setEditItem(item);
+    setEditForm({ ...item });
+  };
+
+  const handleEditSave = async () => {
+    if (!editItem) return;
+    try {
+      const res = await fetch(`/api/sales-stats/${editItem.id}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(editForm),
+      });
+      if (res.ok) {
+        setEditItem(null);
+        fetchStats();
+      }
+    } catch (error) {
+      console.error("Update failed:", error);
+    }
   };
 
   const handleDelete = async (id: string) => {
     if (!confirm("确定要删除这条记录吗？")) return;
-    await fetch(`/api/sales-stats/${id}`, { method: "DELETE" });
-    fetchStats();
-  };
-
-  const handleBatchDelete = async () => {
-    if (selectedRows.size === 0) return;
-    if (!confirm(`确定要删除选中的 ${selectedRows.size} 条记录吗？`)) return;
-
     try {
-      const ids = Array.from(selectedRows);
-      const res = await fetch("/api/sales-stats/batch-delete", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ids }),
+      const res = await fetch(`/api/sales-stats/${id}`, {
+        method: "DELETE",
       });
-      const data = await res.json();
-
-      if (data.success) {
-        setSelectedRows(new Set());
-        await fetchStats();
-      } else {
-        alert(data.error || "删除失败");
+      if (res.ok) {
+        fetchStats();
       }
     } catch (error) {
-      alert("删除失败，请重试");
+      console.error("Delete failed:", error);
     }
   };
 
-  const handleExport = () => {
-    // 构建导出数据
-    const headers = ["日期", "平台", "型号", "数量", "均价", "总价", "仓库", "客服备注", "录入员"];
-    const rows = (selectedRows.size > 0 ? stats.filter(s => selectedRows.has(s.id)) : stats).map(s => [
-      s.date,
-      s.platform,
-      s.model,
-      s.quantity,
-      s.avgPrice,
-      s.totalPrice,
-      s.warehouse,
-      s.customerServiceNote,
-      s.recorder,
-    ]);
-
-    const csvContent = [
-      headers.join(","),
-      ...rows.map(row => row.map(cell => `"${cell}"`).join(","))
-    ].join("\n");
-
-    const blob = new Blob(["\ufeff" + csvContent], { type: "text/csv;charset=utf-8" });
-    const url = window.URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `销售统计_${new Date().toISOString().split("T")[0]}.csv`;
-    a.click();
-    window.URL.revokeObjectURL(url);
-  };
-
-  const handleSelectAll = () => {
-    if (selectedRows.size === paginatedStats.length) {
-      setSelectedRows(new Set());
-    } else {
-      setSelectedRows(new Set(paginatedStats.map((s) => s.id)));
-    }
-  };
-
-  const handleSelectRow = (id: string) => {
-    const newSet = new Set(selectedRows);
-    if (newSet.has(id)) {
-      newSet.delete(id);
-    } else {
-      newSet.add(id);
-    }
-    setSelectedRows(newSet);
-  };
-
-  const openAddDialog = () => {
-    setEditStat(null);
-    setFormData({
-      date: new Date().toISOString().split("T")[0],
-      platform: "",
-      model: "",
-      quantity: "",
-      avgPrice: "",
-      totalPrice: "",
-      warehouse: "",
-      customerServiceNote: "",
-      recorder: "",
-    });
-    setDialogOpen(true);
-  };
-
-  const openEditDialog = (stat: SalesStat) => {
-    setEditStat(stat);
-    setFormData({
-      date: stat.date,
-      platform: stat.platform,
-      model: stat.model,
-      quantity: stat.quantity,
-      avgPrice: stat.avgPrice,
-      totalPrice: stat.totalPrice,
-      warehouse: stat.warehouse,
-      customerServiceNote: stat.customerServiceNote,
-      recorder: stat.recorder,
-    });
-    setDialogOpen(true);
-  };
-
-  const handleSubmit = async () => {
-    if (!formData.date || !formData.model) {
-      alert("请填写日期和型号");
-      return;
-    }
-
-    const payload = {
-      date: formData.date,
-      platform: formData.platform,
-      model: formData.model,
-      quantity: formData.quantity,
-      avg_price: formData.avgPrice,
-      total_price: formData.totalPrice || calculateTotal(formData.quantity, formData.avgPrice),
-      warehouse: formData.warehouse,
-      customer_service_note: formData.customerServiceNote,
-      recorder: formData.recorder,
+  // Get current month's date range
+  const getCurrentMonthRange = () => {
+    const now = new Date();
+    const year = now.getFullYear();
+    const month = String(now.getMonth() + 1).padStart(2, "0");
+    return {
+      start: `${year}-${month}-01`,
+      end: `${year}-${month}-31`,
     };
-
-    try {
-      if (editStat) {
-        await fetch(`/api/sales-stats/${editStat.id}`, {
-          method: "PUT",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(payload),
-        });
-      } else {
-        await fetch("/api/sales-stats", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(payload),
-        });
-      }
-      setDialogOpen(false);
-      fetchStats();
-    } catch (error) {
-      alert("保存失败，请重试");
-    }
   };
 
-  const paginatedStats = stats.slice((currentPage - 1) * pageSize, currentPage * pageSize);
-  const totalPages = Math.ceil(stats.length / pageSize);
+  const setThisMonth = () => {
+    const range = getCurrentMonthRange();
+    setFilters((prev) => ({ ...prev, startDate: range.start, endDate: range.end }));
+  };
 
-  // 获取平台列表
-  const platformOptions = config?.platforms || [
-    "天猫", "京东POP", "京东自营", "抖音", "抖音企业店", "拼多多视感店",
-    "拼多多旗舰店", "小红书", "快手", "得物格势", "得物视感", "B站",
-    "视频号格势店", "视频号视感店", "闲鱼", "荣耀", "有品", "微信商店"
-  ];
-
-  // 获取型号列表
-  const modelOptions = config?.models?.flatMap((cat: { name: string; children?: string[] }) => 
-    cat.children ? [cat.name, ...cat.children] : [cat.name]
-  ) || [];
+  const platforms = config?.platforms || [];
 
   return (
-    <div className="bg-gray-50 min-h-screen">
-      {/* Header */}
-      <div className="bg-gradient-to-r from-emerald-600 to-teal-600 text-white px-6 py-4">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <svg className="w-7 h-7 text-emerald-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
-            </svg>
-            <h1 className="text-xl font-semibold">销售订单统计</h1>
-          </div>
-          <div className="flex items-center gap-3">
-            <Button
-              variant="outline"
-              className="bg-white/20 border-white/30 text-white hover:bg-white/30"
-              onClick={() => router.push('/sales-stats/new')}
-            >
-              <Plus className="w-4 h-4 mr-1" />
-              新增记录
-            </Button>
-            <Button
-              variant="outline"
-              className="bg-white/20 border-white/30 text-white hover:bg-white/30"
-              onClick={handleExport}
-            >
-              <Download className="w-4 h-4 mr-1" />
-              导出
+    <div className="min-h-screen bg-gray-50 p-6">
+      <div className="max-w-7xl mx-auto">
+        {/* Header */}
+        <div className="flex items-center justify-between mb-6">
+          <h1 className="text-2xl font-bold text-gray-900">销售订单统计</h1>
+          <div className="flex gap-2">
+            <Button onClick={() => router.push("/sales-stats/new")}>
+              <Plus className="w-4 h-4 mr-1" /> 新增记录
             </Button>
           </div>
         </div>
-      </div>
 
-      {/* Statistics */}
-      <div className="bg-white border-b border-gray-200 px-6 py-4">
-        <div className="flex gap-8 flex-wrap">
-          <div className="flex items-center gap-2">
-            <span className="text-gray-600">记录数:</span>
-            <span className="text-emerald-600 font-bold text-lg">{statistics.recordCount}</span>
+        {/* Statistics Cards */}
+        <div className="grid grid-cols-4 gap-4 mb-6">
+          <div className="bg-white rounded-lg shadow p-4">
+            <div className="text-sm text-gray-500">总记录数</div>
+            <div className="text-2xl font-bold">{statistics.total}</div>
           </div>
-          <div className="flex items-center gap-2">
-            <span className="text-gray-600">总数量:</span>
-            <span className="text-emerald-600 font-bold text-lg">{statistics.totalQuantity.toLocaleString()}</span>
+          <div className="bg-white rounded-lg shadow p-4">
+            <div className="text-sm text-gray-500">本月新增</div>
+            <div className="text-2xl font-bold">{statistics.thisMonth}</div>
           </div>
-          <div className="flex items-center gap-2">
-            <span className="text-gray-600">总收入:</span>
-            <span className="text-emerald-600 font-bold text-lg">¥{statistics.totalRevenue.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+          <div className="bg-white rounded-lg shadow p-4">
+            <div className="text-sm text-gray-500">本月销量</div>
+            <div className="text-2xl font-bold">{statistics.totalQuantity}</div>
+          </div>
+          <div className="bg-white rounded-lg shadow p-4">
+            <div className="text-sm text-gray-500">本月销售额</div>
+            <div className="text-2xl font-bold">¥{statistics.totalRevenue.toFixed(2)}</div>
           </div>
         </div>
-      </div>
 
-      {/* Filters */}
-      <div className="bg-white border-b border-gray-200 px-6 py-4">
-        <div className="flex items-center justify-between gap-4 flex-wrap">
-          <div className="flex items-center gap-3 flex-1">
-            <div className="relative flex-1 max-w-md">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+        {/* Filters */}
+        <div className="bg-white rounded-lg shadow p-4 mb-6">
+          <div className="flex flex-wrap gap-4">
+            <div className="flex-1 min-w-[200px]">
+              <div className="text-sm text-gray-500 mb-1">平台</div>
+              <select
+                className="w-full border rounded px-3 py-2"
+                value={filters.platform}
+                onChange={(e) => setFilters((f) => ({ ...f, platform: e.target.value }))}
+              >
+                <option value="">全部平台</option>
+                {platforms.map((p: string) => (
+                  <option key={p} value={p}>{p}</option>
+                ))}
+              </select>
+            </div>
+            <div className="flex-1 min-w-[200px]">
+              <div className="text-sm text-gray-500 mb-1">开始日期</div>
+              <div className="flex gap-2">
+                <Input
+                  type="date"
+                  value={filters.startDate}
+                  onChange={(e) => setFilters((f) => ({ ...f, startDate: e.target.value }))}
+                />
+                <Button variant="outline" size="sm" onClick={setThisMonth}>本月</Button>
+              </div>
+            </div>
+            <div className="flex-1 min-w-[200px]">
+              <div className="text-sm text-gray-500 mb-1">结束日期</div>
               <Input
-                placeholder="搜索平台、型号、仓库..."
-                value={searchInput}
-                onChange={(e) => setSearchInput(e.target.value)}
-                onKeyDown={(e) => e.key === "Enter" && handleSearch()}
-                className="pl-10 border-gray-300"
+                type="date"
+                value={filters.endDate}
+                onChange={(e) => setFilters((f) => ({ ...f, endDate: e.target.value }))}
               />
             </div>
-            <Button onClick={handleSearch} variant="outline" className="border-gray-300">
-              搜索
-            </Button>
-          </div>
-          <div className="flex items-center gap-3 flex-wrap">
-            <select
-              value={filters.platform || ""}
-              onChange={(e) => {
-                setFilters((prev) => ({ ...prev, platform: e.target.value }));
-                setCurrentPage(1);
-              }}
-              className="border border-gray-300 rounded px-3 py-2 text-sm"
-            >
-              <option value="">全部平台</option>
-              {platformOptions.map(p => (
-                <option key={p} value={p}>{p}</option>
-              ))}
-            </select>
-            <select
-              value={filters.model || ""}
-              onChange={(e) => {
-                setFilters((prev) => ({ ...prev, model: e.target.value }));
-                setCurrentPage(1);
-              }}
-              className="border border-gray-300 rounded px-3 py-2 text-sm"
-            >
-              <option value="">全部型号</option>
-              {modelOptions.map((m: string) => (
-                <option key={m} value={m}>{m}</option>
-              ))}
-            </select>
-            <input
-              type="date"
-              value={filters.startDate || ""}
-              onChange={(e) => {
-                setFilters((prev) => ({ ...prev, startDate: e.target.value }));
-                setCurrentPage(1);
-              }}
-              className="border border-gray-300 rounded px-3 py-2 text-sm"
-              placeholder="开始日期"
-            />
-            <span className="text-gray-400">-</span>
-            <input
-              type="date"
-              value={filters.endDate || ""}
-              onChange={(e) => {
-                setFilters((prev) => ({ ...prev, endDate: e.target.value }));
-                setCurrentPage(1);
-              }}
-              className="border border-gray-300 rounded px-3 py-2 text-sm"
-              placeholder="结束日期"
-            />
-            <button
-              onClick={() => {
-                const thisMonth = getThisMonth();
-                setFilters((prev) => ({ ...prev, ...thisMonth }));
-                setCurrentPage(1);
-              }}
-              className="px-3 py-2 text-sm bg-blue-50 text-blue-600 border border-blue-200 rounded hover:bg-blue-100 transition-colors"
-            >
-              本月
-            </button>
+            <div className="flex-1 min-w-[200px]">
+              <div className="text-sm text-gray-500 mb-1">搜索</div>
+              <div className="relative">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+                <Input
+                  className="pl-9"
+                  placeholder="搜索型号、备注..."
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                />
+              </div>
+            </div>
           </div>
         </div>
-      </div>
 
-      {/* Selected actions */}
-      {selectedRows.size > 0 && (
-        <div className="bg-amber-50 border-b border-amber-200 px-6 py-3 flex items-center justify-between">
-          <span className="text-amber-800">
-            已选择 <strong>{selectedRows.size}</strong> 条记录
-          </span>
-          <div className="flex gap-2">
-            <Button
-              variant="destructive"
-              size="sm"
-              onClick={handleBatchDelete}
-            >
-              <Trash2 className="w-4 h-4 mr-1" />
-              批量删除
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setSelectedRows(new Set())}
-            >
-              取消选择
+        {/* Batch Actions */}
+        {selectedIds.size > 0 && (
+          <div className="bg-blue-50 rounded-lg p-3 mb-4 flex items-center justify-between">
+            <span>已选择 {selectedIds.size} 条记录</span>
+            <Button variant="destructive" size="sm" onClick={handleBatchDelete}>
+              <Trash2 className="w-4 h-4 mr-1" /> 批量删除
             </Button>
           </div>
-        </div>
-      )}
+        )}
 
-      {/* Table */}
-      <div className="bg-white m-4 rounded-lg shadow overflow-hidden">
-        <div className="overflow-x-auto">
+        {/* Table */}
+        <div className="bg-white rounded-lg shadow overflow-hidden">
           <Table>
             <TableHeader>
-              <TableRow className="bg-gray-50">
+              <TableRow>
                 <TableHead className="w-10">
                   <input
                     type="checkbox"
-                    checked={paginatedStats.length > 0 && selectedRows.size === paginatedStats.length}
-                    onChange={handleSelectAll}
+                    checked={selectAll}
+                    onChange={toggleSelectAll}
                     className="rounded"
                   />
                 </TableHead>
-                <TableHead className="whitespace-nowrap">日期</TableHead>
-                <TableHead className="whitespace-nowrap">平台</TableHead>
-                <TableHead className="whitespace-nowrap">型号</TableHead>
-                <TableHead className="whitespace-nowrap w-20">数量</TableHead>
-                <TableHead className="whitespace-nowrap w-24">均价</TableHead>
-                <TableHead className="whitespace-nowrap w-28">总价</TableHead>
-                <TableHead className="whitespace-nowrap">仓库</TableHead>
-                <TableHead className="whitespace-nowrap">客服备注</TableHead>
-                <TableHead className="whitespace-nowrap">录入员</TableHead>
-                <TableHead className="whitespace-nowrap w-24">操作</TableHead>
+                <TableHead className="w-12">日期</TableHead>
+                <TableHead className="w-28">平台</TableHead>
+                <TableHead>型号</TableHead>
+                <TableHead className="w-20">数量</TableHead>
+                <TableHead className="w-24">均价</TableHead>
+                <TableHead className="w-28">总价</TableHead>
+                <TableHead className="w-24">仓库</TableHead>
+                <TableHead>客服备注</TableHead>
+                <TableHead className="w-24">操作</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
-              {paginatedStats.length === 0 ? (
+              {groups.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={11} className="text-center py-12 text-gray-500">
+                  <TableCell colSpan={10} className="text-center text-gray-500 py-8">
                     暂无数据
                   </TableCell>
                 </TableRow>
               ) : (
-                paginatedStats.map((stat) => (
-                  <TableRow key={stat.id} className="hover:bg-gray-50">
-                    <TableCell>
-                      <input
-                        type="checkbox"
-                        checked={selectedRows.has(stat.id)}
-                        onChange={() => handleSelectRow(stat.id)}
-                        className="rounded"
-                      />
-                    </TableCell>
-                    <TableCell className="whitespace-nowrap">{stat.date}</TableCell>
-                    <TableCell className="whitespace-nowrap">{stat.platform || "-"}</TableCell>
-                    <TableCell className="whitespace-nowrap font-medium">{stat.model}</TableCell>
-                    <TableCell className="whitespace-nowrap text-right">{stat.quantity || "-"}</TableCell>
-                    <TableCell className="whitespace-nowrap text-right">
-                      {stat.avgPrice ? `¥${parseFloat(stat.avgPrice).toFixed(2)}` : "-"}
-                    </TableCell>
-                    <TableCell className="whitespace-nowrap text-right font-medium text-emerald-600">
-                      {stat.totalPrice ? `¥${parseFloat(stat.totalPrice).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : "-"}
-                    </TableCell>
-                    <TableCell className="whitespace-nowrap">{stat.warehouse || "-"}</TableCell>
-                    <TableCell className="max-w-xs truncate" title={stat.customerServiceNote}>
-                      {stat.customerServiceNote || "-"}
-                    </TableCell>
-                    <TableCell className="whitespace-nowrap">{stat.recorder || "-"}</TableCell>
-                    <TableCell>
-                      <div className="flex gap-2">
+                groups.map((group) => (
+                  <Fragment key={group.key}>
+                    {/* Group Header Row */}
+                    <TableRow className="bg-gray-100 font-medium hover:bg-gray-100">
+                      <TableCell>
                         <button
-                          onClick={() => openEditDialog(stat)}
-                          className="text-blue-600 hover:text-blue-800 p-1"
-                          title="编辑"
+                          onClick={() => toggleGroup(group.key)}
+                          className="p-1 hover:bg-gray-200 rounded"
                         >
-                          <Edit2 className="w-4 h-4" />
+                          {expandedGroups.has(group.key) ? (
+                            <ChevronDown className="w-4 h-4" />
+                          ) : (
+                            <ChevronRight className="w-4 h-4" />
+                          )}
                         </button>
-                        <button
-                          onClick={() => handleDelete(stat.id)}
-                          className="text-red-600 hover:text-red-800 p-1"
-                          title="删除"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
-                      </div>
-                    </TableCell>
-                  </TableRow>
+                      </TableCell>
+                      <TableCell>{group.date}</TableCell>
+                      <TableCell>{group.platform}</TableCell>
+                      <TableCell colSpan={4} className="text-right">
+                        <span className="font-semibold">
+                          合计：{group.items.length} 个型号 | 数量：{group.totalQuantity} | 销售额：¥{group.totalRevenue.toFixed(2)}
+                        </span>
+                      </TableCell>
+                      <TableCell colSpan={3}></TableCell>
+                    </TableRow>
+                    {/* Detail Rows */}
+                    {expandedGroups.has(group.key) &&
+                      group.items.map((item) => (
+                        <TableRow key={item.id} className="hover:bg-gray-50">
+                          <TableCell>
+                            <input
+                              type="checkbox"
+                              checked={selectedIds.has(item.id)}
+                              onChange={() => toggleSelectItem(item.id)}
+                              className="rounded"
+                            />
+                          </TableCell>
+                          <TableCell></TableCell>
+                          <TableCell></TableCell>
+                          <TableCell>
+                            <CopyableCell value={item.model} />
+                          </TableCell>
+                          <TableCell className="w-20">{item.quantity}</TableCell>
+                          <TableCell className="w-24">¥{item.avg_price}</TableCell>
+                          <TableCell className="w-28">¥{item.total_price}</TableCell>
+                          <TableCell className="w-24">{item.warehouse}</TableCell>
+                          <TableCell className="max-w-xs truncate" title={item.customer_service_note}>
+                            {item.customer_service_note}
+                          </TableCell>
+                          <TableCell className="w-24">
+                            <div className="flex gap-1">
+                              <Button variant="ghost" size="sm" onClick={() => handleEdit(item)}>
+                                <Edit2 className="w-4 h-4" />
+                              </Button>
+                              <Button variant="ghost" size="sm" onClick={() => handleDelete(item.id)}>
+                                <Trash2 className="w-4 h-4 text-red-500" />
+                              </Button>
+                            </div>
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                  </Fragment>
                 ))
               )}
             </TableBody>
@@ -533,56 +431,56 @@ export default function SalesStatsPage() {
         </div>
 
         {/* Pagination */}
-        <div className="bg-white border-t border-gray-200 px-4 py-3 flex items-center justify-between">
-          <div className="flex items-center gap-2 text-sm text-gray-600">
-            <span>每页</span>
+        <div className="flex items-center justify-between mt-4">
+          <div className="flex items-center gap-2">
+            <span className="text-sm text-gray-500">每页</span>
             <select
+              className="border rounded px-2 py-1"
               value={pageSize}
               onChange={(e) => {
                 setPageSize(Number(e.target.value));
-                setCurrentPage(1);
+                setPage(1);
               }}
-              className="border border-gray-300 rounded px-2 py-1"
             >
               <option value={20}>20</option>
               <option value={50}>50</option>
               <option value={100}>100</option>
             </select>
-            <span>条，共 {stats.length} 条</span>
+            <span className="text-sm text-gray-500">条</span>
           </div>
           <div className="flex items-center gap-2">
             <Button
               variant="outline"
               size="sm"
-              onClick={() => setCurrentPage(1)}
-              disabled={currentPage === 1}
+              onClick={() => setPage(1)}
+              disabled={page === 1}
             >
               首页
             </Button>
             <Button
               variant="outline"
               size="sm"
-              onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-              disabled={currentPage === 1}
+              onClick={() => setPage((p) => Math.max(1, p - 1))}
+              disabled={page === 1}
             >
-              <ChevronLeft className="w-4 h-4" />
+              上一页
             </Button>
-            <span className="px-3 py-1 text-sm">
-              第 {currentPage} / {totalPages || 1} 页
+            <span className="text-sm">
+              第 {page} / {totalPages} 页
             </span>
             <Button
               variant="outline"
               size="sm"
-              onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
-              disabled={currentPage >= totalPages}
+              onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+              disabled={page >= totalPages}
             >
-              <ChevronRight className="w-4 h-4" />
+              下一页
             </Button>
             <Button
               variant="outline"
               size="sm"
-              onClick={() => setCurrentPage(totalPages)}
-              disabled={currentPage >= totalPages}
+              onClick={() => setPage(totalPages)}
+              disabled={page >= totalPages}
             >
               末页
             </Button>
@@ -590,111 +488,96 @@ export default function SalesStatsPage() {
         </div>
       </div>
 
-      {/* Add/Edit Dialog */}
-      <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-        <DialogContent className="max-w-2xl">
+      {/* Edit Dialog */}
+      <Dialog open={!!editItem} onOpenChange={() => setEditItem(null)}>
+        <DialogContent>
           <DialogHeader>
-            <DialogTitle>{editStat ? "编辑记录" : "新增记录"}</DialogTitle>
+            <DialogTitle>编辑记录</DialogTitle>
           </DialogHeader>
-          <div className="grid grid-cols-3 gap-4 py-4">
+          <div className="grid gap-4 py-4">
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <label className="text-sm font-medium">日期</label>
+                <Input
+                  type="date"
+                  value={editForm.date || ""}
+                  onChange={(e) => setEditForm((f) => ({ ...f, date: e.target.value }))}
+                />
+              </div>
+              <div>
+                <label className="text-sm font-medium">平台</label>
+                <select
+                  className="w-full border rounded px-3 py-2"
+                  value={editForm.platform || ""}
+                  onChange={(e) => setEditForm((f) => ({ ...f, platform: e.target.value }))}
+                >
+                  <option value="">选择平台</option>
+                  {platforms.map((p: string) => (
+                    <option key={p} value={p}>{p}</option>
+                  ))}
+                </select>
+              </div>
+            </div>
             <div>
-              <label className="text-sm font-medium text-gray-700">日期</label>
+              <label className="text-sm font-medium">型号</label>
               <Input
-                type="date"
-                value={formData.date}
-                onChange={(e) => setFormData({ ...formData, date: e.target.value })}
-                required
+                value={editForm.model || ""}
+                onChange={(e) => setEditForm((f) => ({ ...f, model: e.target.value }))}
               />
             </div>
-            <div>
-              <label className="text-sm font-medium text-gray-700">平台</label>
-              <select
-                value={formData.platform}
-                onChange={(e) => setFormData({ ...formData, platform: e.target.value })}
-                className="w-full border border-gray-300 rounded px-3 py-2 text-sm"
-              >
-                <option value="">请选择平台</option>
-                {platformOptions.map(p => (
-                  <option key={p} value={p}>{p}</option>
-                ))}
-              </select>
+            <div className="grid grid-cols-3 gap-4">
+              <div>
+                <label className="text-sm font-medium">数量</label>
+                <Input
+                  type="number"
+                  value={editForm.quantity || ""}
+                  onChange={(e) => setEditForm((f) => ({ ...f, quantity: e.target.value }))}
+                />
+              </div>
+              <div>
+                <label className="text-sm font-medium">均价</label>
+                <Input
+                  type="number"
+                  value={editForm.avg_price || ""}
+                  onChange={(e) => setEditForm((f) => ({ ...f, avg_price: e.target.value }))}
+                />
+              </div>
+              <div>
+                <label className="text-sm font-medium">总价</label>
+                <Input
+                  type="number"
+                  value={editForm.total_price || ""}
+                  onChange={(e) => setEditForm((f) => ({ ...f, total_price: e.target.value }))}
+                />
+              </div>
             </div>
-            <div>
-              <label className="text-sm font-medium text-gray-700">型号</label>
-              <select
-                value={formData.model}
-                onChange={(e) => setFormData({ ...formData, model: e.target.value })}
-                className="w-full border border-gray-300 rounded px-3 py-2 text-sm"
-                required
-              >
-                <option value="">请选择型号</option>
-                {modelOptions.map((m: string) => (
-                  <option key={m} value={m}>{m}</option>
-                ))}
-              </select>
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <label className="text-sm font-medium">仓库</label>
+                <select
+                  className="w-full border rounded px-3 py-2"
+                  value={editForm.warehouse || ""}
+                  onChange={(e) => setEditForm((f) => ({ ...f, warehouse: e.target.value }))}
+                >
+                  <option value="">选择仓库</option>
+                  <option value="惠州仓">惠州仓</option>
+                  <option value="京东仓">京东仓</option>
+                  <option value="京东POP仓">京东POP仓</option>
+                  <option value="自定义">自定义</option>
+                </select>
+              </div>
+              <div>
+                <label className="text-sm font-medium">客服备注</label>
+                <Input
+                  value={editForm.customer_service_note || ""}
+                  onChange={(e) => setEditForm((f) => ({ ...f, customer_service_note: e.target.value }))}
+                />
+              </div>
             </div>
-            <div>
-              <label className="text-sm font-medium text-gray-700">数量</label>
-              <Input
-                type="number"
-                value={formData.quantity}
-                onChange={(e) => setFormData({ ...formData, quantity: e.target.value })}
-                placeholder="数量"
-              />
-            </div>
-            <div>
-              <label className="text-sm font-medium text-gray-700">均价</label>
-              <Input
-                type="number"
-                step="0.01"
-                value={formData.avgPrice}
-                onChange={(e) => setFormData({ ...formData, avgPrice: e.target.value })}
-                placeholder="单价"
-              />
-            </div>
-            <div>
-              <label className="text-sm font-medium text-gray-700">总价（自动计算）</label>
-              <Input
-                type="number"
-                step="0.01"
-                value={formData.totalPrice || calculateTotal(formData.quantity, formData.avgPrice)}
-                onChange={(e) => setFormData({ ...formData, totalPrice: e.target.value })}
-                placeholder="总价"
-              />
-            </div>
-            <div>
-              <label className="text-sm font-medium text-gray-700">仓库</label>
-              <Input
-                value={formData.warehouse}
-                onChange={(e) => setFormData({ ...formData, warehouse: e.target.value })}
-                placeholder="仓库"
-              />
-            </div>
-            <div>
-              <label className="text-sm font-medium text-gray-700">录入员</label>
-              <Input
-                value={formData.recorder}
-                onChange={(e) => setFormData({ ...formData, recorder: e.target.value })}
-                placeholder="录入员"
-              />
-            </div>
-          </div>
-          <div className="px-1">
-            <label className="text-sm font-medium text-gray-700">客服备注</label>
-            <Textarea
-              value={formData.customerServiceNote}
-              onChange={(e) => setFormData({ ...formData, customerServiceNote: e.target.value })}
-              placeholder="备注信息"
-              rows={3}
-            />
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setDialogOpen(false)}>
-              取消
-            </Button>
-            <Button onClick={handleSubmit}>
-              {editStat ? "保存修改" : "添加"}
-            </Button>
+            <Button variant="outline" onClick={() => setEditItem(null)}>取消</Button>
+            <Button onClick={handleEditSave}>保存</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

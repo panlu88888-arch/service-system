@@ -18,6 +18,14 @@ interface SalesStat {
   updated_at: string;
 }
 
+interface GroupedStat {
+  date: string;
+  platform: string;
+  details: SalesStat[];
+  totalQuantity: number;
+  totalRevenue: number;
+}
+
 export async function GET(request: NextRequest) {
   const supabase = getSupabaseClient();
   const searchParams = request.nextUrl.searchParams;
@@ -27,6 +35,7 @@ export async function GET(request: NextRequest) {
   const model = searchParams.get("model") || "";
   const startDate = searchParams.get("startDate") || "";
   const endDate = searchParams.get("endDate") || "";
+  const groupByDatePlatform = searchParams.get("grouped") === "true";
 
   if (!supabase) {
     return NextResponse.json({ success: false, error: "Database not initialized" }, { status: 500 });
@@ -71,6 +80,46 @@ export async function GET(request: NextRequest) {
 
   if (endDate) {
     statList = statList.filter((s) => s.date && s.date <= endDate);
+  }
+
+  // If grouped, group by date + platform
+  if (groupByDatePlatform) {
+    const groupedMap = new Map<string, GroupedStat>();
+    
+    statList.forEach((s) => {
+      const key = `${s.date || ""}|${s.platform || ""}`;
+      if (!groupedMap.has(key)) {
+        groupedMap.set(key, {
+          date: s.date || "",
+          platform: s.platform || "",
+          details: [],
+          totalQuantity: 0,
+          totalRevenue: 0,
+        });
+      }
+      const group = groupedMap.get(key)!;
+      group.details.push(s);
+      group.totalQuantity += parseFloat(s.quantity || "0") || 0;
+      group.totalRevenue += parseFloat(s.total_price || "0") || 0;
+    });
+
+    const groupedData = Array.from(groupedMap.values());
+    
+    // Calculate overall statistics
+    const totalQuantity = statList.reduce((sum, s) => sum + (parseFloat(s.quantity || "0") || 0), 0);
+    const totalRevenue = statList.reduce((sum, s) => sum + (parseFloat(s.total_price || "0") || 0), 0);
+
+    return NextResponse.json({
+      success: true,
+      data: groupedData,
+      total: groupedData.length,
+      statistics: {
+        totalQuantity,
+        totalRevenue,
+        recordCount: statList.length,
+        groupCount: groupedData.length,
+      },
+    });
   }
 
   // 计算统计数据
