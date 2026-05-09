@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useCallback, useRef } from "react";
+import { useRouter } from "next/navigation";
 import {
   Table,
   TableBody,
@@ -36,6 +37,7 @@ interface SalesStat {
 }
 
 export default function SalesStatsPage() {
+  const router = useRouter();
   const [stats, setStats] = useState<SalesStat[]>([]);
   const [statistics, setStatistics] = useState<{ totalQuantity: number; totalRevenue: number; recordCount: number }>({
     totalQuantity: 0,
@@ -294,7 +296,7 @@ export default function SalesStatsPage() {
             <Button
               variant="outline"
               className="bg-white/20 border-white/30 text-white hover:bg-white/30"
-              onClick={openAddDialog}
+              onClick={() => router.push('/sales-stats/new')}
             >
               <Plus className="w-4 h-4 mr-1" />
               新增记录
