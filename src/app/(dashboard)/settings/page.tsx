@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Plus, Trash2, Save, Settings, ChevronRight, Download } from "lucide-react";
 import { toast } from "sonner";
+import { Switch } from "@/components/ui/switch";
 
 interface ModelItem {
   name: string;
@@ -38,10 +39,59 @@ export default function SettingsPage() {
   const [saving, setSaving] = useState(false);
   const [backing, setBacking] = useState(false);
   const [message, setMessage] = useState<{ type: "success" | "error"; text: string } | null>(null);
+  const [backupConfig, setBackupConfig] = useState({
+    autoBackupEnabled: false,
+    backupFrequency: "daily",
+    backupTime: "03:00",
+    apiKey: "",
+    keepBackups: 7,
+  });
+  const [backupLoading, setBackupLoading] = useState(false);
 
   useEffect(() => {
     fetchConfig();
+    fetchBackupConfig();
   }, []);
+
+  // 获取备份配置
+  const fetchBackupConfig = async () => {
+    try {
+      const res = await fetch("/api/backup/config");
+      const data = await res.json();
+      if (data.success && data.config) {
+        setBackupConfig(data.config);
+      }
+    } catch (error) {
+      console.error("Failed to fetch backup config:", error);
+    }
+  };
+
+  // 手动备份
+  const handleManualBackup = async () => {
+    setBackupLoading(true);
+    try {
+      const res = await fetch("/api/backup", { method: "GET" });
+      const data = await res.json();
+      
+      if (data.downloadUrl) {
+        // 创建下载链接
+        const link = document.createElement("a");
+        link.href = data.downloadUrl;
+        link.download = `backup_${new Date().toISOString().slice(0, 10)}.xlsx`;
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        setMessage({ type: "success", text: `备份成功！共 ${data.stats.salesStats + data.stats.afterSales + data.stats.returnOrders + data.stats.replaceOrders + data.stats.cashbackOrders} 条记录已导出。` });
+      } else {
+        setMessage({ type: "error", text: "备份失败，请重试" });
+      }
+    } catch (error) {
+      console.error("Backup error:", error);
+      setMessage({ type: "error", text: "备份失败，请重试" });
+    } finally {
+      setBackupLoading(false);
+    }
+  };
 
   const fetchConfig = async () => {
     try {
@@ -67,12 +117,21 @@ export default function SettingsPage() {
     setSaving(true);
     setMessage(null);
     try {
+      // 保存基础配置
       const res = await fetch("/api/config", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ config })
       });
       const data = await res.json();
+      
+      // 保存备份配置
+      await fetch("/api/backup/config", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(backupConfig)
+      });
+      
       if (data.success) {
         setMessage({ type: "success", text: "配置保存成功！" });
         setTimeout(() => window.location.reload(), 1000);
@@ -264,6 +323,101 @@ export default function SettingsPage() {
                 </div>
               </CardHeader>
             </Link>
+          </Card>
+
+          {/* 自动备份配置 */}
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-base font-medium">自动备份设置</CardTitle>
+              <p className="text-sm text-gray-500">配置定时自动备份数据</p>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="font-medium">启用自动备份</p>
+                  <p className="text-sm text-gray-500">每天自动备份所有订单数据</p>
+                </div>
+                <Switch
+                  checked={backupConfig.autoBackupEnabled}
+                  onCheckedChange={(checked) => setBackupConfig((prev) => ({ ...prev, autoBackupEnabled: checked }))}
+                />
+              </div>
+
+              {backupConfig.autoBackupEnabled && (
+                <>
+                  <div>
+                    <label className="text-sm font-medium">备份时间</label>
+                    <Input
+                      type="time"
+                      value={backupConfig.backupTime}
+                      onChange={(e) => setBackupConfig((prev) => ({ ...prev, backupTime: e.target.value }))}
+                      className="mt-1"
+                    />
+                    <p className="text-xs text-gray-500 mt-1">建议选择业务低峰时段（如凌晨3:00）</p>
+                  </div>
+
+                  <div>
+                    <label className="text-sm font-medium">保留备份数量</label>
+                    <Input
+                      type="number"
+                      min="1"
+                      max="30"
+                      value={backupConfig.keepBackups}
+                      onChange={(e) => setBackupConfig((prev) => ({ ...prev, keepBackups: parseInt(e.target.value) || 7 }))}
+                      className="mt-1"
+                    />
+                    <p className="text-xs text-gray-500 mt-1">保留最近N份备份，超出自动清理</p>
+                  </div>
+
+                  <div>
+                    <label className="text-sm font-medium">备份API密钥</label>
+                    <div className="flex gap-2 mt-1">
+                      <Input
+                        type="password"
+                        value={backupConfig.apiKey}
+                        onChange={(e) => setBackupConfig((prev) => ({ ...prev, apiKey: e.target.value }))}
+                        placeholder="设置定时任务调用密钥"
+                      />
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => {
+                          const newKey = crypto.randomUUID();
+                          setBackupConfig((prev) => ({ ...prev, apiKey: newKey }));
+                        }}
+                      >
+                        生成
+                      </Button>
+                    </div>
+                    <p className="text-xs text-gray-500 mt-1">
+                      用于定时任务验证。请妥善保管，不要泄露
+                    </p>
+                  </div>
+
+                  {backupConfig.apiKey && (
+                    <div className="p-3 bg-gray-50 rounded-lg">
+                      <p className="text-xs font-medium text-gray-700 mb-2">定时任务调用地址：</p>
+                      <code className="text-xs break-all text-blue-600">
+                        {typeof window !== 'undefined' ? window.location.origin : ''}/api/backup/schedule?api_key={backupConfig.apiKey}
+                      </code>
+                      <p className="text-xs text-gray-500 mt-2">
+                        在定时任务服务中添加此URL，每天在设定时间自动触发备份
+                      </p>
+                    </div>
+                  )}
+                </>
+              )}
+
+              <Button
+                variant="outline"
+                onClick={handleManualBackup}
+                disabled={backupLoading}
+                className="w-full"
+              >
+                <Download className="w-4 h-4 mr-2" />
+                {backupLoading ? "备份中..." : "立即备份"}
+              </Button>
+            </CardContent>
           </Card>
         </div>
 
