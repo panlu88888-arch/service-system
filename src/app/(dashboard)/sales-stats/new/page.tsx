@@ -14,14 +14,12 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 
-interface ModelCategory {
-  name: string;
-  subcategories: { name: string }[];
-}
-
 interface ConfigData {
   platforms?: string[];
-  productModels?: ModelCategory[];
+  models?: {
+    name: string;
+    children: string[];
+  }[];
 }
 
 interface SalesDetailItem {
@@ -64,15 +62,29 @@ export default function SalesStatsNewPage() {
 
   // Get flat model list for dropdown
   const getFlatModels = (configData: ConfigData | null): { label: string; value: string; category: string }[] => {
-    if (!configData?.productModels) return [];
-    return configData.productModels.flatMap((cat: ModelCategory) =>
-      cat.subcategories.map((sub: { name: string }) => ({
-        label: sub.name,
-        value: sub.name,
-        category: cat.name,
-      }))
-    );
+    if (!configData?.models) return [];
+    // models 结构: { name: string, children: string[] }[]
+    return configData.models.flatMap((cat) => {
+      if (cat.children && cat.children.length > 0) {
+        // 有子分类的情况
+        return cat.children.map((child: string) => ({
+          label: child,
+          value: child,
+          category: cat.name,
+        }));
+      } else {
+        // 没有子分类的情况，型号就是分类名本身
+        return [{
+          label: cat.name,
+          value: cat.name,
+          category: cat.name,
+        }];
+      }
+    });
   };
+
+  // 仓库选项
+  const warehouseOptions = ['惠州仓', '京东仓', '京东POP仓', '自定义'];
 
   const flatModels = getFlatModels(config);
 
@@ -370,12 +382,21 @@ export default function SalesStatsNewPage() {
                         />
                       </td>
                       <td className="px-4 py-2 border border-gray-200">
-                        <Input
+                        <Select
                           value={item.warehouse}
-                          onChange={(e) => updateDetail(item.id, 'warehouse', e.target.value)}
-                          className="w-full"
-                          placeholder="仓库"
-                        />
+                          onValueChange={(value) => updateDetail(item.id, 'warehouse', value)}
+                        >
+                          <SelectTrigger className="w-full">
+                            <SelectValue placeholder="选择仓库" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {warehouseOptions.map((wh) => (
+                              <SelectItem key={wh} value={wh}>
+                                {wh}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
                       </td>
                       <td className="px-4 py-2 border border-gray-200">
                         <Input
