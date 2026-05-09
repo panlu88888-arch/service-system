@@ -77,14 +77,18 @@ export function ModelCell({ value, className = "" }: ModelCellProps) {
         )}
       </div>
       
-      {/* 悬停提示 - 显示ERP编码 */}
+      {/* 悬停提示 - 显示ERP编码在上方 */}
       {showTooltip && erpCode && (
         <div 
-          className="absolute z-[9999] left-0 top-full mt-1 bg-blue-600 text-white text-xs rounded px-3 py-2 shadow-lg whitespace-nowrap"
+          className="absolute z-[9999] left-0 bottom-full mb-1 bg-gray-800 text-white text-xs rounded px-3 py-2 shadow-lg whitespace-nowrap"
           onClick={handleCopy}
         >
-          <div className="font-medium mb-1">ERP编码：{erpCode}</div>
-          <div className="text-blue-200 text-[10px]">点击复制</div>
+          <div className="flex items-center gap-2">
+            <span>ERP编码：{erpCode}</span>
+            <span className={`${copied ? 'text-green-400' : 'text-gray-400'}`}>
+              {copied ? "已复制" : "点击复制"}
+            </span>
+          </div>
         </div>
       )}
     </div>
