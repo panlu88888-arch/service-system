@@ -343,6 +343,49 @@ export async function insertRecord(
   }
 }
 
+export async function deleteRecords(
+  table: string,
+  ids: string[]
+): Promise<{ success: boolean; error: Error | null }> {
+  try {
+    let store: SimpleStore | null = null;
+
+    switch (table) {
+      case "users":
+        store = usersStore;
+        break;
+      case "after_sales_orders":
+        store = afterSalesOrdersStore;
+        break;
+      case "return_orders":
+        store = returnOrdersStore;
+        break;
+      case "replace_orders":
+        store = replaceOrdersStore;
+        break;
+      case "cashback_orders":
+        store = cashbackOrdersStore;
+        break;
+      case "sales_stats":
+        store = salesStatsStore;
+        break;
+      case "system_config":
+        store = systemConfigStore;
+        break;
+      default:
+        return { success: false, error: new Error(`Unknown table: ${table}`) };
+    }
+
+    const sizeBefore = store!.getAll().length;
+    ids.forEach((id) => store!.delete(id));
+    const sizeAfter = store!.getAll().length;
+    console.log(`[DeleteRecords] Table: ${table}, Deleted: ${sizeBefore - sizeAfter}, IDs: ${ids.join(", ")}`);
+    return { success: true, error: null };
+  } catch (err) {
+    return { success: false, error: err as Error };
+  }
+}
+
 export async function updateRecord(
   table: string,
   filters: Record<string, string>,
