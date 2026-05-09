@@ -10,6 +10,27 @@ interface DashboardLayoutProps {
   children: React.ReactNode;
 }
 
+interface NavItem {
+  href: string;
+  label: string;
+  icon: string;
+  children?: {
+    href: string;
+    label: string;
+    icon: string;
+  }[];
+}
+
+// 导航菜单
+const navItems: NavItem[] = [
+  { href: "/", label: "工作台", icon: "🏠" },
+  { href: "/after-sales", label: "售后订单管理", icon: "📋" },
+  { href: "/return", label: "退货订单管理", icon: "📦" },
+  { href: "/replace", label: "补发订单管理", icon: "🔄" },
+  { href: "/sales-stats", label: "销售订单统计", icon: "📈" },
+  { href: "/cashback", label: "返现订单管理", icon: "💰" },
+];
+
 export default function DashboardLayout({ children }: DashboardLayoutProps) {
   const router = useRouter();
   const pathname = usePathname();
@@ -58,7 +79,7 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
   // 客户端挂载前显示加载状态
   if (!mounted || loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-gray-50">
+      <div className="fixed inset-0 flex items-center justify-center bg-gray-50">
         <Loader2 className="h-8 w-8 animate-spin text-blue-600" />
       </div>
     );
@@ -67,7 +88,7 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
   // 如果没有用户，显示一个简单的提示而不是 null
   if (!user) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-gray-50">
+      <div className="fixed inset-0 flex items-center justify-center bg-gray-50">
         <div className="text-center">
           <Loader2 className="h-8 w-8 animate-spin text-blue-600 mx-auto mb-4" />
           <p className="text-gray-500">正在跳转登录页...</p>
@@ -75,27 +96,6 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
       </div>
     );
   }
-
-interface NavItem {
-  href: string;
-  label: string;
-  icon: string;
-  children?: {
-    href: string;
-    label: string;
-    icon: string;
-  }[];
-}
-
-// 导航菜单 - 使用 useMemo 确保服务端和客户端渲染一致
-const navItems: NavItem[] = [
-  { href: "/", label: "工作台", icon: "🏠" },
-  { href: "/after-sales", label: "售后订单管理", icon: "📋" },
-  { href: "/return", label: "退货订单管理", icon: "📦" },
-  { href: "/replace", label: "补发订单管理", icon: "🔄" },
-  { href: "/sales-stats", label: "销售订单统计", icon: "📈" },
-  { href: "/cashback", label: "返现订单管理", icon: "💰" },
-];
 
   // 系统设置菜单（仅管理员可见）
   const systemMenu: NavItem[] = user?.role?.name === "admin" ? [
@@ -120,11 +120,14 @@ const navItems: NavItem[] = [
   };
 
   return (
-    <div className="h-screen flex bg-gray-50 overflow-hidden">
+    <div className="fixed inset-0 flex bg-gray-50">
       {/* Sidebar */}
-      <aside className={`${sidebarOpen ? "w-56" : "w-16"} bg-white border-r border-gray-200 transition-all duration-200 flex flex-col flex-shrink-0`}>
+      <aside 
+        className={`${sidebarOpen ? "w-56" : "w-16"} h-full bg-white border-r border-gray-200 transition-all duration-200 flex flex-col flex-shrink-0 overflow-hidden`}
+        style={{ height: '100vh' }}
+      >
         {/* Logo */}
-        <div className="h-14 flex items-center justify-center border-b border-gray-200">
+        <div className="h-14 flex items-center justify-center border-b border-gray-200 flex-shrink-0">
           <div className={`flex items-center ${sidebarOpen ? "gap-2" : "justify-center"}`}>
             <div className="w-8 h-8 rounded-lg bg-blue-600 flex items-center justify-center">
               <span className="text-white font-bold text-sm">视</span>
@@ -136,7 +139,10 @@ const navItems: NavItem[] = [
         </div>
 
         {/* Navigation */}
-        <nav className="flex-1 py-3 overflow-y-auto min-h-0">
+        <nav 
+          className="flex-1 py-3 overflow-y-auto overflow-x-hidden"
+          style={{ minHeight: 0 }}
+        >
           {[...navItems, ...systemMenu].map((item) => {
             const isActive = pathname === item.href;
             const hasChildren = item.children && item.children.length > 0;
@@ -154,7 +160,7 @@ const navItems: NavItem[] = [
                     }`}
                   >
                     <span className="text-lg">{item.icon}</span>
-                    <span className="ml-3 text-sm">{item.label}</span>
+                    <span className="ml-3 text-sm whitespace-nowrap">{item.label}</span>
                   </Link>
                   {/* 子菜单 */}
                   <div className="ml-4">
@@ -169,7 +175,7 @@ const navItems: NavItem[] = [
                         }`}
                       >
                         <span className="text-base mr-2">{child.icon}</span>
-                        {child.label}
+                        <span className="whitespace-nowrap">{child.label}</span>
                       </Link>
                     ))}
                   </div>
@@ -188,16 +194,16 @@ const navItems: NavItem[] = [
                 }`}
               >
                 <span className="text-lg">{item.icon}</span>
-                {sidebarOpen && <span className="ml-3 text-sm">{item.label}</span>}
+                {sidebarOpen && <span className="ml-3 text-sm whitespace-nowrap">{item.label}</span>}
               </Link>
             );
           })}
         </nav>
 
         {/* User Profile */}
-        <div className="border-t border-gray-200 p-3">
+        <div className="border-t border-gray-200 p-3 flex-shrink-0">
           <div className={`flex items-center ${sidebarOpen ? "" : "justify-center"}`}>
-            <div className="w-8 h-8 rounded-full bg-blue-100 flex items-center justify-center">
+            <div className="w-8 h-8 rounded-full bg-blue-100 flex items-center justify-center flex-shrink-0">
               <User className="h-4 w-4 text-blue-600" />
             </div>
             {sidebarOpen && (
@@ -209,7 +215,7 @@ const navItems: NavItem[] = [
             {sidebarOpen && (
               <button
                 onClick={handleLogout}
-                className="p-1.5 text-gray-400 hover:text-red-500 transition-colors"
+                className="p-1.5 text-gray-400 hover:text-red-500 transition-colors flex-shrink-0"
                 title="退出"
               >
                 <LogOut className="h-4 w-4" />
@@ -221,7 +227,7 @@ const navItems: NavItem[] = [
         {/* Toggle Button */}
         <button
           onClick={() => setSidebarOpen(!sidebarOpen)}
-          className="p-3 border-t border-gray-200 text-gray-400 hover:text-gray-600 transition-colors"
+          className="p-3 border-t border-gray-200 text-gray-400 hover:text-gray-600 transition-colors flex-shrink-0"
         >
           <ChevronDown className={`h-4 w-4 mx-auto transition-transform ${sidebarOpen ? "" : "rotate-180"}`} />
         </button>
@@ -237,7 +243,7 @@ const navItems: NavItem[] = [
         </header>
 
         {/* Page Content */}
-        <div className="flex-1 overflow-auto min-h-0">
+        <div className="flex-1 overflow-auto" style={{ minHeight: 0 }}>
           {children}
         </div>
       </main>
