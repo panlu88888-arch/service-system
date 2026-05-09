@@ -210,10 +210,6 @@ export default function LoginPage() {
             </CardContent>
           </Tabs>
         </Card>
-
-        <p className="text-center text-gray-500 text-sm mt-4">
-          默认管理员账号：admin / admin123
-        </p>
       </div>
     </div>
   );
