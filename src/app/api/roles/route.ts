@@ -70,13 +70,13 @@ export async function PUT(request: NextRequest) {
     if (permissions !== undefined) updates.permissions = permissions;
     if (description !== undefined) updates.description = description;
 
-    const result = await updateRecord("roles", id, updates);
+    const result = await updateRecord("roles", { id }, updates);
     
-    if (!result) {
-      return NextResponse.json({ success: false, error: "角色不存在" }, { status: 404 });
+    if (result.error) {
+      return NextResponse.json({ success: false, error: result.error.message || "更新失败" }, { status: 500 });
     }
 
-    return NextResponse.json({ success: true, data: result });
+    return NextResponse.json({ success: true, data: result.data });
   } catch (error) {
     console.error("[Roles PUT] Error:", error);
     return NextResponse.json({ success: false, error: "更新角色失败" }, { status: 500 });

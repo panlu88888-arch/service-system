@@ -416,6 +416,9 @@ export async function updateRecord(
       case "sales_stats":
         store = salesStatsStore;
         break;
+      case "roles":
+        store = rolesStore;
+        break;
       default:
         return { data: null, error: new Error(`Cannot update table: ${table}`) };
     }
