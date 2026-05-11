@@ -70,6 +70,7 @@ export default function CashbackPage() {
   const [platform, setPlatform] = useState("");
   const [startDate, setStartDate] = useState<Date | undefined>();
   const [endDate, setEndDate] = useState<Date | undefined>();
+  const [timeType, setTimeType] = useState<"thisMonth" | "custom">("thisMonth");
   const [loading, setLoading] = useState(false);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingOrder, setEditingOrder] = useState<CashbackOrder | null>(null);
@@ -95,6 +96,17 @@ export default function CashbackPage() {
     chat_screenshot: "",
     recorder: "",
   });
+
+  // 初始化本月日期
+  useEffect(() => {
+    const now = new Date();
+    const year = now.getFullYear();
+    const month = now.getMonth();
+    const firstDay = new Date(year, month, 1);
+    const lastDay = new Date(year, month + 1, 0);
+    setStartDate(firstDay);
+    setEndDate(lastDay);
+  }, []);
 
   useEffect(() => {
     fetchData();
@@ -139,6 +151,27 @@ export default function CashbackPage() {
     } else {
       setEndDate(date);
     }
+    setPage(1);
+  };
+
+  const handleTimeTypeChange = (type: "thisMonth" | "custom") => {
+    setTimeType(type);
+    if (type === "thisMonth") {
+      const now = new Date();
+      const year = now.getFullYear();
+      const month = now.getMonth();
+      const firstDay = new Date(year, month, 1);
+      const lastDay = new Date(year, month + 1, 0);
+      setStartDate(firstDay);
+      setEndDate(lastDay);
+    }
+    setPage(1);
+  };
+
+  const handleClearDates = () => {
+    setStartDate(undefined);
+    setEndDate(undefined);
+    setTimeType("custom");
     setPage(1);
   };
 
@@ -411,6 +444,13 @@ export default function CashbackPage() {
               ))}
             </SelectContent>
           </Select>
+          <div className="flex items-center gap-2">
+            <Button size="sm" variant={timeType === "thisMonth" ? "default" : "outline"} onClick={() => handleTimeTypeChange("thisMonth")}>本月</Button>
+            <Button size="sm" variant={timeType === "custom" ? "default" : "outline"} onClick={() => handleTimeTypeChange("custom")}>自定义</Button>
+            <Button size="sm" variant="ghost" onClick={handleClearDates}>清空</Button>
+          </div>
+          {timeType === "custom" && (
+            <>
           <Popover>
             <PopoverTrigger asChild>
               <Button variant="outline" className="justify-start text-left font-normal">
@@ -439,6 +479,8 @@ export default function CashbackPage() {
               />
             </PopoverContent>
           </Popover>
+            </>
+          )}
           <div className="flex items-center gap-2">
             <span className="text-sm text-gray-500">共 {total} 条</span>
             <Select value={pageSize.toString()} onValueChange={(v) => { setPageSize(parseInt(v)); setPage(1); }}>
