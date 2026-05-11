@@ -38,7 +38,7 @@ export async function GET(request: NextRequest) {
       let query = supabase
         .from("cashback_orders")
         .select("*", { count: "exact" })
-        .order("created_at", { ascending: false });
+        .order("date", { ascending: false });
 
       // Apply filters
       if (platform) {
