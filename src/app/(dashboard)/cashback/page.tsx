@@ -52,6 +52,7 @@ interface CashbackOrder {
   cashback_amount: string;
   cashback_account: string;
   cashback_date: string;
+  account_set: string;
   chat_screenshot: string;
   recorder: string;
   user_id: string;
@@ -86,6 +87,7 @@ export default function CashbackPage() {
     cashback_amount: "",
     cashback_account: "",
     cashback_date: "",
+    account_set: "",
     chat_screenshot: "",
     recorder: "",
   });
@@ -166,6 +168,7 @@ export default function CashbackPage() {
       cashback_amount: order.cashback_amount || "",
       cashback_account: order.cashback_account || "",
       cashback_date: order.cashback_date || "",
+      account_set: order.account_set || "",
       chat_screenshot: order.chat_screenshot || "",
       recorder: order.recorder || "",
     });
@@ -363,6 +366,7 @@ export default function CashbackPage() {
               <TableHead>返现金额</TableHead>
               <TableHead>返现账号</TableHead>
               <TableHead>返现日期</TableHead>
+              <TableHead>账套</TableHead>
               <TableHead>聊天凭证</TableHead>
               <TableHead className="w-24">操作</TableHead>
             </TableRow>
@@ -404,6 +408,7 @@ export default function CashbackPage() {
                   </TableCell>
                   <TableCell>{order.cashback_account}</TableCell>
                   <TableCell>{order.cashback_date}</TableCell>
+                  <TableCell>{order.account_set || "-"}</TableCell>
                   <TableCell>
                     {order.chat_screenshot ? (
                       <Button
@@ -548,6 +553,19 @@ export default function CashbackPage() {
                 value={formData.cashback_date}
                 onChange={(e) => setFormData({ ...formData, cashback_date: e.target.value })}
               />
+            </div>
+            <div className="space-y-2">
+              <Label>账套</Label>
+              <Select value={formData.account_set} onValueChange={(value) => setFormData({ ...formData, account_set: value })}>
+                <SelectTrigger>
+                  <SelectValue placeholder="选择账套" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="深圳视感">深圳视感</SelectItem>
+                  <SelectItem value="常州格势">常州格势</SelectItem>
+                  <SelectItem value="常州视感">常州视感</SelectItem>
+                </SelectContent>
+              </Select>
             </div>
             <div className="space-y-2">
               <Label>录入员</Label>

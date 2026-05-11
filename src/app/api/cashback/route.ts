@@ -14,6 +14,7 @@ export interface CashbackOrder {
   cashback_amount: string;
   cashback_account: string;
   cashback_date: string;
+  account_set: string;
   chat_screenshot: string;
   recorder: string;
   user_id: string;
