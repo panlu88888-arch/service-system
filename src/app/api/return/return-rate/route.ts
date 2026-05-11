@@ -63,11 +63,11 @@ export async function GET(request: NextRequest) {
     // 匹配模式：XX双键盘、XX双键盘+XX音箱
 
     // 1. 从退货订单获取各平台退货数量
-    // 条件：售后类型为"退货" + 型号包含"双键盘"或"双键盘+音箱" + 日期范围筛选
+    // 条件：型号包含"双键盘"或"双键盘+音箱" + 日期范围筛选
+    // 注：退货订单表的订单天然就是退货类型，无需验证after_sales_type
     const { data: returnOrders, error: returnError } = await supabase
       .from("return_orders")
-      .select("platform, model, date, after_sales_type")
-      .eq('after_sales_type', '退货')
+      .select("platform, model, date")
       .or(`model.ilike.%双键盘%,model.ilike.%双键盘+音箱%`)
       .gte('date', startDate)
       .lte('date', endDate);
