@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseClient } from "@/storage/database/supabase-client";
-import * as XLSX from "xlsx";
+import ExcelJS from "exceljs";
 
 export async function GET(request: NextRequest) {
   try {
@@ -37,64 +37,149 @@ export async function GET(request: NextRequest) {
       orders = data || [];
     }
 
-    // 转换为Excel数据
-    const exportData = orders.map(order => ({
-      "登记日期": order.date || "",
-      "平台": order.platform || "",
-      "订单号": order.order_no || "",
-      "姓名": order.customer_name || "",
-      "订单价格": order.price || "",
-      "返现原因": order.cashback_reason || "",
-      "返现金额": order.cashback_amount || "",
-      "返现账号": order.cashback_account || "",
-      "返现日期": order.cashback_date || "",
-      "账套": order.account_set || "",
-      "聊天凭证": order.chat_screenshot ? String(order.chat_screenshot).substring(0, 1000) : "", // 截断超长文本
-      "录入员": order.recorder || "",
-      "创建时间": order.created_at ? new Date(order.created_at).toLocaleString("zh-CN") : "",
-    }));
+    // 下载图片并转为buffer
+    async function fetchImageAsBuffer(url: string): Promise<Buffer | null> {
+      if (!url) return null;
+      try {
+        const response = await fetch(url);
+        if (!response.ok) return null;
+        const arrayBuffer = await response.arrayBuffer();
+        return Buffer.from(arrayBuffer) as Buffer;
+      } catch {
+        return null;
+      }
+    }
+
+    // 创建工作簿
+    const workbook = new ExcelJS.Workbook();
+    workbook.creator = "视感科技客服数据中心";
+    workbook.created = new Date();
+
+    const worksheet = workbook.addWorksheet("返现订单");
+
+    // 定义表头
+    const headers = [
+      "登记日期", "平台", "订单号", "姓名", "订单价格", 
+      "返现原因", "返现金额", "返现账号", "返现日期", 
+      "账套", "聊天凭证", "录入员"
+    ];
+
+    // 添加表头行
+    const headerRow = worksheet.addRow(headers);
+    headerRow.eachCell((cell) => {
+      cell.font = { bold: true };
+      cell.fill = {
+        type: "pattern",
+        pattern: "solid",
+        fgColor: { argb: "FFE0E0E0" }
+      };
+      cell.alignment = { horizontal: "center", vertical: "middle" };
+      cell.border = {
+        top: { style: "thin" },
+        left: { style: "thin" },
+        bottom: { style: "thin" },
+        right: { style: "thin" }
+      };
+    });
+
+    // 存储图片数据 {行号: base64字符串}
+    const imageDataMap = new Map<number, string>();
+    
+    // 添加数据行
+    orders.forEach((order, index) => {
+      const rowIndex = index + 2; // 数据行从第2行开始（1是表头）
+      
+      const row = worksheet.addRow([
+        order.date || "",
+        order.platform || "",
+        order.order_no || "",
+        order.customer_name || "",
+        order.price || "",
+        order.cashback_reason || "",
+        order.cashback_amount || "",
+        order.cashback_account || "",
+        order.cashback_date || "",
+        order.account_set || "",
+        order.chat_screenshot ? "【图片】" : "", // 占位符
+        order.recorder || "",
+      ]);
+
+      // 设置行高（为图片预留空间）
+      row.height = 60;
+
+      // 存储需要嵌入图片的行和URL
+      if (order.chat_screenshot) {
+        imageDataMap.set(rowIndex, order.chat_screenshot);
+      }
+
+      // 设置单元格样式
+      row.eachCell((cell) => {
+        cell.border = {
+          top: { style: "thin" },
+          left: { style: "thin" },
+          bottom: { style: "thin" },
+          right: { style: "thin" }
+        };
+        cell.alignment = { vertical: "middle" };
+      });
+    });
 
     // 添加合计行
     const totalAmount = orders.reduce((sum, o) => sum + (parseFloat(o.cashback_amount) || 0), 0);
-    exportData.push({
-      "登记日期": "",
-      "平台": "",
-      "订单号": "",
-      "姓名": "",
-      "订单价格": "",
-      "返现原因": "合计",
-      "返现金额": totalAmount.toFixed(2),
-      "返现账号": "",
-      "返现日期": "",
-      "账套": "",
-      "聊天凭证": "",
-      "录入员": "",
-      "创建时间": "",
+    const totalRow = worksheet.addRow([
+      "", "", "", "", "",
+      "合计", totalAmount.toFixed(2), "", "", "", "", ""
+    ]);
+    totalRow.font = { bold: true };
+    totalRow.eachCell((cell) => {
+      cell.border = {
+        top: { style: "thin" },
+        left: { style: "thin" },
+        bottom: { style: "thin" },
+        right: { style: "thin" }
+      };
     });
 
-    const ws = XLSX.utils.json_to_sheet(exportData);
-    
+    // 嵌入图片
+    for (const [rowIndex, imageUrl] of imageDataMap.entries()) {
+      try {
+        const buffer = await fetchImageAsBuffer(imageUrl);
+        if (buffer) {
+          const base64 = buffer.toString("base64");
+          const imageId = workbook.addImage({
+            base64: base64,
+            extension: "png"
+          });
+          
+          worksheet.addImage(imageId, {
+            tl: { col: 10, row: rowIndex - 1 }, // 聊天凭证在L列(索引10)
+            ext: { width: 60, height: 60 },
+            editAs: "one-cell"
+          });
+        }
+      } catch (err) {
+        console.error(`嵌入图片失败，行${rowIndex}:`, err);
+      }
+    }
+
     // 设置列宽
-    ws['!cols'] = [
-      { wch: 12 }, // 登记日期
-      { wch: 12 }, // 平台
-      { wch: 18 }, // 订单号
-      { wch: 10 }, // 姓名
-      { wch: 12 }, // 订单价格
-      { wch: 12 }, // 返现原因
-      { wch: 12 }, // 返现金额
-      { wch: 18 }, // 返现账号
-      { wch: 12 }, // 返现日期
-      { wch: 12 }, // 账套
-      { wch: 15 }, // 聊天凭证
-      { wch: 10 }, // 录入员
-      { wch: 20 }, // 创建时间
+    worksheet.columns = [
+      { width: 12 },  // 登记日期
+      { width: 12 },  // 平台
+      { width: 20 },  // 订单号
+      { width: 10 },  // 姓名
+      { width: 12 },  // 订单价格
+      { width: 15 },  // 返现原因
+      { width: 12 },  // 返现金额
+      { width: 20 },  // 返现账号
+      { width: 12 },  // 返现日期
+      { width: 12 },  // 账套
+      { width: 15 },  // 聊天凭证
+      { width: 10 },  // 录入员
     ];
 
-    const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, "返现订单");
-
-    const buffer = XLSX.write(wb, { bookType: "xlsx", type: "buffer" });
+    // 写入buffer
+    const buffer = await workbook.xlsx.writeBuffer();
 
     return new Response(buffer, {
       headers: {
