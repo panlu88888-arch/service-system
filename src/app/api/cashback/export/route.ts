@@ -99,7 +99,7 @@ export async function GET(request: NextRequest) {
     return new Response(buffer, {
       headers: {
         "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-        "Content-Disposition": `attachment; filename=返现订单汇总_${new Date().toISOString().split("T")[0]}.xlsx`,
+        "Content-Disposition": `attachment; filename*=UTF-8''${encodeURIComponent(`返现订单汇总_${new Date().toISOString().split("T")[0]}.xlsx`)}`,
       },
     });
   } catch (error: any) {
