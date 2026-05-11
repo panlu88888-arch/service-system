@@ -447,7 +447,6 @@ export default function CashbackPage() {
           <div className="flex items-center gap-2">
             <Button size="sm" variant={timeType === "thisMonth" ? "default" : "outline"} onClick={() => handleTimeTypeChange("thisMonth")}>本月</Button>
             <Button size="sm" variant={timeType === "custom" ? "default" : "outline"} onClick={() => handleTimeTypeChange("custom")}>自定义</Button>
-            <Button size="sm" variant="ghost" onClick={handleClearDates}>清空</Button>
           </div>
           {timeType === "custom" && (
             <>
@@ -479,6 +478,7 @@ export default function CashbackPage() {
               />
             </PopoverContent>
           </Popover>
+          <Button size="sm" variant="ghost" onClick={handleClearDates}>清空</Button>
             </>
           )}
           <div className="flex items-center gap-2">
