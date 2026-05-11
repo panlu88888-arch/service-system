@@ -99,8 +99,17 @@ export async function GET(request: NextRequest) {
         );
       }
 
-      // Sort by created_at descending
-      filtered.sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
+      // Sort by cashback_date descending (空日期放最后)
+      filtered.sort((a, b) => {
+        const dateA = a.cashback_date ? new Date(a.cashback_date).getTime() : 0;
+        const dateB = b.cashback_date ? new Date(b.cashback_date).getTime() : 0;
+        // 有日期的排前面，空日期排后面，按日期降序
+        if (dateA && dateB) return dateB - dateA;
+        if (dateA) return -1; // A有日期，B没有，A排前面
+        if (dateB) return 1;  // B有日期，A没有，B排前面
+        // 都没有，按created_at排序
+        return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
+      });
 
       // Pagination
       const total = filtered.length;
