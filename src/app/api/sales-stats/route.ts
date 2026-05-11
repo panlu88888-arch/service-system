@@ -84,11 +84,13 @@ export async function GET(request: NextRequest) {
   }
 
   // Calculate monthly statistics (regardless of filter, always use current month)
+  // Use local date to avoid timezone issues
   const now = new Date();
-  const firstDayOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
-  const lastDayOfMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0);
-  const currentMonthStart = firstDayOfMonth.toISOString().split("T")[0];
-  const currentMonthEnd = lastDayOfMonth.toISOString().split("T")[0];
+  const year = now.getFullYear();
+  const month = now.getMonth();
+  const currentMonthStart = `${year}-${String(month + 1).padStart(2, "0")}-01`;
+  const lastDay = new Date(year, month + 1, 0).getDate();
+  const currentMonthEnd = `${year}-${String(month + 1).padStart(2, "0")}-${String(lastDay).padStart(2, "0")}`;
 
   // Filter for current month data (for statistics only)
   const monthlyData = (stats || []).filter((s: SalesStat) => {
