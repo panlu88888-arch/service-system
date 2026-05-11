@@ -24,12 +24,12 @@ interface NavItem {
 // 导航菜单
 const navItems: NavItem[] = [
   { href: "/", label: "工作台", icon: "🏠" },
-  { href: "/after-sales", label: "售后订单管理", icon: "📋" },
-  { href: "/return", label: "退货订单管理", icon: "📦" },
-  { href: "/replace", label: "补发订单管理", icon: "🔄" },
-  { href: "/sales-stats", label: "销售订单管理", icon: "📈" },
-  { href: "/cashback", label: "返现订单管理", icon: "💰" },
-  { href: "/invoice", label: "发票订单管理", icon: "🧾" },
+  { href: "/after-sales", label: "售后订单", icon: "📋" },
+  { href: "/return", label: "退货订单", icon: "📦" },
+  { href: "/replace", label: "补发订单", icon: "🔄" },
+  { href: "/sales-stats", label: "销售订单", icon: "📈" },
+  { href: "/cashback", label: "返现订单", icon: "💰" },
+  { href: "/invoice", label: "发票订单", icon: "🧾" },
 ];
 
 export default function DashboardLayout({ children }: DashboardLayoutProps) {
@@ -121,8 +121,8 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
         { href: "/settings", label: "基础配置", icon: "📝" },
         { href: "/settings/reasons", label: "售后原因", icon: "📋" },
         { href: "/settings/models", label: "产品型号", icon: "📱" },
-        { href: "/settings/users", label: "账号管理", icon: "👤" },
-        { href: "/roles", label: "角色管理", icon: "👥" },
+        { href: "/settings/users", label: "账号", icon: "👤" },
+        { href: "/roles", label: "角色", icon: "👥" },
       ]
     },
   ] : [];

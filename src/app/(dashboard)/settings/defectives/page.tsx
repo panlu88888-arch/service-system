@@ -154,7 +154,7 @@ export default function DefectivesPage() {
               <ArrowLeft className="w-5 h-5" />
             </Button>
             <List className="w-6 h-6" />
-            <h1 className="text-lg font-medium">副品配置管理</h1>
+            <h1 className="text-lg font-medium">副品配置</h1>
           </div>
           <Button
             onClick={handleSave}

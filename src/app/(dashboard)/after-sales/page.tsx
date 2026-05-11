@@ -301,7 +301,7 @@ export default function AfterSalesPage() {
             <svg className="w-6 h-6 text-orange-400" fill="currentColor" viewBox="0 0 20 20">
               <path d="M4 4a2 2 0 012-2h8a2 2 0 012 2v12a2 2 0 01-2 2H6a2 2 0 01-2-2V4zm2 0v12h8V4H6z" />
             </svg>
-            <h1 className="text-xl font-semibold">售后订单管理</h1>
+            <h1 className="text-xl font-semibold">售后订单</h1>
           </div>
           <div className="flex items-center gap-3">
             <Button

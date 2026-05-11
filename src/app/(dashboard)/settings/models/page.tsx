@@ -166,7 +166,7 @@ export default function ModelsPage() {
               <ArrowLeft className="w-5 h-5" />
             </Button>
             <Package className="w-6 h-6" />
-            <h1 className="text-lg font-medium">产品型号管理</h1>
+            <h1 className="text-lg font-medium">产品型号</h1>
           </div>
           <Button
             onClick={handleSave}

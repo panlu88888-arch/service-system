@@ -365,7 +365,7 @@ export default function SalesStatsPage() {
       <div className="max-w-7xl mx-auto">
         {/* Header */}
         <div className="flex items-center justify-between mb-4">
-          <h1 className="text-2xl font-bold text-gray-900">销售订单管理</h1>
+          <h1 className="text-2xl font-bold text-gray-900">销售订单</h1>
           <div className="flex gap-2">
             <Button variant="outline" onClick={() => setShowImportDialog(true)}>
               <Upload className="w-4 h-4 mr-1" /> 批量导入

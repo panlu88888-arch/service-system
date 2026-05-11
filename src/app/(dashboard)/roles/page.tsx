@@ -151,7 +151,7 @@ export default function RolesPage() {
     <div className="p-6">
       <div className="flex items-center justify-between mb-6">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900">角色管理</h1>
+          <h1 className="text-2xl font-bold text-gray-900">角色</h1>
           <p className="text-sm text-gray-500 mt-1">管理系统中的角色和权限</p>
         </div>
         <Button onClick={() => handleOpenDialog()} className="bg-[#1E3A5F]">

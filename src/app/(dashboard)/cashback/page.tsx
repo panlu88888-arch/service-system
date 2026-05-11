@@ -261,7 +261,7 @@ export default function CashbackPage() {
   return (
     <div className="container mx-auto py-6">
       <div className="flex justify-between items-center mb-4">
-        <h1 className="text-2xl font-bold">返现订单管理</h1>
+        <h1 className="text-2xl font-bold">返现订单</h1>
         <div className="flex gap-2">
           {selectedIds.length > 0 && (
             <Button variant="destructive" onClick={handleBatchDelete}>
