@@ -26,6 +26,19 @@ interface SummaryData {
   yesterdayReturns: number;
 }
 
+interface ReturnReasonData {
+  reason: string;
+  count: number;
+  percentage: string;
+}
+
+interface ReturnRateData {
+  platform: string;
+  salesCount: number;
+  returnCount: number;
+  returnRate: string;
+}
+
 interface SummaryResponse {
   success: boolean;
   data: SummaryData[];
@@ -42,6 +55,20 @@ interface SummaryResponse {
     end: string;
   };
   yesterday: string;
+}
+
+interface ReturnAnalyticsResponse {
+  success: boolean;
+  data: ReturnReasonData[];
+  totals: { count: number };
+  dateRange: { startDate: string; endDate: string };
+}
+
+interface ReturnRateResponse {
+  success: boolean;
+  data: ReturnRateData[];
+  totals: { salesCount: number; returnCount: number; returnRate: string };
+  dateRange: { startDate: string; endDate: string };
 }
 
 export default function DashboardIndex() {
@@ -107,9 +134,60 @@ export default function DashboardIndex() {
     }
   };
 
+  // 退货原因分析
+  const [returnAnalysisData, setReturnAnalysisData] = useState<Array<{reason: string; count: number; percentage: string; color?: string}>>([]);
+  const [returnAnalysisTotals, setReturnAnalysisTotals] = useState({ total: 0 });
+
+  // 退货率汇总
+  const [returnRateData, setReturnRateData] = useState<Array<{platform: string; salesCount: number; returnCount: number; returnRate: string}>>([]);
+  const [returnRateTotals, setReturnRateTotals] = useState({ salesCount: 0, returnCount: 0, returnRate: "0.00%" });
+
+  // 获取退货分析日期范围（本月）
+  const getReturnAnalysisDateRange = () => {
+    const today = new Date();
+    const year = today.getFullYear();
+    const month = today.getMonth();
+    const startDate = `${year}-${String(month + 1).padStart(2, "0")}-01`;
+    const lastDay = new Date(year, month + 1, 0).getDate();
+    const endDate = `${year}-${String(month + 1).padStart(2, "0")}-${String(lastDay).padStart(2, "0")}`;
+    return { startDate, endDate };
+  };
+
+  // 获取退货原因分析数据
+  const fetchReturnAnalysis = async () => {
+    try {
+      const { startDate, endDate } = getReturnAnalysisDateRange();
+      const res = await fetch(`/api/return/analytics?startDate=${startDate}&endDate=${endDate}&models=${encodeURIComponent("双键盘,双键盘+音箱")}`);
+      const data = await res.json();
+      if (data.success) {
+        setReturnAnalysisData(data.data || []);
+        setReturnAnalysisTotals(data.totals || { total: 0 });
+      }
+    } catch (error) {
+      console.error("Failed to fetch return analysis:", error);
+    }
+  };
+
+  // 获取退货率汇总数据
+  const fetchReturnRate = async () => {
+    try {
+      const { startDate, endDate } = getReturnAnalysisDateRange();
+      const res = await fetch(`/api/return/return-rate?startDate=${startDate}&endDate=${endDate}`);
+      const data = await res.json();
+      if (data.success) {
+        setReturnRateData(data.data || []);
+        setReturnRateTotals(data.totals || { salesCount: 0, returnCount: 0, returnRate: "0.00%" });
+      }
+    } catch (error) {
+      console.error("Failed to fetch return rate:", error);
+    }
+  };
+
   useEffect(() => {
     fetchTasks();
     fetchSummary();
+    fetchReturnAnalysis();
+    fetchReturnRate();
   }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -261,6 +339,91 @@ export default function DashboardIndex() {
             </div>
           </div>
         )}
+      </div>
+
+      {/* 退货分析板块 */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
+        {/* 退货原因分析 */}
+        <div className="bg-white rounded-lg shadow p-4">
+          <div className="flex items-center justify-between mb-4">
+            <h2 className="text-lg font-semibold">退货原因分析（双键盘/双键盘+音箱）</h2>
+            <span className="text-sm text-gray-500">本月</span>
+          </div>
+          {loading && loading ? (
+            <div className="text-center py-8 text-gray-500">加载中...</div>
+          ) : (
+            <div className="space-y-3">
+              {returnAnalysisData.slice(0, 8).map((item, index) => (
+                <div key={index} className="flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <div 
+                      className="w-3 h-3 rounded-full"
+                      style={{ backgroundColor: item.color }}
+                    />
+                    <span className="text-sm">{item.reason}</span>
+                  </div>
+                  <div className="flex items-center gap-4">
+                    <span className="text-sm text-gray-600">{item.count} 单</span>
+                    <span className="text-sm font-medium w-16 text-right">{item.percentage}</span>
+                  </div>
+                </div>
+              ))}
+              {returnAnalysisData.length === 0 && (
+                <div className="text-center py-8 text-gray-500">暂无数据</div>
+              )}
+            </div>
+          )}
+        </div>
+
+        {/* 退货率汇总 */}
+        <div className="bg-white rounded-lg shadow p-4">
+          <div className="flex items-center justify-between mb-4">
+            <h2 className="text-lg font-semibold">退货率汇总（双键盘/双键盘+音箱）</h2>
+            <span className="text-sm text-gray-500">本月</span>
+          </div>
+          {loading && loading ? (
+            <div className="text-center py-8 text-gray-500">加载中...</div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full">
+                <thead>
+                  <tr className="border-b">
+                    <th className="text-left py-2 text-sm font-medium text-gray-600">平台</th>
+                    <th className="text-right py-2 text-sm font-medium text-gray-600">销售</th>
+                    <th className="text-right py-2 text-sm font-medium text-gray-600">退货</th>
+                    <th className="text-right py-2 text-sm font-medium text-gray-600">退货率</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {returnRateData.map((item, index) => (
+                    <tr key={index} className="border-b border-gray-100">
+                      <td className="py-2 text-sm">{item.platform}</td>
+                      <td className="py-2 text-sm text-right">{item.salesCount}</td>
+                      <td className="py-2 text-sm text-right">{item.returnCount}</td>
+                      <td className={`py-2 text-sm text-right font-medium ${
+                        parseFloat(item.returnRate) > 50 ? 'text-red-500' : 
+                        parseFloat(item.returnRate) > 20 ? 'text-orange-500' : 'text-green-500'
+                      }`}>
+                        {item.returnRate}
+                      </td>
+                    </tr>
+                  ))}
+                  {returnRateData.length > 0 && (
+                    <tr className="bg-gray-50 font-medium">
+                      <td className="py-2 text-sm">合计</td>
+                      <td className="py-2 text-sm text-right">{returnRateTotals.salesCount}</td>
+                      <td className="py-2 text-sm text-right">{returnRateTotals.returnCount}</td>
+                      <td className="py-2 text-sm text-right">{returnRateTotals.returnRate}</td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+              {returnRateData.length === 0 && (
+                <div className="text-center py-8 text-gray-500">暂无数据</div>
+              )}
+            </div>
+          )}
+        </div>
       </div>
 
       {/* 任务板块 */}
