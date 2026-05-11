@@ -1144,10 +1144,10 @@ export default function ReturnPage() {
             ) : analysisData && analysisData.total > 0 ? (
               <div className="space-y-3">
                 <div className="text-sm text-gray-500 mb-4">
-                  共 <span className="font-semibold text-blue-600">{analysisData.total}</span> 条退货记录，<span className="font-semibold">{Math.min(analysisData.reasons.length, 5)}</span> 种退货原因
+                  共 <span className="font-semibold text-blue-600">{analysisData.total}</span> 条退货记录，<span className="font-semibold">{analysisData.reasons.length}</span> 种退货原因
                 </div>
                 <div className="grid gap-3">
-                  {analysisData.reasons.slice(0, 5).map((item, index) => (
+                  {analysisData.reasons.map((item, index) => (
                     <div key={item.reason} className="flex items-center gap-4 p-3 bg-gray-50 rounded-lg hover:bg-gray-100 transition-colors">
                       <div className="w-8 h-8 flex items-center justify-center bg-blue-100 text-blue-600 font-semibold rounded-full">
                         {index + 1}
