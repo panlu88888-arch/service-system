@@ -149,7 +149,7 @@ export default function CashbackPage() {
     return "常州视感";
   };
 
-  const handlePlatformChange = (value: string) => {
+  const handleFormPlatformChange = (value: string) => {
     setFormData((prev) => ({
       ...prev,
       platform: value,
@@ -508,7 +508,7 @@ export default function CashbackPage() {
               <Label>平台</Label>
               <Select
                 value={formData.platform}
-                onValueChange={handlePlatformChange}
+                onValueChange={handleFormPlatformChange}
               >
                 <SelectTrigger>
                   <SelectValue placeholder="选择平台" />
