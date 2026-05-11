@@ -192,7 +192,7 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
                           }`}
                         >
                           <span className="text-sm mr-1.5">{child.icon}</span>
-                          <span className="whitespace-nowrap">{child.label}</span>
+                          <span className="text-xs whitespace-nowrap">{child.label}</span>
                         </Link>
                       ))}
                     </div>
@@ -212,7 +212,7 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
                 }`}
               >
                 <span className="text-base">{item.icon}</span>
-                {sidebarOpen && <span className="ml-2 text-xs whitespace-nowrap">{item.label}</span>}
+                {sidebarOpen && <span className="ml-2 text-sm whitespace-nowrap">{item.label}</span>}
               </Link>
             );
           })}
