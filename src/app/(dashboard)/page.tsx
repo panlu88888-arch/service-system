@@ -378,7 +378,7 @@ export default function DashboardIndex() {
                       </div>
                       <div className="flex-1">
                         <div className="flex items-center justify-between mb-1">
-                          <span className="font-medium text-gray-800">{item.reason}</span>
+                          <span className="text-sm font-medium text-gray-800">{item.reason}</span>
                           <span className="text-sm text-gray-500">
                             <span className="font-semibold text-blue-600">{item.count}</span> 条 ({item.percentage}%)
                           </span>
