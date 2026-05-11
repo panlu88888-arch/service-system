@@ -71,6 +71,8 @@ export default function CashbackPage() {
   const [startDate, setStartDate] = useState<Date | undefined>();
   const [endDate, setEndDate] = useState<Date | undefined>();
   const [timeType, setTimeType] = useState<"thisMonth" | "custom">("thisMonth");
+  const [startDateStr, setStartDateStr] = useState("");
+  const [endDateStr, setEndDateStr] = useState("");
   const [loading, setLoading] = useState(false);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingOrder, setEditingOrder] = useState<CashbackOrder | null>(null);
@@ -110,9 +112,9 @@ export default function CashbackPage() {
 
   useEffect(() => {
     fetchData();
-  }, [page, pageSize, search, platform, startDate, endDate]);
+  }, [page, pageSize, search, platform]);
 
-  const fetchData = async () => {
+  const fetchData = useCallback(async () => {
     setLoading(true);
     try {
       const params = new URLSearchParams({
@@ -133,7 +135,11 @@ export default function CashbackPage() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [page, pageSize, search, platform, startDate, endDate]);
+
+  useEffect(() => {
+    fetchData();
+  }, [fetchData]);
 
   const handleSearch = (value: string) => {
     setSearch(value);
