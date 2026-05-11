@@ -3,7 +3,7 @@
 import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { useRouter } from "next/navigation";
+import Link from "next/link";
 import { Check, Trash2, Plus, RefreshCw } from "lucide-react";
 
 interface TodoTask {
@@ -92,7 +92,6 @@ export default function DashboardIndex() {
   const [summaryLoading, setSummaryLoading] = useState(true);
   const [dateRange, setDateRange] = useState({ start: "", end: "" });
   const [yesterday, setYesterday] = useState("");
-  const router = useRouter();
 
   const fetchTasks = async () => {
     setLoading(true);
@@ -351,7 +350,9 @@ export default function DashboardIndex() {
         {/* 退货原因分析 */}
         <div className="bg-white rounded-lg shadow p-4">
           <div className="flex items-center justify-between mb-4">
-            <h2 className="text-lg font-semibold">退货原因分析（双键盘/双键盘+音箱）</h2>
+            <Link href="/return" className="text-lg font-semibold hover:text-blue-600 cursor-pointer">
+              退货原因分析（双键盘/双键盘+音箱）
+            </Link>
             <span className="text-sm text-gray-500">本月</span>
           </div>
           {loading && loading ? (
@@ -382,7 +383,9 @@ export default function DashboardIndex() {
         {/* 退货率汇总 */}
         <div className="bg-white rounded-lg shadow p-4">
           <div className="flex items-center justify-between mb-4">
-            <h2 className="text-lg font-semibold">退货率汇总（双键盘/双键盘+音箱）</h2>
+            <Link href="/return" className="text-lg font-semibold hover:text-blue-600 cursor-pointer">
+              退货率汇总（双键盘/双键盘+音箱）
+            </Link>
             <span className="text-sm text-gray-500">本月</span>
           </div>
           {loading && loading ? (
