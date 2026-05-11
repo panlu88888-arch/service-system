@@ -269,6 +269,8 @@ export default function ReturnPage() {
       const params = new URLSearchParams();
       if (startDate) params.append("startDate", startDate);
       if (endDate) params.append("endDate", endDate);
+      // 只统计双键盘/双键盘+音箱型号
+      params.append("models", "双键盘,双键盘+音箱");
 
       const res = await fetch(`/api/return/return-rate?${params.toString()}`);
       const data = await res.json();
