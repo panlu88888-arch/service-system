@@ -164,7 +164,7 @@ export default function ReturnPage() {
   const [importData, setImportData] = useState<Record<string, string> | null>(null);
   const [batchDeleting, setBatchDeleting] = useState(false);
   const [importing, setImporting] = useState(false);
-  const [analysisTimeType, setAnalysisTimeType] = useState("custom");
+  const [analysisTimeType, setAnalysisTimeType] = useState("thisMonth");
   const [analysisStartDate, setAnalysisStartDate] = useState("");
   const [analysisEndDate, setAnalysisEndDate] = useState("");
   const [analysisData, setAnalysisData] = useState<{ total: number; reasons: Array<{ reason: string; count: number; percentage: string }> } | null>(null);
