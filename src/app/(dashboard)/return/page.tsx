@@ -138,11 +138,14 @@ export default function ReturnPage() {
   const [searchInput, setSearchInput] = useState("");
   const [filters, setFilters] = useState<Record<string, string>>(() => {
     const today = new Date();
+    const year = today.getFullYear();
+    const month = today.getMonth();
     const formatDate = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-    const thisMonthStart = new Date(today.getFullYear(), today.getMonth(), 1);
+    const thisMonthStart = new Date(year, month, 1);
+    const thisMonthEnd = new Date(year, month + 1, 0); // 本月最后一天
     return {
       startDate: formatDate(thisMonthStart),
-      endDate: formatDate(today),
+      endDate: formatDate(thisMonthEnd),
     };
   });
   const [currentPage, setCurrentPage] = useState(1);
