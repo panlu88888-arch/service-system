@@ -4,7 +4,7 @@ import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useRouter } from "next/navigation";
-import { Check, Trash2, Plus } from "lucide-react";
+import { Check, Trash2, Plus, RefreshCw } from "lucide-react";
 
 interface TodoTask {
   id: string;
@@ -16,6 +16,29 @@ interface TodoTask {
   createdAt: string;
 }
 
+interface SummaryData {
+  platform: string;
+  monthlySales: number;
+  monthlyReturns: number;
+  actualSales: number;
+  quantity: number;
+}
+
+interface SummaryResponse {
+  success: boolean;
+  data: SummaryData[];
+  totals: {
+    monthlySales: number;
+    monthlyReturns: number;
+    actualSales: number;
+    quantity: number;
+  };
+  dateRange: {
+    start: string;
+    end: string;
+  };
+}
+
 export default function DashboardIndex() {
   const [tasks, setTasks] = useState<TodoTask[]>([]);
   const [loading, setLoading] = useState(true);
@@ -25,6 +48,15 @@ export default function DashboardIndex() {
     orderNo: "",
     taskContent: "",
   });
+  const [summaryData, setSummaryData] = useState<SummaryData[]>([]);
+  const [summaryTotals, setSummaryTotals] = useState({
+    monthlySales: 0,
+    monthlyReturns: 0,
+    actualSales: 0,
+    quantity: 0,
+  });
+  const [summaryLoading, setSummaryLoading] = useState(true);
+  const [dateRange, setDateRange] = useState({ start: "", end: "" });
   const router = useRouter();
 
   const fetchTasks = async () => {
@@ -42,8 +74,31 @@ export default function DashboardIndex() {
     }
   };
 
+  const fetchSummary = async () => {
+    setSummaryLoading(true);
+    try {
+      const res = await fetch("/api/dashboard/summary");
+      const data: SummaryResponse = await res.json();
+      if (data.success) {
+        setSummaryData(data.data || []);
+        setSummaryTotals(data.totals || {
+          monthlySales: 0,
+          monthlyReturns: 0,
+          actualSales: 0,
+          quantity: 0,
+        });
+        setDateRange(data.dateRange || { start: "", end: "" });
+      }
+    } catch (error) {
+      console.error("Failed to fetch summary:", error);
+    } finally {
+      setSummaryLoading(false);
+    }
+  };
+
   useEffect(() => {
     fetchTasks();
+    fetchSummary();
   }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -90,11 +145,103 @@ export default function DashboardIndex() {
 
   const completedCount = tasks.filter(t => t.isCompleted).length;
 
+  // 格式化金额
+  const formatMoney = (amount: number) => {
+    return amount.toLocaleString("zh-CN", {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    });
+  };
+
   return (
     <div className="p-6">
+      {/* 数据汇总板块 */}
+      <div className="mb-6">
+        <div className="flex items-center justify-between mb-4">
+          <div>
+            <h2 className="text-xl font-bold">数据汇总</h2>
+            <p className="text-sm text-gray-500 mt-1">
+              统计周期：{dateRange.start} 至 {dateRange.end}（本月）
+            </p>
+          </div>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={fetchSummary}
+            disabled={summaryLoading}
+          >
+            <RefreshCw className={`w-4 h-4 mr-1 ${summaryLoading ? "animate-spin" : ""}`} />
+            刷新
+          </Button>
+        </div>
+
+        {summaryLoading ? (
+          <div className="bg-white rounded-lg shadow p-8 text-center text-gray-500">
+            加载中...
+          </div>
+        ) : (
+          <div className="bg-white rounded-lg shadow overflow-hidden">
+            <div className="overflow-x-auto">
+              <table className="w-full">
+                <thead className="bg-gradient-to-r from-blue-50 to-indigo-50">
+                  <tr>
+                    <th className="px-4 py-3 text-left text-sm font-medium text-gray-600">平台</th>
+                    <th className="px-4 py-3 text-right text-sm font-medium text-gray-600">月销售额</th>
+                    <th className="px-4 py-3 text-right text-sm font-medium text-gray-600">月退货金额</th>
+                    <th className="px-4 py-3 text-right text-sm font-medium text-gray-600">实际销售额</th>
+                    <th className="px-4 py-3 text-right text-sm font-medium text-gray-600">双键盘数量</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y">
+                  {summaryData.map((item) => (
+                    <tr key={item.platform} className="hover:bg-gray-50">
+                      <td className="px-4 py-3 text-sm font-medium text-gray-800">{item.platform}</td>
+                      <td className="px-4 py-3 text-sm text-right text-gray-700">
+                        ¥{formatMoney(item.monthlySales)}
+                      </td>
+                      <td className="px-4 py-3 text-sm text-right text-red-600">
+                        ¥{formatMoney(item.monthlyReturns)}
+                      </td>
+                      <td className={`px-4 py-3 text-sm text-right font-medium ${
+                        item.actualSales >= 0 ? "text-green-600" : "text-red-600"
+                      }`}>
+                        ¥{formatMoney(item.actualSales)}
+                      </td>
+                      <td className="px-4 py-3 text-sm text-right text-blue-600">
+                        {item.quantity} 台
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+                <tfoot className="bg-gray-100 font-semibold">
+                  <tr>
+                    <td className="px-4 py-3 text-sm">合计</td>
+                    <td className="px-4 py-3 text-sm text-right text-gray-800">
+                      ¥{formatMoney(summaryTotals.monthlySales)}
+                    </td>
+                    <td className="px-4 py-3 text-sm text-right text-red-600">
+                      ¥{formatMoney(summaryTotals.monthlyReturns)}
+                    </td>
+                    <td className={`px-4 py-3 text-sm text-right ${
+                      summaryTotals.actualSales >= 0 ? "text-green-600" : "text-red-600"
+                    }`}>
+                      ¥{formatMoney(summaryTotals.actualSales)}
+                    </td>
+                    <td className="px-4 py-3 text-sm text-right text-blue-600">
+                      {summaryTotals.quantity} 台
+                    </td>
+                  </tr>
+                </tfoot>
+              </table>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* 任务板块 */}
       <div className="flex items-center justify-between mb-6">
         <div>
-          <h1 className="text-2xl font-bold">工作台</h1>
+          <h1 className="text-2xl font-bold">任务列表</h1>
           <p className="text-sm text-gray-500 mt-1">
             共 {tasks.length} 条任务，已完成 {completedCount} 条
           </p>
