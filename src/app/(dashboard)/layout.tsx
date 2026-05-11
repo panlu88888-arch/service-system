@@ -252,7 +252,7 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
       </aside>
 
       {/* Main Content */}
-      <main className="flex-1 flex flex-col min-w-0 overflow-hidden ml-36">
+      <main className="flex-1 flex flex-col min-w-0 overflow-hidden">
         {/* Page Header */}
         <header className="h-12 bg-white border-b border-gray-200 flex items-center px-4 flex-shrink-0">
           <h2 className="text-base font-semibold text-gray-800">
