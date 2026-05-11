@@ -94,17 +94,12 @@ export default function DashboardIndex() {
   const [yesterday, setYesterday] = useState("");
 
   const fetchTasks = async () => {
-    setLoading(true);
     try {
       const res = await fetch("/api/todo");
       const data = await res.json();
-      if (data.success) {
-        setTasks(data.data || []);
-      }
+      setTasks(data.tasks || []);
     } catch (error) {
       console.error("Failed to fetch tasks:", error);
-    } finally {
-      setLoading(false);
     }
   };
 
