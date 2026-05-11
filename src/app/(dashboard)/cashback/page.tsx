@@ -835,12 +835,18 @@ export default function CashbackPage() {
                   <div className="mt-2 text-xs max-h-48 overflow-y-auto">
                     <p className="font-medium">失败详情：</p>
                     <ul className="mt-1 space-y-1">
-                      {importResult.errors?.map((err, idx) => (
-                        <li key={idx} className="pl-2 border-l-2 border-red-300">
-                          第{err.row}行：{err.reason}
-                          {err.order_no && <span className="ml-1 text-muted-foreground">(订单号: {err.order_no})</span>}
-                        </li>
-                      ))}
+                      {importResult.errors?.map((err, idx) => {
+                        // 解析错误信息格式：可能是对象或字符串
+                        const line = typeof err === 'object' ? err.row : parseInt(String(err).match(/第(\d+)行/)?.[1] || '0');
+                        const reason = typeof err === 'object' ? err.reason : String(err).replace(/第\d+行：/, '');
+                        const orderNo = typeof err === 'object' ? err.order_no : undefined;
+                        return (
+                          <li key={idx} className="pl-2 border-l-2 border-red-300">
+                            第{line}行：{reason}
+                            {orderNo && <span className="ml-1 text-muted-foreground">(订单号: {orderNo})</span>}
+                          </li>
+                        );
+                      })}
                     </ul>
                   </div>
                 )}
