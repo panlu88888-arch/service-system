@@ -4,7 +4,7 @@ import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import Link from "next/link";
-import { Check, Trash2, Plus, RefreshCw } from "lucide-react";
+import { Check, Trash2, Plus, RefreshCw, BarChart3, TrendingUp, Loader2 } from "lucide-react";
 
 interface TodoTask {
   id: string;
