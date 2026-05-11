@@ -160,8 +160,10 @@ export default function DashboardIndex() {
       const res = await fetch(`/api/return/analytics?startDate=${startDate}&endDate=${endDate}&models=${encodeURIComponent("双键盘,双键盘+音箱")}`);
       const data = await res.json();
       if (data.success) {
-        setReturnAnalysisData(data.data || []);
-        setReturnAnalysisTotals(data.totals || { total: 0 });
+        // API 返回格式：{ data: { total: 35, reasons: [...] } }
+        const reasons = data.data?.reasons || [];
+        setReturnAnalysisData(reasons);
+        setReturnAnalysisTotals({ total: data.data?.total || 0 });
       }
     } catch (error) {
       console.error("Failed to fetch return analysis:", error);
