@@ -136,6 +136,7 @@ export default function DashboardIndex() {
   // 退货原因分析
   const [returnAnalysisData, setReturnAnalysisData] = useState<Array<{reason: string; count: number; percentage: string}>>([]);
   const [returnAnalysisTotals, setReturnAnalysisTotals] = useState({ total: 0 });
+  const [reasonsExpanded, setReasonsExpanded] = useState(false);
 
   // 退货率汇总
   const [returnRateData, setReturnRateData] = useState<Array<{platform: string; salesCount: number; returnCount: number; returnRate: string}>>([]);
@@ -374,7 +375,7 @@ export default function DashboardIndex() {
                   共 <span className="font-semibold text-blue-600">{returnAnalysisData.reduce((sum, item) => sum + item.count, 0)}</span> 条退货记录，<span className="font-semibold">{returnAnalysisData.length}</span> 种退货原因
                 </div>
                 <div className="grid gap-3">
-                  {returnAnalysisData.map((item, index) => (
+                  {(reasonsExpanded ? returnAnalysisData : returnAnalysisData.slice(0, 5)).map((item, index) => (
                     <div key={index} className="flex items-center gap-4 p-3 bg-gray-50 rounded-lg hover:bg-gray-100 transition-colors">
                       <div className="w-8 h-8 flex items-center justify-center bg-blue-100 text-blue-600 font-semibold rounded-full">
                         {index + 1}
@@ -396,6 +397,14 @@ export default function DashboardIndex() {
                     </div>
                   ))}
                 </div>
+                {returnAnalysisData.length > 5 && (
+                  <button
+                    onClick={() => setReasonsExpanded(!reasonsExpanded)}
+                    className="mt-3 text-sm text-blue-600 hover:text-blue-800 font-medium"
+                  >
+                    {reasonsExpanded ? "收起" : `展开全部 ${returnAnalysisData.length} 种原因`}
+                  </button>
+                )}
               </div>
             ) : (
               <div className="text-center py-12 text-gray-500">
