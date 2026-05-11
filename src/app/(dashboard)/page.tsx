@@ -248,9 +248,9 @@ export default function DashboardIndex() {
   };
 
   return (
-    <div className="p-6">
+    <div className="p-4">
       {/* 数据汇总板块 */}
-      <div className="mb-6">
+      <div className="mb-4">
         <div className="flex items-center justify-between mb-4">
           <div>
             <h2 className="text-xl font-bold">数据汇总</h2>
@@ -347,7 +347,7 @@ export default function DashboardIndex() {
       </div>
 
       {/* 退货分析板块 */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 mb-4">
         {/* 退货原因分析 */}
         <div className="bg-white rounded-lg shadow p-4">
           <div className="flex items-center justify-between mb-4">
@@ -431,7 +431,7 @@ export default function DashboardIndex() {
       </div>
 
       {/* 任务板块 */}
-      <div className="flex items-center justify-between mb-6">
+      <div className="flex items-center justify-between mb-4">
         <div>
           <h1 className="text-2xl font-bold">任务列表</h1>
           <p className="text-sm text-gray-500 mt-1">

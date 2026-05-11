@@ -260,7 +260,7 @@ export default function CashbackPage() {
 
   return (
     <div className="container mx-auto py-6">
-      <div className="flex justify-between items-center mb-6">
+      <div className="flex justify-between items-center mb-4">
         <h1 className="text-2xl font-bold">返现订单管理</h1>
         <div className="flex gap-2">
           {selectedIds.length > 0 && (
@@ -277,7 +277,7 @@ export default function CashbackPage() {
       </div>
 
       {/* Filters */}
-      <div className="bg-white p-4 rounded-lg shadow mb-6">
+      <div className="bg-white p-4 rounded-lg shadow mb-4">
         <div className="grid grid-cols-1 md:grid-cols-5 gap-4">
           <div>
             <Input

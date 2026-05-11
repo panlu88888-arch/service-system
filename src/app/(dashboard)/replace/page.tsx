@@ -694,7 +694,7 @@ export default function ReplacePage() {
       </div>
 
       {/* Table */}
-      <div className="p-6">
+      <div className="p-4">
         <div className="border border-gray-200 rounded-lg overflow-hidden">
           <Table>
             <TableHeader>

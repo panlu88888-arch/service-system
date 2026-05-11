@@ -373,7 +373,7 @@ export default function AfterSalesPage() {
       </div>
 
       {/* Filters */}
-      <div className="bg-white/80 backdrop-blur-xl border-b border-gray-200/50 px-6 py-4">
+      <div className="bg-white/80 backdrop-blur-xl border-b border-gray-200/50 px-4 py-3">
         <div className="flex items-center justify-between gap-4 flex-wrap">
           <div className="flex items-center gap-3 flex-1">
             <div className="relative flex-1 max-w-md">
@@ -516,7 +516,7 @@ export default function AfterSalesPage() {
       </div>
 
       {/* Table */}
-      <div className="p-6">
+      <div className="p-4">
         <div className="border border-gray-200 rounded-lg overflow-hidden">
           <Table>
             <TableHeader>

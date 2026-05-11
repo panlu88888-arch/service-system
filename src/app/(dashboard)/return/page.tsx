@@ -871,7 +871,7 @@ export default function ReturnPage() {
           </div>
 
           {/* 统计信息 */}
-          <div className="bg-gray-50 px-6 py-3 flex items-center gap-6 text-sm">
+          <div className="bg-gray-50 px-4 py-2 flex items-center gap-6 text-sm">
             <span>共 <span className="font-semibold text-blue-600">{filteredOrders.length}</span> 条订单</span>
             <span className="text-gray-400">|</span>
             <span>待处理: <span className="font-semibold text-orange-500">{stats.pending}</span></span>
@@ -883,7 +883,7 @@ export default function ReturnPage() {
 
           {/* 批量操作 */}
           {selectedRows.size > 0 && (
-            <div className="bg-blue-50 px-6 py-3 flex items-center gap-4">
+            <div className="bg-blue-50 px-4 py-2 flex items-center gap-4">
               <span className="text-sm text-blue-700">已选择 <span className="font-semibold">{selectedRows.size}</span> 条订单</span>
               <Button variant="destructive" size="sm" onClick={handleBatchDelete} disabled={batchDeleting}>
                 <Trash2 className="w-4 h-4 mr-1" /> 批量删除
@@ -900,7 +900,7 @@ export default function ReturnPage() {
               <table className="w-full">
                 <thead className="bg-gray-100 border-b border-gray-200 sticky top-0 z-10">
                   <tr>
-                    <th className="px-4 py-3 text-left text-sm font-medium text-gray-600 w-10 whitespace-nowrap">
+                    <th className="px-2 py-2 text-left text-sm font-medium text-gray-600 w-10 whitespace-nowrap">
                       <input
                         type="checkbox"
                         checked={paginatedOrders.length > 0 && selectedRows.size === paginatedOrders.length}
@@ -908,23 +908,23 @@ export default function ReturnPage() {
                         className="rounded"
                       />
                     </th>
-                    {visibleColumns.has("refundDate") && <th className="px-4 py-3 text-left text-sm font-medium text-gray-600 whitespace-nowrap">退款日期</th>}
-                    {visibleColumns.has("platform") && <th className="px-4 py-3 text-left text-sm font-medium text-gray-600 whitespace-nowrap">平台</th>}
-                    {visibleColumns.has("orderNo") && <th className="px-4 py-3 text-left text-sm font-medium text-gray-600 whitespace-nowrap">订单编号</th>}
-                    {visibleColumns.has("customerName") && <th className="px-4 py-3 text-left text-sm font-medium text-gray-600 whitespace-nowrap">客户姓名</th>}
-                    {visibleColumns.has("phone") && <th className="px-4 py-3 text-left text-sm font-medium text-gray-600 whitespace-nowrap">电话</th>}
-                    {visibleColumns.has("address") && <th className="px-4 py-3 text-left text-sm font-medium text-gray-600">地址</th>}
-                    {visibleColumns.has("refundAmount") && <th className="px-4 py-3 text-left text-sm font-medium text-gray-600 whitespace-nowrap">退款金额</th>}
-                    {visibleColumns.has("afterSalesType") && <th className="px-4 py-3 text-left text-sm font-medium text-gray-600 whitespace-nowrap">售后类型</th>}
-                    {visibleColumns.has("returnReason") && <th className="px-4 py-3 text-left text-sm font-medium text-gray-600 whitespace-nowrap">售后原因</th>}
-                    {visibleColumns.has("remark") && <th className="px-4 py-3 text-left text-sm font-medium text-gray-600 whitespace-nowrap">备注</th>}
-                    {visibleColumns.has("returnLogisticsNo") && <th className="px-4 py-3 text-left text-sm font-medium text-gray-600 whitespace-nowrap">退回物流单号</th>}
-                    {visibleColumns.has("arrivalDate") && <th className="px-4 py-3 text-left text-sm font-medium text-gray-600 whitespace-nowrap">到仓日期</th>}
-                    {visibleColumns.has("model") && <th className="px-4 py-3 text-left text-sm font-medium text-gray-600 whitespace-nowrap">型号</th>}
-                    {visibleColumns.has("defective") && <th className="px-4 py-3 text-left text-sm font-medium text-gray-600 whitespace-nowrap">副品</th>}
-                    {visibleColumns.has("customerServiceNote") && <th className="px-4 py-3 text-left text-sm font-medium text-gray-600 whitespace-nowrap">客服备注</th>}
-                    {visibleColumns.has("snCode") && <th className="px-4 py-3 text-left text-sm font-medium text-gray-600 whitespace-nowrap">SN码</th>}
-                    {visibleColumns.has("refundStatus") && <th className="px-4 py-3 text-left text-sm font-medium text-gray-600 whitespace-nowrap">退款状态</th>}
+                    {visibleColumns.has("refundDate") && <th className="px-2 py-2 text-left text-sm font-medium text-gray-600 whitespace-nowrap">退款日期</th>}
+                    {visibleColumns.has("platform") && <th className="px-2 py-2 text-left text-sm font-medium text-gray-600 whitespace-nowrap">平台</th>}
+                    {visibleColumns.has("orderNo") && <th className="px-2 py-2 text-left text-sm font-medium text-gray-600 whitespace-nowrap">订单编号</th>}
+                    {visibleColumns.has("customerName") && <th className="px-2 py-2 text-left text-sm font-medium text-gray-600 whitespace-nowrap">客户姓名</th>}
+                    {visibleColumns.has("phone") && <th className="px-2 py-2 text-left text-sm font-medium text-gray-600 whitespace-nowrap">电话</th>}
+                    {visibleColumns.has("address") && <th className="px-2 py-2 text-left text-sm font-medium text-gray-600">地址</th>}
+                    {visibleColumns.has("refundAmount") && <th className="px-2 py-2 text-left text-sm font-medium text-gray-600 whitespace-nowrap">退款金额</th>}
+                    {visibleColumns.has("afterSalesType") && <th className="px-2 py-2 text-left text-sm font-medium text-gray-600 whitespace-nowrap">售后类型</th>}
+                    {visibleColumns.has("returnReason") && <th className="px-2 py-2 text-left text-sm font-medium text-gray-600 whitespace-nowrap">售后原因</th>}
+                    {visibleColumns.has("remark") && <th className="px-2 py-2 text-left text-sm font-medium text-gray-600 whitespace-nowrap">备注</th>}
+                    {visibleColumns.has("returnLogisticsNo") && <th className="px-2 py-2 text-left text-sm font-medium text-gray-600 whitespace-nowrap">退回物流单号</th>}
+                    {visibleColumns.has("arrivalDate") && <th className="px-2 py-2 text-left text-sm font-medium text-gray-600 whitespace-nowrap">到仓日期</th>}
+                    {visibleColumns.has("model") && <th className="px-2 py-2 text-left text-sm font-medium text-gray-600 whitespace-nowrap">型号</th>}
+                    {visibleColumns.has("defective") && <th className="px-2 py-2 text-left text-sm font-medium text-gray-600 whitespace-nowrap">副品</th>}
+                    {visibleColumns.has("customerServiceNote") && <th className="px-2 py-2 text-left text-sm font-medium text-gray-600 whitespace-nowrap">客服备注</th>}
+                    {visibleColumns.has("snCode") && <th className="px-2 py-2 text-left text-sm font-medium text-gray-600 whitespace-nowrap">SN码</th>}
+                    {visibleColumns.has("refundStatus") && <th className="px-2 py-2 text-left text-sm font-medium text-gray-600 whitespace-nowrap">退款状态</th>}
                     <th className="px-4 py-3 text-left text-sm font-medium text-gray-600 w-20 whitespace-nowrap">操作</th>
                   </tr>
                 </thead>

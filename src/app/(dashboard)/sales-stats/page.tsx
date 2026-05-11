@@ -361,10 +361,10 @@ export default function SalesStatsPage() {
   ) || [];
 
   return (
-    <div className="h-full bg-gray-50 p-6">
+    <div className="h-full bg-gray-50 p-4">
       <div className="max-w-7xl mx-auto">
         {/* Header */}
-        <div className="flex items-center justify-between mb-6">
+        <div className="flex items-center justify-between mb-4">
           <h1 className="text-2xl font-bold text-gray-900">销售订单管理</h1>
           <div className="flex gap-2">
             <Button variant="outline" onClick={() => setShowImportDialog(true)}>
@@ -380,7 +380,7 @@ export default function SalesStatsPage() {
         </div>
 
         {/* Statistics Cards */}
-        <div className="grid grid-cols-2 gap-4 mb-6">
+        <div className="grid grid-cols-2 gap-4 mb-4">
           <div className="bg-white rounded-lg shadow p-4">
             <div className="text-sm text-gray-500">本月销量</div>
             <div className="text-2xl font-bold">{statistics.totalQuantity}</div>
@@ -404,7 +404,7 @@ export default function SalesStatsPage() {
         </div>
 
         {/* Filters */}
-        <div className="bg-white rounded-lg shadow p-4 mb-6">
+        <div className="bg-white rounded-lg shadow p-4 mb-4">
           <div className="flex flex-wrap gap-4">
             <div className="flex-1 min-w-[200px]">
               <div className="text-sm text-gray-500 mb-1">平台</div>
