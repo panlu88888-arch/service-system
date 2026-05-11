@@ -425,7 +425,7 @@ export default function SalesStatsPage() {
                 <PopoverTrigger asChild>
                   <Button variant="outline" className="w-full justify-start font-normal">
                     {filters.models.length === 0 ? (
-                      <span className="text-gray-400">全部型号</span>
+                      <span>全部型号</span>
                     ) : (
                       <span className="truncate">
                         {filters.models.length === 1 
@@ -436,17 +436,32 @@ export default function SalesStatsPage() {
                     <ChevronDown className="ml-auto h-4 w-4 shrink-0 opacity-50" />
                   </Button>
                 </PopoverTrigger>
-                <PopoverContent className="w-[250px] p-0" align="start">
-                  <div className="p-2 border-b flex justify-between items-center">
-                    <span className="text-sm font-medium">选择型号</span>
-                    {filters.models.length > 0 && (
-                      <Button variant="ghost" size="sm" className="h-auto p-1" onClick={() => setFilters((f) => ({ ...f, models: [] }))}>
-                        <X className="h-4 w-4" />
-                      </Button>
-                    )}
+                <PopoverContent className="w-[280px] p-0" align="start">
+                  <div className="p-2 border-b">
+                    <div className="flex justify-between items-center mb-2">
+                      <span className="text-sm font-medium">选择型号</span>
+                      {filters.models.length > 0 && (
+                        <Button variant="ghost" size="sm" className="h-auto p-1" onClick={() => setFilters((f) => ({ ...f, models: [] }))}>
+                          <X className="h-4 w-4" />
+                        </Button>
+                      )}
+                    </div>
+                    <Input
+                      placeholder="输入型号名称"
+                      value={filters.models.length === 1 ? filters.models[0] : ""}
+                      onChange={(e) => {
+                        const value = e.target.value.trim();
+                        if (value) {
+                          setFilters((f) => ({ ...f, models: [value] }));
+                        } else {
+                          setFilters((f) => ({ ...f, models: [] }));
+                        }
+                      }}
+                      className="h-8 text-sm"
+                    />
                   </div>
                   <div className="max-h-[300px] overflow-y-auto p-1">
-                    {allModels.map((m: string) => (
+                    {filters.models.length === 0 && allModels.map((m: string) => (
                       <div key={m} className="flex items-center space-x-2 p-2 hover:bg-gray-50 rounded cursor-pointer" onClick={() => {
                         const newModels = filters.models.includes(m)
                           ? filters.models.filter((x) => x !== m)
