@@ -238,11 +238,16 @@ export default function ReturnPage() {
   // 获取分析日期范围（统一版本）
   const getAnalysisDateRange = (type: string) => {
     const today = new Date();
-    const formatDate = (d: Date) => d.toISOString().split("T")[0];
+    const year = today.getFullYear();
+    const month = today.getMonth();
+    const lastDay = new Date(year, month + 1, 0).getDate();
+    const startOfMonth = `${year}-${String(month + 1).padStart(2, '0')}-01`;
+    const endOfMonth = `${year}-${String(month + 1).padStart(2, '0')}-${String(lastDay).padStart(2, '0')}`;
+    const todayStr = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
     
     switch (type) {
       case "thisMonth":
-        return { start: formatDate(new Date(today.getFullYear(), today.getMonth(), 1)), end: formatDate(today) };
+        return { start: startOfMonth, end: todayStr };
       case "custom":
         return { start: analysisStartDate, end: analysisEndDate };
       default:
