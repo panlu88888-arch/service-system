@@ -358,19 +358,19 @@ export default function DashboardIndex() {
           {loading && loading ? (
             <div className="text-center py-8 text-gray-500">加载中...</div>
           ) : (
-            <div className="space-y-3">
+            <div className="space-y-2">
               {returnAnalysisData.slice(0, 8).map((item, index) => (
-                <div key={index} className="flex items-center justify-between">
+                <div key={index} className="flex items-center justify-between text-sm">
                   <div className="flex items-center gap-2">
                     <div 
-                      className="w-3 h-3 rounded-full"
+                      className="w-2 h-2 rounded-full flex-shrink-0"
                       style={{ backgroundColor: index === 0 ? '#ef4444' : index === 1 ? '#f97316' : index === 2 ? '#eab308' : '#22c55e' }}
                     />
-                    <span className="text-sm">{item.reason}</span>
+                    <span className="truncate max-w-[120px]">{item.reason}</span>
                   </div>
-                  <div className="flex items-center gap-4">
-                    <span className="text-sm text-gray-500">{item.count}个</span>
-                    <span className="text-sm font-medium w-16 text-right">{item.percentage}</span>
+                  <div className="flex items-center gap-2 text-gray-500">
+                    <span>{item.count}个</span>
+                    <span className="font-medium text-gray-700">{item.percentage}</span>
                   </div>
                 </div>
               ))}
