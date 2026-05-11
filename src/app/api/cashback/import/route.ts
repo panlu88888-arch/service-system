@@ -4,16 +4,28 @@ import { getSupabaseClient } from "@/storage/database/supabase-client";
 import * as XLSX from "xlsx";
 
 // 解析日期格式
-function parseDate(dateStr: string): string {
+function parseDate(dateStr: string | number): string {
   if (!dateStr) return "";
   
+  // 如果是数字（Excel 日期序列号）
+  if (typeof dateStr === "number" || !isNaN(Number(dateStr))) {
+    const num = typeof dateStr === "number" ? dateStr : Number(dateStr);
+    // Excel 日期序列号从 1900-01-01 开始（实际是 1899-12-30）
+    const date = new Date((num - 25569) * 86400 * 1000);
+    if (!isNaN(date.getTime())) {
+      return date.toISOString().split("T")[0];
+    }
+  }
+  
+  const str = String(dateStr);
+  
   // 已经是标准格式
-  if (/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) {
-    return dateStr;
+  if (/^\d{4}-\d{2}-\d{2}$/.test(str)) {
+    return str;
   }
   
   // 斜杠分隔：25/12/29 或 2025/12/29
-  let match = dateStr.match(/^(\d{2,4})\/(\d{1,2})\/(\d{1,2})$/);
+  let match = str.match(/^(\d{2,4})\/(\d{1,2})\/(\d{1,2})$/);
   if (match) {
     const [, year, month, day] = match;
     const fullYear = year.length === 2 ? `20${year}` : year;
@@ -21,7 +33,7 @@ function parseDate(dateStr: string): string {
   }
   
   // 短横线分隔：25-12-29 或 2025-12-29
-  match = dateStr.match(/^(\d{2,4})-(\d{1,2})-(\d{1,2})$/);
+  match = str.match(/^(\d{2,4})-(\d{1,2})-(\d{1,2})$/);
   if (match) {
     const [, year, month, day] = match;
     const fullYear = year.length === 2 ? `20${year}` : year;
@@ -29,14 +41,14 @@ function parseDate(dateStr: string): string {
   }
   
   // 中文格式：25年12月29日 或 2025年12月29日
-  match = dateStr.match(/^(\d{2,4})年(\d{1,2})月(\d{1,2})日$/);
+  match = str.match(/^(\d{2,4})年(\d{1,2})月(\d{1,2})日$/);
   if (match) {
     const [, year, month, day] = match;
     const fullYear = year.length === 2 ? `20${year}` : year;
     return `${fullYear}-${month.padStart(2, "0")}-${day.padStart(2, "0")}`;
   }
   
-  return dateStr;
+  return str;
 }
 
 // 根据平台获取默认账套
