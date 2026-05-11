@@ -192,7 +192,7 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
                           }`}
                         >
                           <span className="text-sm mr-1.5">{child.icon}</span>
-                          <span className="text-xs whitespace-nowrap">{child.label}</span>
+                          <span className="text-sm whitespace-nowrap">{child.label}</span>
                         </Link>
                       ))}
                     </div>
