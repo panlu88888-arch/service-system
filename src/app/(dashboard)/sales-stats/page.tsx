@@ -353,10 +353,10 @@ export default function SalesStatsPage() {
 
   const platforms = config?.platforms || [];
   
-  // 获取所有型号列表（从配置中的二级分类展开）
+  // 获取所有型号列表（从配置中的二级分类展开，直接使用children中的值）
   const allModels = config?.models?.flatMap((m: { name: string; children: string[] }) => 
     m.children.length > 0 
-      ? m.children.map((c: string) => `${c}${m.name}`)
+      ? m.children  // children已包含完整型号名称，如"黑色双键盘"
       : [m.name]
   ) || [];
 
