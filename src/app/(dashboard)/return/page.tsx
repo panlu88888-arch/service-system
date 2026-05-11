@@ -175,6 +175,7 @@ export default function ReturnPage() {
   const [returnRateStartDate, setReturnRateStartDate] = useState("");
   const [returnRateEndDate, setReturnRateEndDate] = useState("");
   const [columnSelectorOpen, setColumnSelectorOpen] = useState(false);
+  const [reasonsExpanded, setReasonsExpanded] = useState(false);
   
   // 列可见性状态 - 默认全部显示
   const [visibleColumns, setVisibleColumns] = useState<Set<string>>(() => {
@@ -1147,7 +1148,7 @@ export default function ReturnPage() {
                   共 <span className="font-semibold text-blue-600">{analysisData.total}</span> 条退货记录，<span className="font-semibold">{analysisData.reasons.length}</span> 种退货原因
                 </div>
                 <div className="grid gap-3">
-                  {analysisData.reasons.map((item, index) => (
+                  {(reasonsExpanded ? analysisData.reasons : analysisData.reasons.slice(0, 5)).map((item, index) => (
                     <div key={item.reason} className="flex items-center gap-4 p-3 bg-gray-50 rounded-lg hover:bg-gray-100 transition-colors">
                       <div className="w-8 h-8 flex items-center justify-center bg-blue-100 text-blue-600 font-semibold rounded-full">
                         {index + 1}
@@ -1169,6 +1170,14 @@ export default function ReturnPage() {
                     </div>
                   ))}
                 </div>
+                {analysisData.reasons.length > 5 && (
+                  <button
+                    onClick={() => setReasonsExpanded(!reasonsExpanded)}
+                    className="mt-3 text-sm text-blue-600 hover:text-blue-800 font-medium"
+                  >
+                    {reasonsExpanded ? "收起" : `展开全部 ${analysisData.reasons.length} 种原因`}
+                  </button>
+                )}
               </div>
             ) : (
               <div className="text-center py-12 text-gray-500">
