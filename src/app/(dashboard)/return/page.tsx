@@ -1094,8 +1094,8 @@ export default function ReturnPage() {
         <div className="flex gap-4 m-4">
           {/* 左侧：退货原因分析 */}
           <div className="flex-1 bg-white p-6 rounded-lg shadow-sm">
-            <div className="mb-6">
-              <h2 className="text-lg font-semibold text-gray-800 mb-4">退货原因分析（双键盘/双键盘+音箱）</h2>
+            <div className="flex flex-wrap items-center gap-4 mb-4">
+              <h2 className="text-lg font-semibold text-gray-800">退货原因分析（双键盘/双键盘+音箱）</h2>
               <div className="flex items-center gap-4">
                 <span className="text-sm text-gray-600">时间范围:</span>
                 <div className="flex gap-2">
@@ -1189,8 +1189,8 @@ export default function ReturnPage() {
 
           {/* 右侧：退货率汇总 */}
           <div className="flex-1 bg-white p-6 rounded-lg shadow-sm">
-            <div className="mb-6">
-              <h2 className="text-lg font-semibold text-gray-800 mb-4">退货率汇总（双键盘/双键盘+音箱）</h2>
+            <div className="flex flex-wrap items-center gap-4 mb-4">
+              <h2 className="text-lg font-semibold text-gray-800">退货率汇总（双键盘/双键盘+音箱）</h2>
               <div className="flex items-center gap-4">
                 <span className="text-sm text-gray-600">时间范围:</span>
                 <div className="flex gap-2">
