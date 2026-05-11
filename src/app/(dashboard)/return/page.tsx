@@ -261,7 +261,8 @@ export default function ReturnPage() {
     setReturnRateLoading(true);
     try {
       const today = new Date();
-      const formatDate = (d: Date) => d.toISOString().split("T")[0];
+      // 使用本地时间格式，避免时区偏移
+      const formatDate = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
       let startDate = "", endDate = formatDate(today);
       
       if (returnRateTimeType === "thisMonth") {
@@ -1111,7 +1112,7 @@ export default function ReturnPage() {
                     onClick={() => setAnalysisTimeType("custom")}
                     className={analysisTimeType === "custom" ? "bg-blue-500" : ""}
                   >
-                    全部
+                    自定义
                   </Button>
                 </div>
                 {analysisTimeType === "custom" && (
