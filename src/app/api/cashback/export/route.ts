@@ -49,7 +49,7 @@ export async function GET(request: NextRequest) {
       "返现账号": order.cashback_account || "",
       "返现日期": order.cashback_date || "",
       "账套": order.account_set || "",
-      "聊天凭证": order.chat_screenshot || "",
+      "聊天凭证": order.chat_screenshot ? String(order.chat_screenshot).substring(0, 1000) : "", // 截断超长文本
       "录入员": order.recorder || "",
       "创建时间": order.created_at ? new Date(order.created_at).toLocaleString("zh-CN") : "",
     }));
