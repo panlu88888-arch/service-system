@@ -462,6 +462,10 @@ export default function CashbackPage() {
                 selected={startDate}
                 onSelect={(date) => handleDateChange("start", date)}
               />
+              <div className="flex justify-between p-2 border-t">
+                <Button size="sm" variant="ghost" onClick={handleClearDates}>清除</Button>
+                <Button size="sm" variant="ghost" onClick={() => { const t = new Date(); handleDateChange("start", t); }}>今天</Button>
+              </div>
             </PopoverContent>
           </Popover>
           <Popover>
@@ -476,9 +480,12 @@ export default function CashbackPage() {
                 selected={endDate}
                 onSelect={(date) => handleDateChange("end", date)}
               />
+              <div className="flex justify-between p-2 border-t">
+                <Button size="sm" variant="ghost" onClick={handleClearDates}>清除</Button>
+                <Button size="sm" variant="ghost" onClick={() => { const t = new Date(); handleDateChange("end", t); }}>今天</Button>
+              </div>
             </PopoverContent>
           </Popover>
-          <Button size="sm" variant="ghost" onClick={handleClearDates}>清空</Button>
             </>
           )}
           <div className="flex items-center gap-2">
