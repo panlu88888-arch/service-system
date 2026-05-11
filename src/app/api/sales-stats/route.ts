@@ -143,6 +143,8 @@ export async function GET(request: NextRequest) {
         totalRevenue: monthlyTotalRevenue,
         recordCount: statList.length,
         groupCount: groupedData.length,
+        filteredTotalQuantity: statList.reduce((sum, s) => sum + (parseFloat(s.quantity || "0") || 0), 0),
+        filteredTotalRevenue: statList.reduce((sum, s) => sum + (parseFloat(s.total_price || "0") || 0), 0),
       },
     });
   }

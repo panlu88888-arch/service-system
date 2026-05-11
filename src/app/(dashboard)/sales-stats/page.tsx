@@ -9,6 +9,7 @@ import {
   TableHead,
   TableHeader,
   TableRow,
+  TableFooter,
 } from "@/components/ui/table";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -67,6 +68,8 @@ export default function SalesStatsPage() {
     thisMonth: 0,
     totalQuantity: 0,
     totalRevenue: 0,
+    filteredTotalQuantity: 0,
+    filteredTotalRevenue: 0,
   });
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
@@ -151,7 +154,7 @@ export default function SalesStatsPage() {
       });
 
       setGroups(sortedGroups);
-      setStatistics(data.statistics || { total: 0, thisMonth: 0, totalQuantity: 0, totalRevenue: 0 });
+      setStatistics(data.statistics || { total: 0, thisMonth: 0, totalQuantity: 0, totalRevenue: 0, filteredTotalQuantity: 0, filteredTotalRevenue: 0 });
       setTotalPages(data.pagination?.totalPages || 1);
     } catch (error) {
       console.error("Failed to fetch sales stats:", error);
@@ -538,8 +541,40 @@ export default function SalesStatsPage() {
                 ))
               )}
             </TableBody>
+            {/* 合计行 */}
+            <TableFooter>
+              <TableRow className="bg-gray-100 font-semibold">
+                <TableCell colSpan={3} className="text-right">合计（当前筛选范围）</TableCell>
+                <TableCell>{statistics.filteredTotalQuantity?.toLocaleString() || 0}</TableCell>
+                <TableCell></TableCell>
+                <TableCell>{statistics.filteredTotalRevenue ? `¥${Number(statistics.filteredTotalRevenue).toLocaleString('zh-CN', { minimumFractionDigits: 4, maximumFractionDigits: 4 })}` : '¥0.0000'}</TableCell>
+                <TableCell></TableCell>
+                <TableCell></TableCell>
+                <TableCell></TableCell>
+              </TableRow>
+            </TableFooter>
           </Table>
         </div>
+
+        {/* 合计 */}
+        {groups.length > 0 && (
+          <div className="mt-4 p-4 bg-gray-50 border rounded-lg flex justify-end gap-8">
+            <div className="flex items-center gap-2">
+              <span className="text-sm text-gray-600">当前筛选合计：</span>
+              {selectedIds.size > 0 ? (
+                <>
+                  <span className="font-medium">已选 {selectedIds.size} 条 | 数量 {groups.flatMap(g => g.items).filter(i => selectedIds.has(i.id)).reduce((sum, item) => sum + (parseFloat(item.quantity) || 0), 0).toLocaleString()} 台</span>
+                  <span className="font-medium text-red-600">销售额 ¥{groups.flatMap(g => g.items).filter(i => selectedIds.has(i.id)).reduce((sum, item) => sum + (parseFloat(item.total_price) || 0), 0).toLocaleString()}</span>
+                </>
+              ) : (
+                <>
+                  <span className="font-medium">数量 {groups.reduce((sum, g) => sum + g.totalQuantity, 0).toLocaleString()} 台</span>
+                  <span className="font-medium text-red-600">销售额 ¥{groups.reduce((sum, g) => sum + g.totalRevenue, 0).toLocaleString()}</span>
+                </>
+              )}
+            </div>
+          </div>
+        )}
 
         {/* Pagination */}
         <div className="flex items-center justify-between mt-4">
