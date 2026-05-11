@@ -41,7 +41,7 @@ export async function GET() {
   
   // 创建表头说明
   const headerNote = [
-    { "说明": "销售订单统计批量导入模板" },
+    { "说明": "销售订单管理批量导入模板" },
     { "说明": "" },
     { "说明": "【填写说明】" },
     { "说明": "1. 日期：必填，支持格式如 2025-01-15、2025/01/15、2025年01月15日" },
@@ -93,7 +93,7 @@ export async function GET() {
     { wch: 25 },  // 客服备注
   ];
   
-  XLSX.utils.book_append_sheet(wb, ws, "销售订单统计导入");
+  XLSX.utils.book_append_sheet(wb, ws, "销售订单管理导入");
   
   // 生成 Buffer
   const buffer = XLSX.write(wb, { bookType: "xlsx", type: "buffer" });

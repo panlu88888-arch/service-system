@@ -183,7 +183,7 @@ export const cashbackOrders = pgTable("cashback_orders", {
 	index("cashback_orders_user_id_idx").using("btree", table.userId.asc().nullsLast().op("text_ops")),
 ]);
 
-// 销售订单统计表
+// 销售订单管理表
 export const salesStats = pgTable("sales_stats", {
 	id: varchar({ length: 36 }).default(genUuid).primaryKey().notNull(),
 	date: varchar({ length: 20 }),           // 日期

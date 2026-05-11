@@ -34,14 +34,14 @@ async function performBackup(supabase: ReturnType<typeof getSupabaseClient>) {
   const workbookCreated = new Date().toLocaleString("zh-CN", { timeZone: "Asia/Shanghai" });
   const backupId = uuidv4().slice(0, 8);
 
-  // 1. 导出销售订单统计
+  // 1. 导出销售订单管理
   const { data: salesStats, error: salesError } = await supabase
     .from("sales_stats")
     .select("*")
     .order("date", { ascending: false });
 
   if (!salesError && salesStats) {
-    const salesSheet = workbook.addWorksheet("销售订单统计");
+    const salesSheet = workbook.addWorksheet("销售订单管理");
     salesSheet.columns = [
       { header: "日期", key: "date", width: 15 },
       { header: "平台", key: "platform", width: 20 },

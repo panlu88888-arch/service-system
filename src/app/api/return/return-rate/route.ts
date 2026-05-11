@@ -75,7 +75,7 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ success: false, error: returnError.message }, { status: 500 });
     }
 
-    // 2. 从销售订单统计获取各平台销售数量（只统计双键盘型号，按日期范围筛选）
+    // 2. 从销售订单管理获取各平台销售数量（只统计双键盘型号，按日期范围筛选）
     const { data: salesOrders, error: salesError } = await supabase
       .from("sales_stats")
       .select("platform, model, quantity, date")

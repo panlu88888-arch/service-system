@@ -27,7 +27,7 @@ const navItems: NavItem[] = [
   { href: "/after-sales", label: "售后订单管理", icon: "📋" },
   { href: "/return", label: "退货订单管理", icon: "📦" },
   { href: "/replace", label: "补发订单管理", icon: "🔄" },
-  { href: "/sales-stats", label: "销售订单统计", icon: "📈" },
+  { href: "/sales-stats", label: "销售订单管理", icon: "📈" },
   { href: "/cashback", label: "返现订单管理", icon: "💰" },
 ];
 
