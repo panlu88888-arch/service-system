@@ -59,20 +59,25 @@ export async function GET(request: NextRequest) {
   }
 
   try {
-    // 1. 从退货订单获取各平台退货数量
+    // 只统计型号包含"双键盘"的订单
+    // 匹配模式：XX双键盘、XX双键盘+XX音箱
+
+    // 1. 从退货订单获取各平台退货数量（只统计双键盘型号）
     const { data: returnOrders, error: returnError } = await supabase
       .from("return_orders")
-      .select("platform");
+      .select("platform, model")
+      .ilike('model', '%双键盘%');
 
     if (returnError) {
       console.error("Return orders query error:", returnError);
       return NextResponse.json({ success: false, error: returnError.message }, { status: 500 });
     }
 
-    // 2. 从销售订单统计获取各平台销售数量
+    // 2. 从销售订单统计获取各平台销售数量（只统计双键盘型号）
     const { data: salesOrders, error: salesError } = await supabase
       .from("sales_stats")
-      .select("platform, quantity");
+      .select("platform, model, quantity")
+      .ilike('model', '%双键盘%');
 
     if (salesError) {
       console.error("Sales stats query error:", salesError);
