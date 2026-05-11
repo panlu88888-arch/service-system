@@ -146,6 +146,7 @@ export default function ReturnPage() {
     return {
       startDate: formatDate(thisMonthStart),
       endDate: formatDate(thisMonthEnd),
+      models: "双键盘,双键盘+音箱",
     };
   });
   const [currentPage, setCurrentPage] = useState(1);
