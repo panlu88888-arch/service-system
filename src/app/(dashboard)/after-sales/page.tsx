@@ -391,6 +391,39 @@ export default function AfterSalesPage() {
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 4h13M3 8h9m-9 4h6m4 0l4-4m0 0l4 4m-4-4v12" />
               </svg>
             </Button>
+            <Popover open={columnSelectorOpen} onOpenChange={setColumnSelectorOpen}>
+              <PopoverTrigger asChild>
+                <Button variant="outline" size="sm" className="h-8 text-xs">
+                  <Columns className="w-4 h-4 mr-1" /> 列
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent className="w-80 p-4" align="start">
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between">
+                    <h3 className="font-medium">选择显示列</h3>
+                    <Button variant="ghost" size="sm" onClick={showAllColumns} className="text-xs h-6">
+                      显示全部
+                    </Button>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    {ALL_COLUMNS.map((col) => (
+                      <label
+                        key={col.key}
+                        className="flex items-center gap-2 text-sm cursor-pointer hover:bg-gray-50 px-2 py-1 rounded"
+                      >
+                        <input
+                          type="checkbox"
+                          checked={visibleColumns.has(col.key)}
+                          onChange={() => toggleColumn(col.key)}
+                          className="rounded"
+                        />
+                        <span className="truncate">{col.label}</span>
+                      </label>
+                    ))}
+                  </div>
+                </div>
+              </PopoverContent>
+            </Popover>
           </div>
           <div className="flex items-center gap-1 flex-wrap">
             <select
@@ -465,39 +498,6 @@ export default function AfterSalesPage() {
             >
               清除筛选
             </Button>
-            <Popover open={columnSelectorOpen} onOpenChange={setColumnSelectorOpen}>
-              <PopoverTrigger asChild>
-                <Button variant="outline" size="sm" className="h-8 text-xs">
-                  <Columns className="w-4 h-4 mr-1" /> 列
-                </Button>
-              </PopoverTrigger>
-              <PopoverContent className="w-80 p-4" align="start">
-                <div className="space-y-3">
-                  <div className="flex items-center justify-between">
-                    <h3 className="font-medium">选择显示列</h3>
-                    <Button variant="ghost" size="sm" onClick={showAllColumns} className="text-xs h-6">
-                      显示全部
-                    </Button>
-                  </div>
-                  <div className="grid grid-cols-2 gap-2">
-                    {ALL_COLUMNS.map((col) => (
-                      <label
-                        key={col.key}
-                        className="flex items-center gap-2 text-sm cursor-pointer hover:bg-gray-50 px-2 py-1 rounded"
-                      >
-                        <input
-                          type="checkbox"
-                          checked={visibleColumns.has(col.key)}
-                          onChange={() => toggleColumn(col.key)}
-                          className="rounded"
-                        />
-                        <span className="truncate">{col.label}</span>
-                      </label>
-                    ))}
-                  </div>
-                </div>
-              </PopoverContent>
-            </Popover>
             {selectedRows.size > 0 && (
               <Button
                 variant="ghost"
