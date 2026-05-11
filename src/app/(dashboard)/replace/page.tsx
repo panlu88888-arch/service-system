@@ -462,15 +462,15 @@ export default function ReplacePage() {
   return (
     <div className="bg-gray-50 min-h-[calc(100vh-64px)]">
       {/* Header */}
-      <div className="bg-blue-600 text-white px-5 py-4">
+      <div className="bg-blue-600 text-white px-5 py-3">
         <div className="flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <svg className="w-6 h-6 text-yellow-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <div className="flex items-center gap-2">
+            <svg className="w-5 h-5 text-yellow-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4" />
             </svg>
-            <h1 className="text-xl font-semibold">补发订单</h1>
+            <h1 className="text-lg font-semibold">补发订单</h1>
           </div>
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2">
             <Button
               variant="outline"
               className="bg-white/20 border-white/30 text-white hover:bg-white/30"

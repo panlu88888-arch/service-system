@@ -295,15 +295,15 @@ export default function AfterSalesPage() {
   return (
     <div className="bg-gray-50">
       {/* Header */}
-      <div className="bg-blue-600 text-white px-5 py-4">
+      <div className="bg-blue-600 text-white px-5 py-3">
         <div className="flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <svg className="w-6 h-6 text-orange-400" fill="currentColor" viewBox="0 0 20 20">
+          <div className="flex items-center gap-2">
+            <svg className="w-5 h-5 text-orange-400" fill="currentColor" viewBox="0 0 20 20">
               <path d="M4 4a2 2 0 012-2h8a2 2 0 012 2v12a2 2 0 01-2 2H6a2 2 0 01-2-2V4zm2 0v12h8V4H6z" />
             </svg>
-            <h1 className="text-xl font-semibold">售后订单</h1>
+            <h1 className="text-lg font-semibold">售后订单</h1>
           </div>
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2">
             <Button
               variant="outline"
               className="bg-white/20 border-white/30 text-white hover:bg-white/30"
