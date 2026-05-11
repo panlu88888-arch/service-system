@@ -37,7 +37,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
 import { CopyableCell } from "@/components/ui/copyable-cell";
-import { Plus, Search, Trash2, Edit, ChevronLeft, ChevronRight, Upload, X, Image as ImageIcon } from "lucide-react";
+import { Plus, Search, Trash2, Edit, ChevronLeft, ChevronRight, Upload, X, Image as ImageIcon, Download, FileSpreadsheet } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { format } from "date-fns";
 
@@ -75,6 +75,10 @@ export default function CashbackPage() {
   const [editingOrder, setEditingOrder] = useState<CashbackOrder | null>(null);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [imagePreview, setImagePreview] = useState<string | null>(null);
+  const [importDialogOpen, setImportDialogOpen] = useState(false);
+  const [importFile, setImportFile] = useState<File | null>(null);
+  const [importing, setImporting] = useState(false);
+  const [importResult, setImportResult] = useState<{ success: number; error: number; message: string } | null>(null);
 
   // Form state
   const [formData, setFormData] = useState({
@@ -195,6 +199,69 @@ export default function CashbackPage() {
     setDialogOpen(true);
   };
 
+  // 批量导入
+  const handleImport = async () => {
+    if (!importFile) return;
+    setImporting(true);
+    setImportResult(null);
+    try {
+      const formData = new FormData();
+      formData.append("file", importFile);
+      const res = await fetch("/api/cashback/import", {
+        method: "POST",
+        body: formData,
+      });
+      const result = await res.json();
+      if (!res.ok) throw new Error(result.error || "导入失败");
+      setImportResult({
+        success: result.successCount,
+        error: result.errorCount,
+        message: `成功导入 ${result.successCount} 条，失败 ${result.errorCount} 条`,
+      });
+      fetchData();
+    } catch (error: any) {
+      setImportResult({
+        success: 0,
+        error: 1,
+        message: error.message || "导入失败",
+      });
+    } finally {
+      setImporting(false);
+    }
+  };
+
+  // 下载导入模板
+  const downloadTemplate = () => {
+    window.open("/api/cashback/template", "_blank");
+  };
+
+  // 导出汇总
+  const handleExport = async () => {
+    setLoading(true);
+    try {
+      const params = new URLSearchParams();
+      if (search) params.append("search", search);
+      if (platform) params.append("platform", platform);
+      if (startDate) params.append("startDate", format(startDate, "yyyy-MM-dd"));
+      if (endDate) params.append("endDate", format(endDate, "yyyy-MM-dd"));
+
+      const res = await fetch(`/api/cashback/export?${params}`);
+      const blob = await res.blob();
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `返现订单汇总_${format(new Date(), "yyyyMMdd")}.xlsx`;
+      document.body.appendChild(a);
+      a.click();
+      window.URL.revokeObjectURL(url);
+      document.body.removeChild(a);
+    } catch (error) {
+      console.error("Export failed:", error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
   const handleSave = async () => {
     try {
       if (editingOrder) {
@@ -292,6 +359,14 @@ export default function CashbackPage() {
               批量删除 ({selectedIds.length})
             </Button>
           )}
+          <Button variant="outline" onClick={() => setImportDialogOpen(true)}>
+            <Upload className="w-4 h-4 mr-2" />
+            批量导入
+          </Button>
+          <Button variant="outline" onClick={handleExport} disabled={loading}>
+            <Download className="w-4 h-4 mr-2" />
+            导出汇总
+          </Button>
           <Button onClick={handleAdd}>
             <Plus className="w-4 h-4 mr-2" />
             新增
@@ -651,6 +726,53 @@ export default function CashbackPage() {
               className="max-h-[70vh] w-auto mx-auto"
             />
           )}
+        </DialogContent>
+      </Dialog>
+
+      {/* Import Dialog */}
+      <Dialog open={importDialogOpen} onOpenChange={setImportDialogOpen}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>批量导入返现订单</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4 py-4">
+            <div className="flex justify-between items-center">
+              <span className="text-sm text-gray-600">下载导入模板：</span>
+              <Button variant="outline" size="sm" onClick={downloadTemplate}>
+                <FileSpreadsheet className="w-4 h-4 mr-2" />
+                下载模板
+              </Button>
+            </div>
+            <div className="border-2 border-dashed border-gray-300 rounded-lg p-6 text-center">
+              <input
+                type="file"
+                id="import-file"
+                accept=".xlsx,.xls,.csv"
+                className="hidden"
+                onChange={(e) => setImportFile(e.target.files?.[0] || null)}
+              />
+              <label htmlFor="import-file" className="cursor-pointer">
+                <Upload className="w-8 h-8 mx-auto text-gray-400 mb-2" />
+                <p className="text-sm text-gray-600">
+                  {importFile ? importFile.name : "点击选择文件或拖拽文件到此处"}
+                </p>
+                <p className="text-xs text-gray-400 mt-1">支持 .xlsx、.xls、.csv 格式</p>
+              </label>
+            </div>
+            {importResult && (
+              <div className={`p-3 rounded-lg ${importResult.error > 0 ? "bg-red-50 text-red-700" : "bg-green-50 text-green-700"}`}>
+                <p className="text-sm">{importResult.message}</p>
+              </div>
+            )}
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setImportDialogOpen(false)}>
+              取消
+            </Button>
+            <Button onClick={handleImport} disabled={!importFile || importing}>
+              {importing ? "导入中..." : "开始导入"}
+            </Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
     </div>
