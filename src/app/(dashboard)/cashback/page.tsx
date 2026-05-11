@@ -138,6 +138,25 @@ export default function CashbackPage() {
     setPage(1);
   };
 
+  // 根据平台获取默认账套
+  const getDefaultAccountSet = (platform: string): string => {
+    if (["抖音", "得物格势", "视频号格势店", "京东自营"].includes(platform)) {
+      return "常州格势";
+    }
+    if (["拼多多旗舰店", "有品"].includes(platform)) {
+      return "深圳视感";
+    }
+    return "常州视感";
+  };
+
+  const handlePlatformChange = (value: string) => {
+    setFormData((prev) => ({
+      ...prev,
+      platform: value,
+      account_set: getDefaultAccountSet(value),
+    }));
+  };
+
   const handleAdd = () => {
     setEditingOrder(null);
     setFormData({
@@ -150,6 +169,7 @@ export default function CashbackPage() {
       cashback_amount: "",
       cashback_account: "",
       cashback_date: "",
+      account_set: "",
       chat_screenshot: "",
       recorder: "",
     });
@@ -488,7 +508,7 @@ export default function CashbackPage() {
               <Label>平台</Label>
               <Select
                 value={formData.platform}
-                onValueChange={(v) => setFormData({ ...formData, platform: v })}
+                onValueChange={handlePlatformChange}
               >
                 <SelectTrigger>
                   <SelectValue placeholder="选择平台" />
