@@ -136,7 +136,6 @@ export async function POST(request: NextRequest) {
       cashback_account: body.cashback_account || "",
       cashback_date: body.cashback_date || "",
       account_set: body.account_set || "",
-      cashback_qrcode: body.cashback_qrcode || "",
       chat_screenshot: body.chat_screenshot || "",
       recorder: body.recorder || "",
       user_id: body.user_id || "",
