@@ -91,6 +91,7 @@ export default function CashbackPage() {
     cashback_reason: "",
     cashback_amount: "",
     cashback_account: "",
+    cashback_qrcode: "",
     cashback_date: "",
     account_set: "",
     chat_screenshot: "",
@@ -111,6 +112,28 @@ export default function CashbackPage() {
   useEffect(() => {
     fetchData();
   }, [page, pageSize, search, platform, startDate, endDate]);
+
+  // 上传收款二维码
+  const handleQrcodeUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    const formData = new FormData();
+    formData.append("file", file);
+
+    try {
+      const res = await fetch("/api/upload", {
+        method: "POST",
+        body: formData,
+      });
+      const json = await res.json();
+      if (json.url) {
+        setFormData({ ...formData, cashback_qrcode: json.url });
+      }
+    } catch (error) {
+      console.error("上传失败:", error);
+    }
+  };
 
   const fetchData = async () => {
     setLoading(true);
@@ -700,7 +723,26 @@ export default function CashbackPage() {
               <Input
                 value={formData.cashback_account}
                 onChange={(e) => setFormData({ ...formData, cashback_account: e.target.value })}
+                placeholder="输入账号或上传收款二维码"
               />
+            </div>
+            <div className="space-y-2">
+              <Label>收款二维码</Label>
+              <div className="flex items-center gap-2">
+                <label className="flex items-center justify-center w-20 h-20 border-2 border-dashed border-gray-300 rounded-lg cursor-pointer hover:border-gray-400 overflow-hidden">
+                  {formData.cashback_qrcode ? (
+                    <img src={formData.cashback_qrcode} alt="收款码" className="w-full h-full object-cover" />
+                  ) : (
+                    <Upload className="w-6 h-6 text-gray-400" />
+                  )}
+                  <input type="file" accept="image/*" className="hidden" onChange={handleQrcodeUpload} />
+                </label>
+                {formData.cashback_qrcode && (
+                  <Button type="button" variant="ghost" size="sm" onClick={() => setFormData({ ...formData, cashback_qrcode: "" })}>
+                    删除
+                  </Button>
+                )}
+              </div>
             </div>
             <div className="space-y-2">
               <Label>返现日期</Label>
