@@ -725,10 +725,10 @@ export default function ReturnPage() {
       </div>
 
       {/* Time Range Filter */}
-      <div className="bg-white border-b border-gray-200 px-6 py-3">
+      <div className="bg-white border-b border-gray-200 px-6 py-2">
         <div className="flex items-center gap-4">
           <span className="text-sm text-gray-600">时间范围:</span>
-          <div className="flex gap-2">
+          <div className="flex gap-1">
             <Button
               variant={timeRange === "today" ? "default" : "outline"}
               size="sm"
@@ -768,14 +768,14 @@ export default function ReturnPage() {
                   type="date"
                   value={customRange.start}
                   onChange={(e) => setCustomRange({ ...customRange, start: e.target.value })}
-                  className="w-36 text-sm"
+                  className="w-32 text-sm"
                 />
                 <span className="text-gray-400">-</span>
                 <Input
                   type="date"
                   value={customRange.end}
                   onChange={(e) => setCustomRange({ ...customRange, end: e.target.value })}
-                  className="w-36 text-sm"
+                  className="w-32 text-sm"
                 />
                 <Button size="sm" onClick={handleCustomDateChange}>确定</Button>
               </div>
@@ -788,7 +788,7 @@ export default function ReturnPage() {
       </div>
 
       {/* Tab 切换 */}
-      <div className="bg-white border-b border-gray-200 px-6 py-3">
+      <div className="bg-white border-b border-gray-200 px-6 py-2">
         <div className="flex items-center gap-4">
           <Button
             variant={activeTab === "orders" ? "default" : "outline"}

@@ -330,9 +330,9 @@ export default function InvoicePage() {
         </div>
 
         {/* Filters */}
-        <div className="bg-white/80 backdrop-blur-xl border-b border-gray-200/50 px-4 py-3">
-          <div className="flex items-center justify-between gap-4 flex-wrap">
-            <div className="flex items-center gap-3 flex-1">
+        <div className="bg-white/80 backdrop-blur-xl border-b border-gray-200/50 px-4 py-2">
+          <div className="flex items-center gap-3 flex-wrap">
+            <div className="flex items-center gap-2 flex-1">
               <div className="relative flex-1 max-w-md">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
                 <Input

@@ -545,35 +545,35 @@ export default function ReplacePage() {
       </div>
 
       {/* Statistics */}
-      <div className="bg-white border-b border-gray-200 px-6 py-4">
-        <div className="flex gap-8">
+      <div className="bg-white border-b border-gray-200 px-6 py-2">
+        <div className="flex gap-6">
           <div className="flex items-center gap-2">
             <span className="text-gray-600">总订单:</span>
-            <span className="text-[#1E3A5F] font-semibold text-lg">{stats.total}</span>
+            <span className="text-[#1E3A5F] font-semibold">{stats.total}</span>
           </div>
           <div className="flex items-center gap-2">
             <span className="text-gray-600">补发:</span>
-            <span className="text-blue-500 font-semibold text-lg">{stats.exchange}</span>
+            <span className="text-blue-500 font-semibold">{stats.exchange}</span>
           </div>
           <div className="flex items-center gap-2">
             <span className="text-gray-600">换货:</span>
-            <span className="text-green-500 font-semibold text-lg">{stats.replace}</span>
+            <span className="text-green-500 font-semibold">{stats.replace}</span>
           </div>
           <div className="flex items-center gap-2">
             <span className="text-gray-600">维修:</span>
-            <span className="text-orange-500 font-semibold text-lg">{stats.repair}</span>
+            <span className="text-orange-500 font-semibold">{stats.repair}</span>
           </div>
           <div className="flex items-center gap-2">
             <span className="text-gray-600">赠送:</span>
-            <span className="text-purple-500 font-semibold text-lg">{stats.gift}</span>
+            <span className="text-purple-500 font-semibold">{stats.gift}</span>
           </div>
         </div>
       </div>
 
       {/* Filters */}
-      <div className="bg-white border-b border-gray-200 px-6 py-4">
-        <div className="flex items-center justify-between gap-4 flex-wrap">
-          <div className="flex items-center gap-3 flex-1">
+      <div className="bg-white border-b border-gray-200 px-6 py-2">
+        <div className="flex items-center gap-3 flex-wrap">
+          <div className="flex items-center gap-2 flex-1">
             <div className="relative flex-1 max-w-md">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
               <Input
