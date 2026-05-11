@@ -366,12 +366,9 @@ export default function DashboardIndex() {
                       className="w-2 h-2 rounded-full flex-shrink-0"
                       style={{ backgroundColor: index === 0 ? '#ef4444' : index === 1 ? '#f97316' : index === 2 ? '#eab308' : '#22c55e' }}
                     />
-                    <span className="truncate max-w-[120px]">{item.reason}</span>
+                    <span className="truncate">{item.reason}</span>
                   </div>
-                  <div className="flex items-center gap-2 text-gray-500">
-                    <span>{item.count}个</span>
-                    <span className="font-medium text-gray-700">{item.percentage}</span>
-                  </div>
+                  <span className="text-gray-500">{item.count}个</span>
                 </div>
               ))}
               {returnAnalysisData.length === 0 && (
