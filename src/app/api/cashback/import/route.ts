@@ -102,7 +102,8 @@ export async function POST(request: NextRequest) {
     const now = new Date().toISOString();
     let successCount = 0;
     let errorCount = 0;
-    const errors: string[] = [];
+    // 结构化错误信息
+    const errors: { row: number; order_no: string; reason: string }[] = [];
 
     // 处理数据行
     for (let i = 1; i < jsonData.length; i++) {
@@ -115,13 +116,20 @@ export async function POST(request: NextRequest) {
         const val = row[idx];
         if (val === undefined || val === null) return "";
         if (typeof val === "number") return String(val);
+        if (typeof val === "string") return val.trim();
         return String(val).trim();
       };
 
       const orderNo = getValue("订单号");
-      if (!orderNo) {
+      // 更严格的订单号验证：确保不为空且不只是空白字符
+      if (!orderNo || orderNo.length === 0) {
         errorCount++;
-        errors.push(`第${i + 1}行：订单号为空`);
+        // 返回结构化错误信息，方便前端解析
+        errors.push({
+          row: i + 1,
+          order_no: "",
+          reason: "订单号为空"
+        });
         continue;
       }
 
@@ -151,7 +159,11 @@ export async function POST(request: NextRequest) {
         const { error } = await supabase.from("cashback_orders").insert(newOrder);
         if (error) {
           errorCount++;
-          errors.push(`第${i + 1}行：${error.message}`);
+          errors.push({
+            row: i + 1,
+            order_no: orderNo,
+            reason: error.message
+          });
         } else {
           successCount++;
         }
