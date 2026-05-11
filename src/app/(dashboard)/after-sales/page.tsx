@@ -17,6 +17,12 @@ import { Search, Trash2, Edit2, ChevronLeft, ChevronRight, Upload, Download, Plu
 import AddOrderDialog from "@/app/components/AddOrderDialog";
 import EditOrderDialog from "@/app/components/EditOrderDialog";
 import { CopyableCell } from "@/components/ui/copyable-cell";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+  TooltipProvider,
+} from "@/components/ui/tooltip";
 
 // 默认每页条数
 const DEFAULT_PAGE_SIZE = 10;
@@ -584,7 +590,20 @@ export default function AfterSalesPage() {
                       )}
                     </TableCell>}
                     {visibleColumns.has("afterSalesReason") && <TableCell className="max-w-[150px] truncate">{order.afterSalesReason}</TableCell>}
-                    {visibleColumns.has("specialNote") && <TableCell className="max-w-[150px] truncate">{order.specialNote}</TableCell>}
+                    {visibleColumns.has("specialNote") && (
+                      <TableCell className="max-w-[150px]">
+                        <TooltipProvider>
+                          <Tooltip>
+                            <TooltipTrigger asChild>
+                              <span className="truncate block cursor-default">{order.specialNote}</span>
+                            </TooltipTrigger>
+                            <TooltipContent>
+                              <p className="max-w-xs">{order.specialNote}</p>
+                            </TooltipContent>
+                          </Tooltip>
+                        </TooltipProvider>
+                      </TableCell>
+                    )}
                     {visibleColumns.has("returnLogisticsNo") && <TableCell className="font-mono text-sm"><CopyableCell value={order.returnLogisticsNo} /></TableCell>}
                     {visibleColumns.has("model") && <TableCell>{order.model}</TableCell>}
                     {visibleColumns.has("defective") && <TableCell>
@@ -594,7 +613,20 @@ export default function AfterSalesPage() {
                         <span className="text-gray-400">-</span>
                       )}
                     </TableCell>}
-                    {visibleColumns.has("customerServiceNote") && <TableCell className="max-w-[150px] truncate">{order.customerServiceNote}</TableCell>}
+                    {visibleColumns.has("customerServiceNote") && (
+                      <TableCell className="max-w-[150px]">
+                        <TooltipProvider>
+                          <Tooltip>
+                            <TooltipTrigger asChild>
+                              <span className="truncate block cursor-default">{order.customerServiceNote}</span>
+                            </TooltipTrigger>
+                            <TooltipContent>
+                              <p className="max-w-xs">{order.customerServiceNote}</p>
+                            </TooltipContent>
+                          </Tooltip>
+                        </TooltipProvider>
+                      </TableCell>
+                    )}
                     {visibleColumns.has("recorder") && <TableCell>{order.recorder}</TableCell>}
                     <TableCell>
                       <div className="flex items-center gap-2">
