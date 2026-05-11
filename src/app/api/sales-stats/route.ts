@@ -83,6 +83,34 @@ export async function GET(request: NextRequest) {
     statList = statList.filter((s) => s.date && s.date <= endDate);
   }
 
+  // Calculate monthly statistics (regardless of filter, always use current month)
+  const now = new Date();
+  const firstDayOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+  const lastDayOfMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0);
+  const currentMonthStart = firstDayOfMonth.toISOString().split("T")[0];
+  const currentMonthEnd = lastDayOfMonth.toISOString().split("T")[0];
+
+  // Filter for current month data (for statistics only)
+  const monthlyData = (stats || []).filter((s: SalesStat) => {
+    if (!s.date) return false;
+    return s.date >= currentMonthStart && s.date <= currentMonthEnd;
+  });
+
+  const monthlyTotalQuantity = monthlyData.reduce((sum: number, s: SalesStat) => {
+    const modelName = s.model || "";
+    if (modelName.includes("双键盘")) {
+      return sum + (parseFloat(s.quantity || "0") || 0);
+    }
+    return sum;
+  }, 0);
+  const monthlyTotalRevenue = monthlyData.reduce((sum: number, s: SalesStat) => {
+    const modelName = s.model || "";
+    if (modelName.includes("双键盘")) {
+      return sum + (parseFloat(s.total_price || "0") || 0);
+    }
+    return sum;
+  }, 0);
+
   // If grouped, group by date + platform
   if (groupByDatePlatform) {
     const groupedMap = new Map<string, GroupedStat>();
@@ -105,59 +133,27 @@ export async function GET(request: NextRequest) {
     });
 
     const groupedData = Array.from(groupedMap.values());
-    
-    // Calculate overall statistics - only count models containing "双键盘"
-    const totalQuantity = statList.reduce((sum, s) => {
-      const modelName = s.model || "";
-      if (modelName.includes("双键盘")) {
-        return sum + (parseFloat(s.quantity || "0") || 0);
-      }
-      return sum;
-    }, 0);
-    const totalRevenue = statList.reduce((sum, s) => {
-      const modelName = s.model || "";
-      if (modelName.includes("双键盘")) {
-        return sum + (parseFloat(s.total_price || "0") || 0);
-      }
-      return sum;
-    }, 0);
 
     return NextResponse.json({
       success: true,
       data: groupedData,
       total: groupedData.length,
       statistics: {
-        totalQuantity,
-        totalRevenue,
+        totalQuantity: monthlyTotalQuantity,
+        totalRevenue: monthlyTotalRevenue,
         recordCount: statList.length,
         groupCount: groupedData.length,
       },
     });
   }
 
-  // 计算统计数据 - 只统计包含"双键盘"的型号
-  const totalQuantity = statList.reduce((sum, s) => {
-    const modelName = s.model || "";
-    if (modelName.includes("双键盘")) {
-      return sum + (parseFloat(s.quantity || "0") || 0);
-    }
-    return sum;
-  }, 0);
-  const totalRevenue = statList.reduce((sum, s) => {
-    const modelName = s.model || "";
-    if (modelName.includes("双键盘")) {
-      return sum + (parseFloat(s.total_price || "0") || 0);
-    }
-    return sum;
-  }, 0);
-
   return NextResponse.json({
     success: true,
     data: statList,
     total: statList.length,
     statistics: {
-      totalQuantity,
-      totalRevenue,
+      totalQuantity: monthlyTotalQuantity,
+      totalRevenue: monthlyTotalRevenue,
       recordCount: statList.length,
     },
   });
