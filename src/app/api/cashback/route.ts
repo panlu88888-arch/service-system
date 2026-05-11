@@ -20,6 +20,7 @@ export interface CashbackOrder {
   user_id: string;
   created_at: string;
   updated_at: string;
+  cashback_qrcode?: string;
 }
 
 export async function GET(request: NextRequest) {
