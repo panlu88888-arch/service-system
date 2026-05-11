@@ -137,24 +137,24 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
     <div className="fixed inset-0 flex bg-gray-50">
       {/* Sidebar */}
       <aside 
-        className={`${sidebarOpen ? "w-48" : "w-16"} h-full bg-white border-r border-gray-200 transition-all duration-200 flex flex-col flex-shrink-0 overflow-hidden`}
+        className={`${sidebarOpen ? "w-36" : "w-14"} h-full bg-white border-r border-gray-200 transition-all duration-200 flex flex-col flex-shrink-0 overflow-hidden`}
         style={{ height: '100vh' }}
       >
         {/* Logo */}
-        <div className="h-14 flex items-center justify-center border-b border-gray-200 flex-shrink-0">
-          <div className={`flex items-center ${sidebarOpen ? "gap-2" : "justify-center"}`}>
-            <div className="w-8 h-8 rounded-lg bg-blue-600 flex items-center justify-center">
-              <span className="text-white font-bold text-sm">视</span>
+        <div className="h-12 flex items-center justify-center border-b border-gray-200 flex-shrink-0 px-2">
+          <div className={`flex items-center ${sidebarOpen ? "gap-1.5" : "justify-center"}`}>
+            <div className="w-7 h-7 rounded bg-blue-600 flex items-center justify-center">
+              <span className="text-white font-bold text-xs">视</span>
             </div>
             {sidebarOpen && (
-              <span className="font-semibold text-gray-800 text-base">视感科技</span>
+              <span className="font-semibold text-gray-800 text-sm">视感科技</span>
             )}
           </div>
         </div>
 
         {/* Navigation */}
         <nav 
-          className="flex-1 py-3 overflow-y-auto overflow-x-hidden"
+          className="flex-1 py-2 overflow-y-auto overflow-x-hidden"
           style={{ minHeight: 0 }}
         >
           {[...navItems, ...systemMenu].map((item) => {
@@ -168,30 +168,30 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
                 <div key={item.href}>
                   <button
                     onClick={() => toggleMenu(item.href)}
-                    className={`w-full flex items-center mx-2 my-0.5 px-3 py-2.5 rounded-lg transition-colors ${
+                    className={`w-full flex items-center mx-1 my-0.5 px-2 py-2 rounded-lg transition-colors ${
                       isSubActive
                         ? "bg-blue-50 text-blue-600 font-medium"
                         : "text-gray-600 hover:bg-gray-50 hover:text-gray-900"
                     }`}
                   >
-                    <span className="text-lg">{item.icon}</span>
-                    <span className="ml-3 text-sm whitespace-nowrap flex-1 text-left">{item.label}</span>
-                    <ChevronRight className={`h-4 w-4 transition-transform ${isExpanded ? "rotate-90" : ""}`} />
+                    <span className="text-base">{item.icon}</span>
+                    <span className="ml-2 text-xs whitespace-nowrap flex-1 text-left">{item.label}</span>
+                    <ChevronRight className={`h-3 w-3 transition-transform ${isExpanded ? "rotate-90" : ""}`} />
                   </button>
                   {/* 子菜单 - 仅在展开时显示 */}
                   {isExpanded && (
-                    <div className="ml-4">
+                    <div className="ml-3">
                       {item.children!.map((child) => (
                         <Link
                           key={child.href}
                           href={child.href}
-                          className={`flex items-center mx-2 my-0.5 px-3 py-2 rounded-lg transition-colors text-sm ${
+                          className={`flex items-center mx-1 my-0.5 px-2 py-1.5 rounded-lg transition-colors text-xs ${
                             pathname === child.href
                               ? "bg-blue-50 text-blue-600 font-medium"
                               : "text-gray-500 hover:bg-gray-50 hover:text-gray-900"
                           }`}
                         >
-                          <span className="text-base mr-2">{child.icon}</span>
+                          <span className="text-sm mr-1.5">{child.icon}</span>
                           <span className="whitespace-nowrap">{child.label}</span>
                         </Link>
                       ))}
@@ -205,38 +205,38 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
               <Link
                 key={item.href}
                 href={item.href}
-                className={`flex items-center mx-2 my-0.5 px-3 py-2.5 rounded-lg transition-colors ${
+                className={`flex items-center mx-1 my-0.5 px-2 py-2 rounded-lg transition-colors ${
                   isActive
                     ? "bg-blue-50 text-blue-600 font-medium"
                     : "text-gray-600 hover:bg-gray-50 hover:text-gray-900"
                 }`}
               >
-                <span className="text-lg">{item.icon}</span>
-                {sidebarOpen && <span className="ml-3 text-sm whitespace-nowrap">{item.label}</span>}
+                <span className="text-base">{item.icon}</span>
+                {sidebarOpen && <span className="ml-2 text-xs whitespace-nowrap">{item.label}</span>}
               </Link>
             );
           })}
         </nav>
 
         {/* User Profile */}
-        <div className="border-t border-gray-200 p-3 flex-shrink-0">
+        <div className="border-t border-gray-200 p-1.5 flex-shrink-0">
           <div className={`flex items-center ${sidebarOpen ? "" : "justify-center"}`}>
-            <div className="w-8 h-8 rounded-full bg-blue-100 flex items-center justify-center flex-shrink-0">
-              <User className="h-4 w-4 text-blue-600" />
+            <div className="w-7 h-7 rounded-full bg-blue-100 flex items-center justify-center flex-shrink-0">
+              <User className="h-3.5 w-3.5 text-blue-600" />
             </div>
             {sidebarOpen && (
               <div className="ml-2 flex-1 min-w-0">
-                <p className="text-sm font-medium text-gray-800 truncate">{user.displayName}</p>
+                <p className="text-xs font-medium text-gray-800 truncate">{user.displayName}</p>
                 <p className="text-xs text-gray-500">{user.role?.name === "admin" ? "管理员" : user.role?.name}</p>
               </div>
             )}
             {sidebarOpen && (
               <button
                 onClick={handleLogout}
-                className="p-1.5 text-gray-400 hover:text-red-500 transition-colors flex-shrink-0"
+                className="p-1 text-gray-400 hover:text-red-500 transition-colors flex-shrink-0"
                 title="退出"
               >
-                <LogOut className="h-4 w-4" />
+                <LogOut className="h-3.5 w-3.5" />
               </button>
             )}
           </div>
@@ -245,17 +245,17 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
         {/* Toggle Button */}
         <button
           onClick={() => setSidebarOpen(!sidebarOpen)}
-          className="p-3 border-t border-gray-200 text-gray-400 hover:text-gray-600 transition-colors flex-shrink-0"
+          className="p-2 border-t border-gray-200 text-gray-400 hover:text-gray-600 transition-colors flex-shrink-0"
         >
           <ChevronDown className={`h-4 w-4 mx-auto transition-transform ${sidebarOpen ? "" : "rotate-180"}`} />
         </button>
       </aside>
 
       {/* Main Content */}
-      <main className="flex-1 flex flex-col min-w-0 overflow-hidden">
+      <main className="flex-1 flex flex-col min-w-0 overflow-hidden ml-36">
         {/* Page Header */}
-        <header className="h-14 bg-white border-b border-gray-200 flex items-center px-6 flex-shrink-0">
-          <h2 className="text-lg font-semibold text-gray-800">
+        <header className="h-12 bg-white border-b border-gray-200 flex items-center px-4 flex-shrink-0">
+          <h2 className="text-base font-semibold text-gray-800">
             {navItems.find((item) => pathname === item.href)?.label || "数据管理"}
           </h2>
         </header>
