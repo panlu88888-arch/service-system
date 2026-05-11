@@ -422,18 +422,16 @@ export default function CashbackPage() {
       </div>
 
       {/* Filters */}
-      <div className="bg-white p-4 rounded-lg shadow mb-4">
-        {/* 第一行：搜索、平台、日期类型 */}
-        <div className="flex flex-wrap items-center gap-3 mb-3">
-          <div className="w-48">
-            <Input
-              placeholder="搜索订单号、姓名、账号..."
-              value={search}
-              onChange={(e) => handleSearch(e.target.value)}
-            />
-          </div>
+      <div className="bg-white p-3 rounded-lg shadow mb-4">
+        <div className="flex flex-wrap items-center gap-2">
+          <Input
+            placeholder="搜索..."
+            value={search}
+            onChange={(e) => handleSearch(e.target.value)}
+            className="w-40 h-8"
+          />
           <Select value={platform || "all"} onValueChange={handlePlatformChange}>
-            <SelectTrigger className="w-[140px]">
+            <SelectTrigger className="w-[120px] h-8">
               <SelectValue placeholder="全部平台" />
             </SelectTrigger>
             <SelectContent>
@@ -445,64 +443,60 @@ export default function CashbackPage() {
               ))}
             </SelectContent>
           </Select>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1">
             <Button size="sm" variant={timeType === "thisMonth" ? "default" : "outline"} onClick={() => handleTimeTypeChange("thisMonth")}>本月</Button>
             <Button size="sm" variant={timeType === "custom" ? "default" : "outline"} onClick={() => handleTimeTypeChange("custom")}>自定义</Button>
           </div>
-        </div>
-        {/* 第二行：日期选择器 */}
-        {timeType === "custom" && (
-          <div className="flex flex-wrap items-center gap-3">
-            <Popover>
-              <PopoverTrigger asChild>
-                <Button variant="outline" className="justify-start text-left font-normal w-[140px]">
-                  {startDate ? format(startDate, "yyyy-MM-dd") : "开始日期"}
-                </Button>
-              </PopoverTrigger>
-              <PopoverContent className="w-auto p-0" align="start">
-                <Calendar
-                  mode="single"
-                  selected={startDate}
-                  onSelect={(date) => handleDateChange("start", date)}
-                />
-                <div className="flex justify-between p-2 border-t">
-                  <Button size="sm" variant="ghost" onClick={handleClearDates}>清除</Button>
-                  <Button size="sm" variant="ghost" onClick={() => { const t = new Date(); handleDateChange("start", t); }}>今天</Button>
-                </div>
-              </PopoverContent>
-            </Popover>
-            <span className="text-gray-400">至</span>
-            <Popover>
-              <PopoverTrigger asChild>
-                <Button variant="outline" className="justify-start text-left font-normal w-[140px]">
-                  {endDate ? format(endDate, "yyyy-MM-dd") : "结束日期"}
-                </Button>
-              </PopoverTrigger>
-              <PopoverContent className="w-auto p-0" align="start">
-                <Calendar
-                  mode="single"
-                  selected={endDate}
-                  onSelect={(date) => handleDateChange("end", date)}
-                />
-                <div className="flex justify-between p-2 border-t">
-                  <Button size="sm" variant="ghost" onClick={handleClearDates}>清除</Button>
-                  <Button size="sm" variant="ghost" onClick={() => { const t = new Date(); handleDateChange("end", t); }}>今天</Button>
-                </div>
-              </PopoverContent>
-            </Popover>
-          </div>
-        )}
-        {/* 统计信息 */}
-        <div className="flex items-center gap-4 mt-3">
-          <span className="text-sm text-gray-500">共 {total} 条</span>
+          {timeType === "custom" && (
+            <>
+              <Popover>
+                <PopoverTrigger asChild>
+                  <Button variant="outline" className="justify-start text-left font-normal h-8 w-[120px]">
+                    {startDate ? format(startDate, "yyyy-MM-dd") : "开始日期"}
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent className="w-auto p-0" align="start">
+                  <Calendar
+                    mode="single"
+                    selected={startDate}
+                    onSelect={(date) => handleDateChange("start", date)}
+                  />
+                  <div className="flex justify-between p-2 border-t">
+                    <Button size="sm" variant="ghost" onClick={handleClearDates}>清除</Button>
+                    <Button size="sm" variant="ghost" onClick={() => { const t = new Date(); handleDateChange("start", t); }}>今天</Button>
+                  </div>
+                </PopoverContent>
+              </Popover>
+              <span className="text-gray-400">至</span>
+              <Popover>
+                <PopoverTrigger asChild>
+                  <Button variant="outline" className="justify-start text-left font-normal h-8 w-[120px]">
+                    {endDate ? format(endDate, "yyyy-MM-dd") : "结束日期"}
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent className="w-auto p-0" align="start">
+                  <Calendar
+                    mode="single"
+                    selected={endDate}
+                    onSelect={(date) => handleDateChange("end", date)}
+                  />
+                  <div className="flex justify-between p-2 border-t">
+                    <Button size="sm" variant="ghost" onClick={handleClearDates}>清除</Button>
+                    <Button size="sm" variant="ghost" onClick={() => { const t = new Date(); handleDateChange("end", t); }}>今天</Button>
+                  </div>
+                </PopoverContent>
+              </Popover>
+            </>
+          )}
+          <span className="text-sm text-gray-500 ml-2">共 {total} 条</span>
           <Select value={pageSize.toString()} onValueChange={(v) => { setPageSize(parseInt(v)); setPage(1); }}>
-            <SelectTrigger className="w-[100px]">
+            <SelectTrigger className="w-[80px] h-8">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="20">20条/页</SelectItem>
-              <SelectItem value="50">50条/页</SelectItem>
-              <SelectItem value="100">100条/页</SelectItem>
+              <SelectItem value="10">10条</SelectItem>
+              <SelectItem value="20">20条</SelectItem>
+              <SelectItem value="50">50条</SelectItem>
             </SelectContent>
           </Select>
         </div>
