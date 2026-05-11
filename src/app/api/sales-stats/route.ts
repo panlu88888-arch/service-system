@@ -97,18 +97,10 @@ export async function GET(request: NextRequest) {
   });
 
   const monthlyTotalQuantity = monthlyData.reduce((sum: number, s: SalesStat) => {
-    const modelName = s.model || "";
-    if (modelName.includes("双键盘")) {
-      return sum + (parseFloat(s.quantity || "0") || 0);
-    }
-    return sum;
+    return sum + (parseFloat(s.quantity || "0") || 0);
   }, 0);
   const monthlyTotalRevenue = monthlyData.reduce((sum: number, s: SalesStat) => {
-    const modelName = s.model || "";
-    if (modelName.includes("双键盘")) {
-      return sum + (parseFloat(s.total_price || "0") || 0);
-    }
-    return sum;
+    return sum + (parseFloat(s.total_price || "0") || 0);
   }, 0);
 
   // If grouped, group by date + platform
