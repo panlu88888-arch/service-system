@@ -135,7 +135,7 @@ export default function DashboardIndex() {
   };
 
   // 退货原因分析
-  const [returnAnalysisData, setReturnAnalysisData] = useState<Array<{reason: string; count: number; percentage: string; color?: string}>>([]);
+  const [returnAnalysisData, setReturnAnalysisData] = useState<Array<{reason: string; count: number; percentage: string}>>([]);
   const [returnAnalysisTotals, setReturnAnalysisTotals] = useState({ total: 0 });
 
   // 退货率汇总
@@ -161,7 +161,10 @@ export default function DashboardIndex() {
       const data = await res.json();
       if (data.success) {
         // API 返回格式：{ data: { total: 35, reasons: [...] } }
-        const reasons = data.data?.reasons || [];
+        const reasons = (data.data?.reasons || []).map((r: { reason: string; count: number; percentage: number }) => ({
+          ...r,
+          percentage: `${r.percentage.toFixed(1)}%`
+        }));
         setReturnAnalysisData(reasons);
         setReturnAnalysisTotals({ total: data.data?.total || 0 });
       }
@@ -360,7 +363,7 @@ export default function DashboardIndex() {
                   <div className="flex items-center gap-2">
                     <div 
                       className="w-3 h-3 rounded-full"
-                      style={{ backgroundColor: item.color }}
+                      style={{ backgroundColor: index === 0 ? '#ef4444' : index === 1 ? '#f97316' : index === 2 ? '#eab308' : '#22c55e' }}
                     />
                     <span className="text-sm">{item.reason}</span>
                   </div>
