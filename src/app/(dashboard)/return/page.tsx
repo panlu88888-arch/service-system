@@ -725,9 +725,9 @@ export default function ReturnPage() {
       </div>
 
       {/* Time Range Filter */}
-      <div className="bg-white border-b border-gray-200 px-6 py-2">
-        <div className="flex items-center gap-4">
-          <span className="text-sm text-gray-600">时间范围:</span>
+      <div className="bg-white border-b border-gray-200 px-4 py-2">
+        <div className="flex items-center gap-3 text-sm">
+          <span className="text-gray-600 whitespace-nowrap">时间:</span>
           <div className="flex gap-1">
             <Button
               variant={timeRange === "today" ? "default" : "outline"}
@@ -763,33 +763,33 @@ export default function ReturnPage() {
               自定义
             </Button>
             {timeRange === "custom" && (
-              <div className="flex items-center gap-2 ml-2">
+              <div className="flex items-center gap-1 ml-1">
                 <Input
                   type="date"
                   value={customRange.start}
                   onChange={(e) => setCustomRange({ ...customRange, start: e.target.value })}
-                  className="w-32 text-sm"
+                  className="w-28 text-sm h-8"
                 />
                 <span className="text-gray-400">-</span>
                 <Input
                   type="date"
                   value={customRange.end}
                   onChange={(e) => setCustomRange({ ...customRange, end: e.target.value })}
-                  className="w-32 text-sm"
+                  className="w-28 text-sm h-8"
                 />
-                <Button size="sm" onClick={handleCustomDateChange}>确定</Button>
+                <Button size="sm" onClick={handleCustomDateChange} className="h-8">确定</Button>
               </div>
             )}
           </div>
-          <span className="text-sm text-gray-500 ml-4">
+          <span className="text-gray-500 ml-2 whitespace-nowrap">
             {filters.startDate} 至 {filters.endDate}
           </span>
         </div>
       </div>
 
       {/* Tab 切换 */}
-      <div className="bg-white border-b border-gray-200 px-6 py-2">
-        <div className="flex items-center gap-4">
+      <div className="bg-white border-b border-gray-200 px-4 py-2">
+        <div className="flex gap-2">
           <Button
             variant={activeTab === "orders" ? "default" : "outline"}
             size="sm"
@@ -813,23 +813,23 @@ export default function ReturnPage() {
       {activeTab === "orders" && (
         <>
           {/* 搜索和筛选 */}
-          <div className="bg-white border-b border-gray-200 px-6 py-4">
-            <div className="flex items-center gap-4">
-              <div className="flex items-center gap-2 flex-1">
+          <div className="bg-white border-b border-gray-200 px-4 py-2">
+            <div className="flex items-center gap-2 flex-wrap">
+              <div className="flex items-center gap-1">
                 <Input
-                  placeholder="搜索订单编号、客户姓名、电话..."
+                  placeholder="搜索..."
                   value={searchInput}
                   onChange={(e) => setSearchInput(e.target.value)}
                   onKeyDown={(e) => e.key === "Enter" && handleSearch()}
-                  className="max-w-md"
+                  className="w-48 text-sm h-8"
                 />
-                <Button variant="outline" size="sm" onClick={handleSearch}>
-                  <Search className="w-4 h-4 mr-1" /> 搜索
+                <Button variant="outline" size="sm" onClick={handleSearch} className="h-8">
+                  <Search className="w-4 h-4" />
                 </Button>
                 <Popover open={columnSelectorOpen} onOpenChange={setColumnSelectorOpen}>
                   <PopoverTrigger asChild>
-                    <Button variant="outline" size="sm">
-                      <TableIcon className="w-4 h-4 mr-1" /> 自定义指标
+                    <Button variant="outline" size="sm" className="h-8 text-xs">
+                      <TableIcon className="w-4 h-4 mr-1" /> 列
                     </Button>
                   </PopoverTrigger>
                   <PopoverContent className="w-80 p-4" align="start">
@@ -860,30 +860,30 @@ export default function ReturnPage() {
                   </PopoverContent>
                 </Popover>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-1">
                 <select
                   value={filters.platform || ""}
                   onChange={(e) => setFilters((prev) => ({ ...prev, platform: e.target.value }))}
-                  className="border border-gray-300 rounded px-3 py-2 text-sm"
+                  className="border border-gray-300 rounded px-2 py-1 text-sm h-8"
                 >
-                  <option value="">全部平台</option>
+                  <option value="">平台</option>
                   {config?.platforms?.map((p) => <option key={p} value={p}>{p}</option>)}
                 </select>
                 <select
                   value={filters.refundStatus || ""}
                   onChange={(e) => setFilters((prev) => ({ ...prev, refundStatus: e.target.value }))}
-                  className="border border-gray-300 rounded px-3 py-2 text-sm"
+                  className="border border-gray-300 rounded px-2 py-1 text-sm h-8"
                 >
-                  <option value="">全部状态</option>
+                  <option value="">状态</option>
                   {refundStatuses.map((s) => <option key={s} value={s}>{s}</option>)}
                 </select>
                 <select
                   value={pageSize}
                   onChange={(e) => { setPageSize(Number(e.target.value)); setCurrentPage(1); }}
-                  className="border border-gray-300 rounded px-3 py-2 text-sm"
+                  className="border border-gray-300 rounded px-2 py-1 text-sm h-8"
                 >
                   {PAGE_SIZE_OPTIONS.map((size) => (
-                    <option key={size} value={size}>{size} 条/页</option>
+                    <option key={size} value={size}>{size}条</option>
                   ))}
                 </select>
               </div>
@@ -891,14 +891,14 @@ export default function ReturnPage() {
           </div>
 
           {/* 统计信息 */}
-          <div className="bg-gray-50 px-4 py-2 flex items-center gap-6 text-sm">
-            <span>共 <span className="font-semibold text-blue-600">{filteredOrders.length}</span> 条订单</span>
-            <span className="text-gray-400">|</span>
+          <div className="bg-gray-50 px-4 py-1 flex items-center gap-4 text-xs text-gray-600">
+            <span>共 <span className="font-semibold text-blue-600">{filteredOrders.length}</span> 条</span>
+            <span className="text-gray-300">|</span>
             <span>待处理: <span className="font-semibold text-orange-500">{stats.pending}</span></span>
-            <span className="text-gray-400">|</span>
+            <span className="text-gray-300">|</span>
             <span>已完成: <span className="font-semibold text-green-500">{stats.completed}</span></span>
-            <span className="text-gray-400">|</span>
-            <span>退款总额: <span className="font-semibold text-red-500">¥{stats.totalRefund.toFixed(2)}</span></span>
+            <span className="text-gray-300">|</span>
+            <span>退款: <span className="font-semibold text-red-500">¥{stats.totalRefund.toFixed(2)}</span></span>
           </div>
 
           {/* 批量操作 */}
@@ -915,8 +915,8 @@ export default function ReturnPage() {
           )}
 
           {/* 表格 - 固定高度支持滚动 */}
-          <div className="bg-white mx-4 mt-2 rounded-lg shadow-sm">
-            <div className="overflow-auto" style={{ maxHeight: 'calc(100vh - 340px)' }}>
+          <div className="bg-white mx-4 mt-2 rounded shadow-sm">
+            <div className="overflow-auto" style={{ maxHeight: 'calc(100vh - 320px)' }}>
               <table className="w-full">
                 <thead className="bg-gray-100 border-b border-gray-200 sticky top-0 z-10">
                   <tr>
@@ -1040,8 +1040,8 @@ export default function ReturnPage() {
 
             {/* 分页 */}
             {totalPages > 1 && (
-              <div className="bg-white px-6 py-3 flex items-center justify-between border-t border-gray-200">
-                <span className="text-sm text-gray-500">
+              <div className="bg-white px-4 py-2 flex items-center justify-between border-t border-gray-200 text-sm">
+                <span className="text-gray-500">
                   第 {currentPage} / {totalPages} 页，共 {filteredOrders.length} 条
                 </span>
                 <div className="flex items-center gap-2">

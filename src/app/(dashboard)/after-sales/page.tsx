@@ -374,68 +374,34 @@ export default function AfterSalesPage() {
 
       {/* Filters */}
       <div className="bg-white/80 backdrop-blur-xl border-b border-gray-200/50 px-4 py-2">
-        <div className="flex items-center gap-3 flex-wrap">
-          <div className="flex items-center gap-2 flex-1">
-            <div className="relative flex-1 max-w-md">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+        <div className="flex items-center gap-2 flex-wrap">
+          <div className="flex items-center gap-1 flex-1">
+            <div className="relative flex-1 max-w-xs">
+              <Search className="absolute left-2 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
               <Input
-                placeholder="搜索订单号、手机号、退回物流单号、地址..."
+                placeholder="搜索..."
                 value={searchInput}
                 onChange={(e) => setSearchInput(e.target.value)}
                 onKeyDown={(e) => e.key === "Enter" && handleSearch()}
-                className="pl-10 border-gray-300"
+                className="pl-8 border-gray-300 h-8 text-sm"
               />
             </div>
-            <Button onClick={handleSearch} variant="outline" className="border-gray-300">
-              搜索
+            <Button onClick={handleSearch} variant="outline" size="sm" className="border-gray-300 h-8">
+              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 4h13M3 8h9m-9 4h6m4 0l4-4m0 0l4 4m-4-4v12" />
+              </svg>
             </Button>
-            <Popover open={columnSelectorOpen} onOpenChange={setColumnSelectorOpen}>
-              <PopoverTrigger asChild>
-                <Button variant="outline" className="border-gray-300">
-                  <svg className="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 4h13M3 8h9m-9 4h6m4 0l4-4m0 0l4 4m-4-4v12" />
-                  </svg>
-                  自定义指标
-                </Button>
-              </PopoverTrigger>
-              <PopoverContent className="w-80 p-4" align="start">
-                <div className="space-y-3">
-                  <div className="flex items-center justify-between">
-                    <h3 className="font-medium">选择显示列</h3>
-                    <Button variant="ghost" size="sm" onClick={showAllColumns} className="text-xs h-6">
-                      显示全部
-                    </Button>
-                  </div>
-                  <div className="grid grid-cols-2 gap-2">
-                    {ALL_COLUMNS.map((col) => (
-                      <label
-                        key={col.key}
-                        className="flex items-center gap-2 text-sm cursor-pointer hover:bg-gray-50 px-2 py-1 rounded"
-                      >
-                        <input
-                          type="checkbox"
-                          checked={visibleColumns.has(col.key)}
-                          onChange={() => toggleColumn(col.key)}
-                          className="rounded"
-                        />
-                        <span className="truncate">{col.label}</span>
-                      </label>
-                    ))}
-                  </div>
-                </div>
-              </PopoverContent>
-            </Popover>
           </div>
-          <div className="flex items-center gap-3 flex-wrap">
+          <div className="flex items-center gap-1 flex-wrap">
             <select
               value={filters.platform || ""}
               onChange={(e) => {
                 setFilters((prev) => ({ ...prev, platform: e.target.value }));
                 setCurrentPage(1);
               }}
-              className="border border-gray-300 rounded px-3 py-2 text-sm"
+              className="border border-gray-300 rounded px-2 py-1 text-sm h-8"
             >
-              <option value="">全部平台</option>
+              <option value="">平台</option>
               <option value="天猫">天猫</option>
               <option value="京东POP">京东POP</option>
               <option value="京东自营">京东自营</option>
