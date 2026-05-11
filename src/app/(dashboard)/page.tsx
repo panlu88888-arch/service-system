@@ -188,10 +188,13 @@ export default function DashboardIndex() {
   };
 
   useEffect(() => {
-    fetchTasks();
-    fetchSummary();
-    fetchReturnAnalysis();
-    fetchReturnRate();
+    // 并行获取所有数据
+    Promise.all([
+      fetchTasks(),
+      fetchSummary(),
+      fetchReturnAnalysis(),
+      fetchReturnRate(),
+    ]);
   }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {

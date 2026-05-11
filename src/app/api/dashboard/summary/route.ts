@@ -60,49 +60,70 @@ export async function GET(request: NextRequest) {
   yesterdayDate.setDate(yesterdayDate.getDate() - 1);
   const yesterday = `${yesterdayDate.getFullYear()}-${String(yesterdayDate.getMonth() + 1).padStart(2, "0")}-${String(yesterdayDate.getDate()).padStart(2, "0")}`;
 
-  // 1. 获取当月销售数据
+  // 1. 获取当月销售数据（直接筛选当月数据）
   const { data: salesData, error: salesError } = await supabase
     .from("sales_stats")
-    .select("date, platform, total_price, quantity, model");
+    .select("date, platform, total_price, quantity, model")
+    .gte("date", currentMonthStart)
+    .lte("date", currentMonthEnd);
 
   if (salesError) {
     console.error("Sales query error:", salesError);
     return NextResponse.json({ success: false, error: "查询销售数据失败" }, { status: 500 });
   }
 
-  // 2. 获取当月退货数据
+  // 2. 获取当月退货数据（直接筛选当月数据）
   const { data: returnData, error: returnError } = await supabase
     .from("return_orders")
-    .select("date, platform, refund_amount");
+    .select("date, platform, refund_amount")
+    .gte("date", currentMonthStart)
+    .lte("date", currentMonthEnd);
 
   if (returnError) {
     console.error("Return query error:", returnError);
     return NextResponse.json({ success: false, error: "查询退货数据失败" }, { status: 500 });
   }
 
+  // 3. 获取昨日销售数据（直接筛选昨日数据）
+  const { data: yesterdaySalesData, error: yesterdaySalesError } = await supabase
+    .from("sales_stats")
+    .select("date, platform, total_price")
+    .eq("date", yesterday);
+
+  if (yesterdaySalesError) {
+    console.error("Yesterday sales query error:", yesterdaySalesError);
+  }
+
+  // 4. 获取昨日退货数据（直接筛选昨日数据）
+  const { data: yesterdayReturnData, error: yesterdayReturnError } = await supabase
+    .from("return_orders")
+    .select("date, platform, refund_amount")
+    .eq("date", yesterday);
+
+  if (yesterdayReturnError) {
+    console.error("Yesterday return query error:", yesterdayReturnError);
+  }
+
   // 3. 计算月销售额（按平台，合并相似平台）
   const salesByPlatform: Record<string, { sales: number; quantity: number; originalPlatform: string }> = {};
   
   (salesData || []).forEach((item: Record<string, unknown>) => {
-    const date = item.date as string | null;
     const platformRaw = (item.platform as string) || "未知";
     const mergedPlatform = getMergedPlatform(platformRaw);
     const totalPrice = parseFloat((item.total_price as string) || "0") || 0;
     const model = (item.model as string) || "";
     const quantity = parseFloat((item.quantity as string) || "0") || 0;
 
-    // 只统计当月数据
-    if (date && date >= currentMonthStart && date <= currentMonthEnd) {
-      if (!salesByPlatform[mergedPlatform]) {
-        salesByPlatform[mergedPlatform] = { sales: 0, quantity: 0, originalPlatform: mergedPlatform };
-      }
-      salesByPlatform[mergedPlatform].sales += totalPrice;
+    // 数据已在SQL中筛选过当月，无需再筛选
+    if (!salesByPlatform[mergedPlatform]) {
+      salesByPlatform[mergedPlatform] = { sales: 0, quantity: 0, originalPlatform: mergedPlatform };
+    }
+    salesByPlatform[mergedPlatform].sales += totalPrice;
 
-      // 统计双键盘、双键盘+音箱的数量
-      const modelUpper = model.toUpperCase();
-      if (modelUpper.includes("双键盘")) {
-        salesByPlatform[mergedPlatform].quantity += quantity;
-      }
+    // 统计双键盘、双键盘+音箱的数量
+    const modelUpper = model.toUpperCase();
+    if (modelUpper.includes("双键盘")) {
+      salesByPlatform[mergedPlatform].quantity += quantity;
     }
   });
 
@@ -110,54 +131,42 @@ export async function GET(request: NextRequest) {
   const returnsByPlatform: Record<string, { returns: number; originalPlatform: string }> = {};
   
   (returnData || []).forEach((item: Record<string, unknown>) => {
-    const date = item.date as string | null;
     const platformRaw = (item.platform as string) || "未知";
     const mergedPlatform = getMergedPlatform(platformRaw);
     const refundAmount = parseFloat((item.refund_amount as string) || "0") || 0;
 
-    // 只统计当月数据
-    if (date && date >= currentMonthStart && date <= currentMonthEnd) {
-      if (!returnsByPlatform[mergedPlatform]) {
-        returnsByPlatform[mergedPlatform] = { returns: 0, originalPlatform: mergedPlatform };
-      }
-      returnsByPlatform[mergedPlatform].returns += refundAmount;
+    if (!returnsByPlatform[mergedPlatform]) {
+      returnsByPlatform[mergedPlatform] = { returns: 0, originalPlatform: mergedPlatform };
     }
+    returnsByPlatform[mergedPlatform].returns += refundAmount;
   });
 
   // 4.1 计算昨日销售数据（按平台，合并相似平台）
   const yesterdaySalesByPlatform: Record<string, number> = {};
   
-  (salesData || []).forEach((item: Record<string, unknown>) => {
-    const date = item.date as string | null;
+  (yesterdaySalesData || []).forEach((item: Record<string, unknown>) => {
     const platformRaw = (item.platform as string) || "未知";
     const mergedPlatform = getMergedPlatform(platformRaw);
     const totalPrice = parseFloat((item.total_price as string) || "0") || 0;
 
-    // 只统计昨日数据
-    if (date === yesterday) {
-      if (!yesterdaySalesByPlatform[mergedPlatform]) {
-        yesterdaySalesByPlatform[mergedPlatform] = 0;
-      }
-      yesterdaySalesByPlatform[mergedPlatform] += totalPrice;
+    if (!yesterdaySalesByPlatform[mergedPlatform]) {
+      yesterdaySalesByPlatform[mergedPlatform] = 0;
     }
+    yesterdaySalesByPlatform[mergedPlatform] += totalPrice;
   });
 
   // 4.2 计算昨日退货数据（按平台，合并相似平台）
   const yesterdayReturnsByPlatform: Record<string, number> = {};
   
-  (returnData || []).forEach((item: Record<string, unknown>) => {
-    const date = item.date as string | null;
+  (yesterdayReturnData || []).forEach((item: Record<string, unknown>) => {
     const platformRaw = (item.platform as string) || "未知";
     const mergedPlatform = getMergedPlatform(platformRaw);
     const refundAmount = parseFloat((item.refund_amount as string) || "0") || 0;
 
-    // 只统计昨日数据
-    if (date === yesterday) {
-      if (!yesterdayReturnsByPlatform[mergedPlatform]) {
-        yesterdayReturnsByPlatform[mergedPlatform] = 0;
-      }
-      yesterdayReturnsByPlatform[mergedPlatform] += refundAmount;
+    if (!yesterdayReturnsByPlatform[mergedPlatform]) {
+      yesterdayReturnsByPlatform[mergedPlatform] = 0;
     }
+    yesterdayReturnsByPlatform[mergedPlatform] += refundAmount;
   });
 
   // 5. 合并数据，计算实际销售额
