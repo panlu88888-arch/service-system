@@ -365,7 +365,6 @@ export default function DashboardIndex() {
                     <span className="text-sm">{item.reason}</span>
                   </div>
                   <div className="flex items-center gap-4">
-                    <span className="text-sm text-gray-600">{item.count} 单</span>
                     <span className="text-sm font-medium w-16 text-right">{item.percentage}</span>
                   </div>
                 </div>
