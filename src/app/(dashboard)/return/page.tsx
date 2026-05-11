@@ -784,7 +784,7 @@ export default function ReturnPage() {
             onClick={() => setActiveTab("analysis")}
             className={activeTab === "analysis" ? "bg-blue-500" : ""}
           >
-            <BarChart3 className="w-4 h-4 mr-1" /> 退货原因分析
+            <BarChart3 className="w-4 h-4 mr-1" /> 退货分析
           </Button>
         </div>
       </div>
@@ -1161,7 +1161,7 @@ export default function ReturnPage() {
           {/* 右侧：退货率汇总 */}
           <div className="flex-1 bg-white p-6 rounded-lg shadow-sm">
             <div className="mb-6">
-              <h2 className="text-lg font-semibold text-gray-800 mb-4">退货率汇总</h2>
+              <h2 className="text-lg font-semibold text-gray-800 mb-4">退货率汇总（双键盘/双键盘+音箱）</h2>
               <div className="flex items-center gap-4">
                 <span className="text-sm text-gray-600">时间范围:</span>
                 <div className="flex gap-2">
