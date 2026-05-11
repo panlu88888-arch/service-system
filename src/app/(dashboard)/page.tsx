@@ -22,6 +22,8 @@ interface SummaryData {
   monthlyReturns: number;
   actualSales: number;
   quantity: number;
+  yesterdaySales: number;
+  yesterdayReturns: number;
 }
 
 interface SummaryResponse {
@@ -32,11 +34,14 @@ interface SummaryResponse {
     monthlyReturns: number;
     actualSales: number;
     quantity: number;
+    yesterdaySales: number;
+    yesterdayReturns: number;
   };
   dateRange: {
     start: string;
     end: string;
   };
+  yesterday: string;
 }
 
 export default function DashboardIndex() {
@@ -54,9 +59,12 @@ export default function DashboardIndex() {
     monthlyReturns: 0,
     actualSales: 0,
     quantity: 0,
+    yesterdaySales: 0,
+    yesterdayReturns: 0,
   });
   const [summaryLoading, setSummaryLoading] = useState(true);
   const [dateRange, setDateRange] = useState({ start: "", end: "" });
+  const [yesterday, setYesterday] = useState("");
   const router = useRouter();
 
   const fetchTasks = async () => {
@@ -86,8 +94,11 @@ export default function DashboardIndex() {
           monthlyReturns: 0,
           actualSales: 0,
           quantity: 0,
+          yesterdaySales: 0,
+          yesterdayReturns: 0,
         });
         setDateRange(data.dateRange || { start: "", end: "" });
+        setYesterday(data.yesterday || "");
       }
     } catch (error) {
       console.error("Failed to fetch summary:", error);
@@ -161,7 +172,7 @@ export default function DashboardIndex() {
           <div>
             <h2 className="text-xl font-bold">数据汇总</h2>
             <p className="text-sm text-gray-500 mt-1">
-              统计周期：{dateRange.start} 至 {dateRange.end}（本月）
+              统计周期：{dateRange.start} 至 {dateRange.end}（本月）| 昨日：{yesterday}
             </p>
           </div>
           <Button
@@ -190,6 +201,8 @@ export default function DashboardIndex() {
                     <th className="px-4 py-3 text-right text-sm font-medium text-gray-600">月退货金额</th>
                     <th className="px-4 py-3 text-right text-sm font-medium text-gray-600">实际销售额</th>
                     <th className="px-4 py-3 text-right text-sm font-medium text-gray-600">双键盘数量</th>
+                    <th className="px-4 py-3 text-right text-sm font-medium text-gray-600">昨日销售额</th>
+                    <th className="px-4 py-3 text-right text-sm font-medium text-gray-600">昨日退货金额</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y">
@@ -210,6 +223,12 @@ export default function DashboardIndex() {
                       <td className="px-4 py-3 text-sm text-right text-blue-600">
                         {item.quantity} 台
                       </td>
+                      <td className="px-4 py-3 text-sm text-right text-gray-700">
+                        ¥{formatMoney(item.yesterdaySales)}
+                      </td>
+                      <td className="px-4 py-3 text-sm text-right text-red-600">
+                        ¥{formatMoney(item.yesterdayReturns)}
+                      </td>
                     </tr>
                   ))}
                 </tbody>
@@ -229,6 +248,12 @@ export default function DashboardIndex() {
                     </td>
                     <td className="px-4 py-3 text-sm text-right text-blue-600">
                       {summaryTotals.quantity} 台
+                    </td>
+                    <td className="px-4 py-3 text-sm text-right text-gray-800">
+                      ¥{formatMoney(summaryTotals.yesterdaySales)}
+                    </td>
+                    <td className="px-4 py-3 text-sm text-right text-red-600">
+                      ¥{formatMoney(summaryTotals.yesterdayReturns)}
                     </td>
                   </tr>
                 </tfoot>
