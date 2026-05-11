@@ -113,11 +113,45 @@ export default function CashbackPage() {
     fetchData();
   }, [page, pageSize, search, platform, startDate, endDate]);
 
-  // 上传收款二维码
-  const handleQrcodeUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
+  // 处理粘贴上传图片
+  const handleGlobalPaste = useCallback(async (e: ClipboardEvent) => {
+    const items = e.clipboardData?.items;
+    if (!items || !isDialogOpen) return;
 
+    for (const item of items) {
+      if (item.type.startsWith("image/")) {
+        const file = item.getAsFile();
+        if (file) {
+          const formData = new FormData();
+          formData.append("file", file);
+
+          try {
+            const res = await fetch("/api/upload", {
+              method: "POST",
+              body: formData,
+            });
+            const json = await res.json();
+            if (json.url) {
+              // 判断当前焦点在哪个输入框
+              const activeEl = document.activeElement;
+              const qrcodeInput = document.querySelector('input[placeholder*="收款"]');
+              if (activeEl === qrcodeInput) {
+                setFormData((prev) => ({ ...prev, cashback_qrcode: json.url }));
+              } else {
+                setFormData((prev) => ({ ...prev, chat_screenshot: json.url }));
+              }
+            }
+          } catch (error) {
+            console.error("粘贴上传失败:", error);
+          }
+        }
+        break;
+      }
+    }
+  }, [isDialogOpen]);
+
+  // 上传收款二维码
+  const uploadQRCode = async (file: File) => {
     const formData = new FormData();
     formData.append("file", file);
 
@@ -128,10 +162,76 @@ export default function CashbackPage() {
       });
       const json = await res.json();
       if (json.url) {
-        setFormData({ ...formData, cashback_qrcode: json.url });
+        setFormData((prev) => ({ ...prev, cashback_qrcode: json.url }));
       }
     } catch (error) {
       console.error("上传失败:", error);
+    }
+  };
+
+  // 上传聊天凭证
+  const uploadChatScreenshot = async (file: File) => {
+    const formData = new FormData();
+    formData.append("file", file);
+
+    try {
+      const res = await fetch("/api/upload", {
+        method: "POST",
+        body: formData,
+      });
+      const json = await res.json();
+      if (json.url) {
+        setFormData((prev) => ({ ...prev, chat_screenshot: json.url }));
+      }
+    } catch (error) {
+      console.error("上传失败:", error);
+    }
+  };
+  };
+
+  // 处理粘贴事件
+  const handlePaste = async (e: React.ClipboardEvent) => {
+    const items = e.clipboardData?.items;
+    if (!items) return;
+
+    for (const item of items) {
+      if (item.type.startsWith("image/")) {
+        const file = item.getAsFile();
+        if (!file) continue;
+
+        // 根据焦点位置判断是哪个上传
+        const target = e.target as HTMLElement;
+        if (target.closest('[data-upload="qrcode"]')) {
+          const formData = new FormData();
+          formData.append("file", file);
+          try {
+            const res = await fetch("/api/upload", { method: "POST", body: formData });
+            const json = await res.json();
+            if (json.url) {
+              setFormData({ ...formData, cashback_qrcode: json.url });
+            }
+          } catch (error) {
+            console.error("上传失败:", error);
+          }
+        } else if (target.closest('[data-upload="chat"]')) {
+          const formData = new FormData();
+          formData.append("file", file);
+          try {
+            const res = await fetch("/api/upload", { method: "POST", body: formData });
+            const json = await res.json();
+            if (json.url) {
+              setFormData((prev) => ({
+                ...prev,
+                chat_screenshot: [...(prev.chat_screenshot || []), json.url],
+              }));
+            }
+          } catch (error) {
+            console.error("上传失败:", error);
+          }
+        }
+        e.preventDefault();
+        break;
+      }
     }
   };
 
@@ -650,10 +750,11 @@ export default function CashbackPage() {
 
       {/* Add/Edit Dialog */}
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto" onPaste={handleGlobalPaste}>
           <DialogHeader>
             <DialogTitle>{editingOrder ? "编辑返现订单" : "新增返现订单"}</DialogTitle>
           </DialogHeader>
+          <p className="text-xs text-gray-500">支持 Ctrl+V 粘贴图片上传</p>
           <div className="grid grid-cols-2 gap-4 py-4">
             <div className="space-y-2">
               <Label>登记日期</Label>
@@ -729,13 +830,13 @@ export default function CashbackPage() {
             <div className="space-y-2">
               <Label>收款二维码</Label>
               <div className="flex items-center gap-2">
-                <label className="flex items-center justify-center w-20 h-20 border-2 border-dashed border-gray-300 rounded-lg cursor-pointer hover:border-gray-400 overflow-hidden">
+                <label data-upload="qrcode" className="flex items-center justify-center w-20 h-20 border-2 border-dashed border-gray-300 rounded-lg cursor-pointer hover:border-gray-400 overflow-hidden">
                   {formData.cashback_qrcode ? (
                     <img src={formData.cashback_qrcode} alt="收款码" className="w-full h-full object-cover" />
                   ) : (
                     <Upload className="w-6 h-6 text-gray-400" />
                   )}
-                  <input type="file" accept="image/*" className="hidden" onChange={handleQrcodeUpload} />
+                  <input type="file" accept="image/*" className="hidden" onChange={(e) => e.target.files?.[0] && uploadQRCode(e.target.files[0])} />
                 </label>
                 {formData.cashback_qrcode && (
                   <Button type="button" variant="ghost" size="sm" onClick={() => setFormData({ ...formData, cashback_qrcode: "" })}>
@@ -776,7 +877,7 @@ export default function CashbackPage() {
               <Label>聊天凭证</Label>
               <div className="flex items-center gap-4">
                 <Button asChild variant="outline">
-                  <label>
+                  <label data-upload="chat">
                     <Upload className="w-4 h-4 mr-2" />
                     上传截图
                     <input
