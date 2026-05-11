@@ -231,8 +231,22 @@ export default function CashbackPage() {
   };
 
   // 下载导入模板
-  const downloadTemplate = () => {
-    window.open("/api/cashback/template", "_blank");
+  const downloadTemplate = async () => {
+    try {
+      const response = await fetch("/api/cashback/template");
+      const blob = await response.blob();
+      const url = window.URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "返现订单导入模板.xlsx";
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      window.URL.revokeObjectURL(url);
+    } catch (error) {
+      console.error("下载模板失败:", error);
+      alert("下载模板失败");
+    }
   };
 
   // 导出汇总
