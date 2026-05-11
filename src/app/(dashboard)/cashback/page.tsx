@@ -389,12 +389,12 @@ export default function CashbackOrders() {
           className="w-48 h-8 text-xs"
         />
         
-        <Select value={platformFilter} onValueChange={(v) => { setPlatformFilter(v); setPage(1); }}>
+        <Select value={platformFilter || "all"} onValueChange={(v) => { setPlatformFilter(v === "all" ? "" : v); setPage(1); }}>
           <SelectTrigger className="w-32 h-8 text-xs">
             <SelectValue placeholder="全部平台" />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="">全部平台</SelectItem>
+            <SelectItem value="all">全部平台</SelectItem>
             {platforms.map((p) => (
               <SelectItem key={p} value={p}>{p}</SelectItem>
             ))}
