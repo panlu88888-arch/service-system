@@ -175,7 +175,7 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
                     }`}
                   >
                     <span className="text-base">{item.icon}</span>
-                    <span className="ml-2 text-xs whitespace-nowrap flex-1 text-left">{item.label}</span>
+                    <span className="ml-2 text-sm whitespace-nowrap flex-1 text-left">{item.label}</span>
                     <ChevronRight className={`h-3 w-3 transition-transform ${isExpanded ? "rotate-90" : ""}`} />
                   </button>
                   {/* 子菜单 - 仅在展开时显示 */}

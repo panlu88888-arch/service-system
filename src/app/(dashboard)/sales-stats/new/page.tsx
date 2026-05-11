@@ -173,10 +173,18 @@ export default function SalesStatsNewPage() {
       return;
     }
 
-    // Filter out empty details
+    // Filter out empty details and validate price
     const validDetails = formData.details.filter(
       (d) => d.model || d.quantity > 0 || d.totalPrice > 0
     );
+
+    // 验证价格为0的明细
+    for (const d of validDetails) {
+      if (d.model && d.quantity > 0 && d.totalPrice === 0) {
+        alert('型号为"' + d.model + '"的数量大于0时，总价不能为0');
+        return;
+      }
+    }
 
     if (validDetails.length === 0) {
       alert('请至少填写一条明细信息');
