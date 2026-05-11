@@ -29,6 +29,7 @@ const navItems: NavItem[] = [
   { href: "/replace", label: "补发订单管理", icon: "🔄" },
   { href: "/sales-stats", label: "销售订单管理", icon: "📈" },
   { href: "/cashback", label: "返现订单管理", icon: "💰" },
+  { href: "/invoice", label: "发票订单管理", icon: "🧾" },
 ];
 
 export default function DashboardLayout({ children }: DashboardLayoutProps) {

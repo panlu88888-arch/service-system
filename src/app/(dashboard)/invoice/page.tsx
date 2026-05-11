@@ -1,0 +1,745 @@
+"use client";
+
+import { useState, useEffect, useCallback, useRef } from "react";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { CopyableCell } from "@/components/ui/copyable-cell";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+  TooltipProvider,
+} from "@/components/ui/tooltip";
+import {
+  Search,
+  Trash2,
+  Edit2,
+  Plus,
+  ImageIcon,
+  Loader2,
+  X,
+} from "lucide-react";
+
+// 默认每页条数
+const DEFAULT_PAGE_SIZE = 20;
+
+interface Order {
+  id: string;
+  date: string;
+  platform: string;
+  orderNo: string;
+  model: string;
+  invoiceAmount: string;
+  invoiceInfo: string;
+  email: string;
+  invoiceDate: string;
+  customerServiceNote: string;
+  recorder: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+interface Statistics {
+  totalOrders: number;
+  totalAmount: string;
+}
+
+export default function InvoicePage() {
+  const [orders, setOrders] = useState<Order[]>([]);
+  const [statistics, setStatistics] = useState<Statistics>({
+    totalOrders: 0,
+    totalAmount: "0.00",
+  });
+  const [filters, setFilters] = useState<Record<string, string>>({});
+  const [searchInput, setSearchInput] = useState("");
+  const [currentPage, setCurrentPage] = useState(1);
+  const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
+  const [selectedRows, setSelectedRows] = useState<Set<string>>(new Set());
+  const [editOrder, setEditOrder] = useState<Order | null>(null);
+  const [batchDeleting, setBatchDeleting] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [recognizing, setRecognizing] = useState(false);
+  const [imagePreview, setImagePreview] = useState<string | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  // 表单状态
+  const [formData, setFormData] = useState({
+    date: "",
+    platform: "",
+    orderNo: "",
+    model: "",
+    invoiceAmount: "",
+    invoiceInfo: "",
+    email: "",
+    invoiceDate: "",
+    customerServiceNote: "",
+  });
+
+  // 重置表单
+  const resetForm = () => {
+    setFormData({
+      date: "",
+      platform: "",
+      orderNo: "",
+      model: "",
+      invoiceAmount: "",
+      invoiceInfo: "",
+      email: "",
+      invoiceDate: "",
+      customerServiceNote: "",
+    });
+    setImagePreview(null);
+  };
+
+  // 数据库字段映射到前端字段
+  const mapDbToFrontend = (record: Record<string, unknown>): Order => ({
+    id: String(record.id || ""),
+    date: String(record.date || ""),
+    platform: String(record.platform || ""),
+    orderNo: String(record.orderNo || ""),
+    model: String(record.model || ""),
+    invoiceAmount: String(record.invoiceAmount || ""),
+    invoiceInfo: String(record.invoiceInfo || ""),
+    email: String(record.email || ""),
+    invoiceDate: String(record.invoiceDate || ""),
+    customerServiceNote: String(record.customerServiceNote || ""),
+    recorder: String(record.recorder || ""),
+    createdAt: String(record.createdAt || ""),
+    updatedAt: String(record.updatedAt || ""),
+  });
+
+  const fetchOrders = useCallback(async () => {
+    const params = new URLSearchParams();
+    if (filters.search) params.set("search", filters.search);
+    if (filters.platform) params.set("platform", filters.platform);
+    if (filters.startDate) params.set("startDate", filters.startDate);
+    if (filters.endDate) params.set("endDate", filters.endDate);
+
+    const res = await fetch(`/api/invoice?${params.toString()}`);
+    const data = await res.json();
+    setOrders(Array.isArray(data.data) ? data.data.map(mapDbToFrontend) : []);
+    setStatistics(data.statistics || {});
+  }, [filters]);
+
+  useEffect(() => {
+    fetchOrders();
+  }, [fetchOrders]);
+
+  const handleSearch = () => {
+    setFilters((prev) => ({ ...prev, search: searchInput }));
+    setCurrentPage(1);
+  };
+
+  const handleSubmit = async () => {
+    setIsSubmitting(true);
+    try {
+      let url = "/api/invoice";
+      let method = "POST";
+      let body = formData;
+
+      if (editOrder) {
+        url = `/api/invoice/${editOrder.id}`;
+        method = "PUT";
+      }
+
+      const res = await fetch(url, {
+        method,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+
+      const data = await res.json();
+
+      if (data.success) {
+        resetForm();
+        setEditOrder(null);
+        fetchOrders();
+      } else {
+        alert(data.error || "操作失败");
+      }
+    } catch (error) {
+      alert("操作失败，请重试");
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleEdit = (order: Order) => {
+    setFormData({
+      date: order.date || "",
+      platform: order.platform || "",
+      orderNo: order.orderNo || "",
+      model: order.model || "",
+      invoiceAmount: order.invoiceAmount || "",
+      invoiceInfo: order.invoiceInfo || "",
+      email: order.email || "",
+      invoiceDate: order.invoiceDate || "",
+      customerServiceNote: order.customerServiceNote || "",
+    });
+    setEditOrder(order);
+  };
+
+  const handleDelete = async (id: string) => {
+    if (!confirm("确定要删除这条订单吗？")) return;
+    await fetch(`/api/invoice/${id}`, { method: "DELETE" });
+    fetchOrders();
+  };
+
+  const handleBatchDelete = async () => {
+    if (selectedRows.size === 0) return;
+    if (!confirm(`确定要删除选中的 ${selectedRows.size} 条订单吗？`)) return;
+
+    setBatchDeleting(true);
+    try {
+      const ids = Array.from(selectedRows);
+      const res = await fetch("/api/invoice/batch-delete", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ids }),
+      });
+      const data = await res.json();
+
+      if (data.success) {
+        setSelectedRows(new Set());
+        setOrders([]);
+        await fetchOrders();
+      } else {
+        alert(data.error || "删除失败");
+      }
+    } finally {
+      setBatchDeleting(false);
+    }
+  };
+
+  const handleSelectAll = () => {
+    if (selectedRows.size === paginatedOrders.length) {
+      setSelectedRows(new Set());
+    } else {
+      setSelectedRows(new Set(paginatedOrders.map((o) => o.id)));
+    }
+  };
+
+  const handleSelectRow = (id: string) => {
+    const newSet = new Set(selectedRows);
+    if (newSet.has(id)) {
+      newSet.delete(id);
+    } else {
+      newSet.add(id);
+    }
+    setSelectedRows(newSet);
+  };
+
+  // 智能录入：处理图片选择
+  const handleImageSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    // 转换为 base64
+    const reader = new FileReader();
+    reader.onload = async (event) => {
+      const base64 = event.target?.result as string;
+      setImagePreview(base64);
+      setRecognizing(true);
+
+      try {
+        const formData = new FormData();
+        formData.append("image", base64);
+
+        const res = await fetch("/api/invoice/recognize", {
+          method: "POST",
+          body: formData,
+        });
+
+        const data = await res.json();
+
+        if (data.success && data.data) {
+          setFormData((prev) => ({
+            ...prev,
+            ...data.data,
+            date: data.data.date || prev.date,
+            invoiceDate: data.data.invoiceDate || prev.invoiceDate,
+          }));
+        } else {
+          alert(data.error || "发票识别失败，请手动输入");
+        }
+      } catch (error) {
+        alert("发票识别失败，请手动输入");
+      } finally {
+        setRecognizing(false);
+      }
+    };
+    reader.readAsDataURL(file);
+
+    if (fileInputRef.current) {
+      fileInputRef.current.value = "";
+    }
+  };
+
+  const paginatedOrders = orders.slice((currentPage - 1) * pageSize, currentPage * pageSize);
+  const totalPages = Math.ceil(orders.length / pageSize);
+
+  return (
+    <TooltipProvider>
+      <div className="bg-gray-50">
+        {/* Header */}
+        <div className="bg-blue-600 text-white px-5 py-4">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-3">
+              <svg className="w-6 h-6 text-orange-400" fill="currentColor" viewBox="0 0 20 20">
+                <path fillRule="evenodd" d="M4 4a2 2 0 012-2h4.586A2 2 0 0112 2.586L15.414 6A2 2 0 0116 7.414V16a2 2 0 01-2 2H6a2 2 0 01-2-2V4zm2 0v12h8V4H6z" clipRule="evenodd" />
+              </svg>
+              <h1 className="text-xl font-semibold">发票订单管理</h1>
+            </div>
+            <div className="flex items-center gap-3">
+              <Button
+                variant="outline"
+                className="bg-white/20 border-white/30 text-white hover:bg-white/30"
+                onClick={() => {
+                  resetForm();
+                  setEditOrder(null);
+                }}
+              >
+                <Plus className="w-4 h-4 mr-1" />
+                新增订单
+              </Button>
+            </div>
+          </div>
+        </div>
+
+        {/* Statistics */}
+        <div className="bg-blue-600 text-white px-5 py-3">
+          <div className="flex gap-8 flex-wrap">
+            <div className="flex items-center gap-2">
+              <span className="text-white/80">总订单:</span>
+              <span className="text-white font-bold text-lg">{statistics.totalOrders}</span>
+            </div>
+            <div className="flex items-center gap-2">
+              <span className="text-white/80">开票总金额:</span>
+              <span className="text-white font-bold text-lg">¥{statistics.totalAmount}</span>
+            </div>
+          </div>
+        </div>
+
+        {/* Filters */}
+        <div className="bg-white/80 backdrop-blur-xl border-b border-gray-200/50 px-4 py-3">
+          <div className="flex items-center justify-between gap-4 flex-wrap">
+            <div className="flex items-center gap-3 flex-1">
+              <div className="relative flex-1 max-w-md">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+                <Input
+                  placeholder="搜索订单号、型号、邮箱..."
+                  value={searchInput}
+                  onChange={(e) => setSearchInput(e.target.value)}
+                  onKeyDown={(e) => e.key === "Enter" && handleSearch()}
+                  className="pl-10 border-gray-300"
+                />
+              </div>
+              <Button onClick={handleSearch} variant="outline" className="border-gray-300">
+                搜索
+              </Button>
+            </div>
+            <div className="flex items-center gap-3 flex-wrap">
+              <select
+                value={filters.platform || ""}
+                onChange={(e) => {
+                  setFilters((prev) => ({ ...prev, platform: e.target.value }));
+                  setCurrentPage(1);
+                }}
+                className="border border-gray-300 rounded px-3 py-2 text-sm"
+              >
+                <option value="">全部平台</option>
+                <option value="天猫">天猫</option>
+                <option value="京东POP">京东POP</option>
+                <option value="京东自营">京东自营</option>
+                <option value="抖音">抖音</option>
+                <option value="抖音企业店">抖音企业店</option>
+                <option value="拼多多视感店">拼多多视感店</option>
+                <option value="拼多多旗舰店">拼多多旗舰店</option>
+                <option value="小红书">小红书</option>
+                <option value="快手">快手</option>
+                <option value="得物格势">得物格势</option>
+                <option value="得物视感">得物视感</option>
+                <option value="B站">B站</option>
+                <option value="视频号格势店">视频号格势店</option>
+                <option value="视频号视感店">视频号视感店</option>
+                <option value="闲鱼">闲鱼</option>
+                <option value="荣耀">荣耀</option>
+                <option value="有品">有品</option>
+                <option value="微信商店">微信商店</option>
+              </select>
+              <input
+                type="date"
+                value={filters.startDate || ""}
+                onChange={(e) => {
+                  setFilters((prev) => ({ ...prev, startDate: e.target.value }));
+                  setCurrentPage(1);
+                }}
+                className="border border-gray-300 rounded px-3 py-2 text-sm"
+              />
+              <span className="text-gray-400">-</span>
+              <input
+                type="date"
+                value={filters.endDate || ""}
+                onChange={(e) => {
+                  setFilters((prev) => ({ ...prev, endDate: e.target.value }));
+                  setCurrentPage(1);
+                }}
+                className="border border-gray-300 rounded px-3 py-2 text-sm"
+              />
+              <Button
+                variant="ghost"
+                onClick={() => {
+                  setFilters({});
+                  setSearchInput("");
+                  setCurrentPage(1);
+                }}
+                className="text-gray-500 hover:text-gray-700"
+              >
+                清除筛选
+              </Button>
+              {selectedRows.size > 0 && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={handleBatchDelete}
+                  disabled={batchDeleting}
+                  className="text-red-600 hover:text-red-700 hover:bg-red-50 ml-2"
+                >
+                  <Trash2 className="w-4 h-4 mr-1" />
+                  {batchDeleting ? "删除中..." : `批量删除(${selectedRows.size})`}
+                </Button>
+              )}
+            </div>
+          </div>
+        </div>
+
+        {/* Table */}
+        <div className="p-4">
+          <div className="border border-gray-200 rounded-lg overflow-hidden">
+            <Table>
+              <TableHeader>
+                <TableRow className="bg-gray-50">
+                  <TableHead className="w-10">
+                    <input
+                      type="checkbox"
+                      checked={paginatedOrders.length > 0 && selectedRows.size === paginatedOrders.length}
+                      onChange={handleSelectAll}
+                      className="rounded"
+                    />
+                  </TableHead>
+                  <TableHead>登记日期</TableHead>
+                  <TableHead>平台</TableHead>
+                  <TableHead>订单号</TableHead>
+                  <TableHead>型号</TableHead>
+                  <TableHead>开票金额</TableHead>
+                  <TableHead>开票信息</TableHead>
+                  <TableHead>邮箱号</TableHead>
+                  <TableHead>开票日期</TableHead>
+                  <TableHead>客服备注</TableHead>
+                  <TableHead className="w-24">操作</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {paginatedOrders.length === 0 ? (
+                  <TableRow>
+                    <TableCell colSpan={12} className="text-center py-8 text-gray-500">
+                      暂无数据
+                    </TableCell>
+                  </TableRow>
+                ) : (
+                  paginatedOrders.map((order, index) => (
+                    <TableRow key={order.id} className={index % 2 === 1 ? "bg-gray-50/50" : ""}>
+                      <TableCell>
+                        <input
+                          type="checkbox"
+                          checked={selectedRows.has(order.id)}
+                          onChange={() => handleSelectRow(order.id)}
+                          className="rounded"
+                        />
+                      </TableCell>
+                      <TableCell>{order.date}</TableCell>
+                      <TableCell>{order.platform}</TableCell>
+                      <TableCell className="font-mono text-sm"><CopyableCell value={order.orderNo} /></TableCell>
+                      <TableCell>{order.model}</TableCell>
+                      <TableCell className="text-right">¥{order.invoiceAmount}</TableCell>
+                      <TableCell className="max-w-[150px] truncate">
+                        <Tooltip>
+                          <TooltipTrigger asChild>
+                            <span className="cursor-help">{order.invoiceInfo || "-"}</span>
+                          </TooltipTrigger>
+                          <TooltipContent className="max-w-md whitespace-pre-wrap">
+                            {order.invoiceInfo || "无"}
+                          </TooltipContent>
+                        </Tooltip>
+                      </TableCell>
+                      <TableCell><CopyableCell value={order.email} /></TableCell>
+                      <TableCell>{order.invoiceDate}</TableCell>
+                      <TableCell className="max-w-[150px] truncate">
+                        <Tooltip>
+                          <TooltipTrigger asChild>
+                            <span className="cursor-help">{order.customerServiceNote || "-"}</span>
+                          </TooltipTrigger>
+                          <TooltipContent className="max-w-md whitespace-pre-wrap">
+                            {order.customerServiceNote || "无"}
+                          </TooltipContent>
+                        </Tooltip>
+                      </TableCell>
+                      <TableCell>
+                        <div className="flex items-center gap-2">
+                          <button
+                            onClick={() => handleEdit(order)}
+                            className="p-1 hover:bg-gray-200 rounded transition-colors"
+                          >
+                            <Edit2 className="w-4 h-4 text-blue-600" />
+                          </button>
+                          <button
+                            onClick={() => handleDelete(order.id)}
+                            className="p-1 hover:bg-gray-200 rounded transition-colors"
+                          >
+                            <Trash2 className="w-4 h-4 text-red-600" />
+                          </button>
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  ))
+                )}
+              </TableBody>
+            </Table>
+          </div>
+
+          {/* Pagination */}
+          <div className="flex items-center justify-between mt-4">
+            <div className="flex items-center gap-2">
+              <span className="text-sm text-gray-500">每页显示</span>
+              <select
+                value={pageSize}
+                onChange={(e) => {
+                  setPageSize(Number(e.target.value));
+                  setCurrentPage(1);
+                }}
+                className="border border-gray-300 rounded px-2 py-1 text-sm"
+              >
+                <option value="10">10</option>
+                <option value="20">20</option>
+                <option value="50">50</option>
+                <option value="100">100</option>
+              </select>
+              <span className="text-sm text-gray-500">条</span>
+            </div>
+            <div className="flex items-center gap-2">
+              <span className="text-sm text-gray-500">
+                共 {orders.length} 条，第 {currentPage}/{totalPages || 1} 页
+              </span>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                disabled={currentPage === 1}
+              >
+                上一页
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setCurrentPage((p) => Math.min(totalPages || 1, p + 1))}
+                disabled={currentPage >= totalPages}
+              >
+                下一页
+              </Button>
+            </div>
+          </div>
+        </div>
+
+        {/* Add/Edit Dialog */}
+        {(editOrder || formData.date || formData.orderNo) && (
+          <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
+            <div className="bg-white rounded-lg shadow-xl w-full max-w-2xl max-h-[90vh] overflow-y-auto">
+              {/* Dialog Header */}
+              <div className="flex items-center justify-between px-6 py-4 border-b">
+                <h2 className="text-lg font-semibold">{editOrder ? "编辑发票订单" : "新增发票订单"}</h2>
+                <button
+                  onClick={() => {
+                    resetForm();
+                    setEditOrder(null);
+                  }}
+                  className="p-1 hover:bg-gray-100 rounded"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+
+              {/* Dialog Content */}
+              <div className="p-6 space-y-4">
+                {/* 智能录入 */}
+                <div className="border-2 border-dashed border-gray-300 rounded-lg p-4 text-center">
+                  <input
+                    type="file"
+                    ref={fileInputRef}
+                    accept="image/*"
+                    onChange={handleImageSelect}
+                    className="hidden"
+                  />
+                  {imagePreview ? (
+                    <div className="relative inline-block">
+                      <img src={imagePreview} alt="预览" className="max-h-40 rounded" />
+                      {recognizing && (
+                        <div className="absolute inset-0 bg-black/50 rounded flex items-center justify-center">
+                          <Loader2 className="w-8 h-8 text-white animate-spin" />
+                        </div>
+                      )}
+                    </div>
+                  ) : (
+                    <button
+                      onClick={() => fileInputRef.current?.click()}
+                      className="flex flex-col items-center gap-2 text-gray-500 hover:text-gray-700"
+                    >
+                      <ImageIcon className="w-12 h-12" />
+                      <span>点击上传发票图片</span>
+                      <span className="text-xs">支持 JPG、PNG 格式</span>
+                    </button>
+                  )}
+                  {imagePreview && !recognizing && (
+                    <button
+                      onClick={() => {
+                        setImagePreview(null);
+                      }}
+                      className="block mt-2 text-sm text-red-600 hover:text-red-700"
+                    >
+                      清除图片
+                    </button>
+                  )}
+                </div>
+
+                {/* Form Fields */}
+                <div className="grid grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">登记日期</label>
+                    <Input
+                      type="date"
+                      value={formData.date}
+                      onChange={(e) => setFormData({ ...formData, date: e.target.value })}
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">平台</label>
+                    <select
+                      value={formData.platform}
+                      onChange={(e) => setFormData({ ...formData, platform: e.target.value })}
+                      className="w-full border border-gray-300 rounded px-3 py-2"
+                    >
+                      <option value="">请选择</option>
+                      <option value="天猫">天猫</option>
+                      <option value="京东POP">京东POP</option>
+                      <option value="京东自营">京东自营</option>
+                      <option value="抖音">抖音</option>
+                      <option value="抖音企业店">抖音企业店</option>
+                      <option value="拼多多视感店">拼多多视感店</option>
+                      <option value="拼多多旗舰店">拼多多旗舰店</option>
+                      <option value="小红书">小红书</option>
+                      <option value="快手">快手</option>
+                      <option value="得物格势">得物格势</option>
+                      <option value="得物视感">得物视感</option>
+                      <option value="B站">B站</option>
+                      <option value="视频号格势店">视频号格势店</option>
+                      <option value="视频号视感店">视频号视感店</option>
+                      <option value="闲鱼">闲鱼</option>
+                      <option value="荣耀">荣耀</option>
+                      <option value="有品">有品</option>
+                      <option value="微信商店">微信商店</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">订单号</label>
+                    <Input
+                      value={formData.orderNo}
+                      onChange={(e) => setFormData({ ...formData, orderNo: e.target.value })}
+                      placeholder="请输入订单号"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">型号</label>
+                    <Input
+                      value={formData.model}
+                      onChange={(e) => setFormData({ ...formData, model: e.target.value })}
+                      placeholder="请输入产品型号"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">开票金额</label>
+                    <Input
+                      type="number"
+                      step="0.01"
+                      value={formData.invoiceAmount}
+                      onChange={(e) => setFormData({ ...formData, invoiceAmount: e.target.value })}
+                      placeholder="请输入开票金额"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">邮箱号</label>
+                    <Input
+                      type="email"
+                      value={formData.email}
+                      onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+                      placeholder="请输入邮箱号"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">开票日期</label>
+                    <Input
+                      type="date"
+                      value={formData.invoiceDate}
+                      onChange={(e) => setFormData({ ...formData, invoiceDate: e.target.value })}
+                    />
+                  </div>
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">开票信息</label>
+                  <textarea
+                    value={formData.invoiceInfo}
+                    onChange={(e) => setFormData({ ...formData, invoiceInfo: e.target.value })}
+                    placeholder="请输入开票信息（公司名称、税号等）"
+                    className="w-full border border-gray-300 rounded px-3 py-2 h-20 resize-none"
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">客服备注</label>
+                  <textarea
+                    value={formData.customerServiceNote}
+                    onChange={(e) => setFormData({ ...formData, customerServiceNote: e.target.value })}
+                    placeholder="请输入客服备注"
+                    className="w-full border border-gray-300 rounded px-3 py-2 h-20 resize-none"
+                  />
+                </div>
+              </div>
+
+              {/* Dialog Footer */}
+              <div className="flex justify-end gap-3 px-6 py-4 border-t">
+                <Button
+                  variant="outline"
+                  onClick={() => {
+                    resetForm();
+                    setEditOrder(null);
+                  }}
+                >
+                  取消
+                </Button>
+                <Button onClick={handleSubmit} disabled={isSubmitting}>
+                  {isSubmitting ? "提交中..." : editOrder ? "保存" : "新增"}
+                </Button>
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
+    </TooltipProvider>
+  );
+}

@@ -9,6 +9,29 @@ export const healthCheck = pgTable("health_check", {
 	updatedAt: timestamp("updated_at", { withTimezone: true, mode: 'string' }).defaultNow(),
 });
 
+// 发票订单管理表
+export const invoiceOrders = pgTable("invoice_orders", {
+	id: varchar({ length: 36 }).default(genUuid).primaryKey().notNull(),
+	date: varchar({ length: 20 }),                    // 登记日期
+	platform: varchar({ length: 50 }),                 // 平台
+	orderNo: varchar("order_no", { length: 100 }),    // 订单号
+	model: varchar({ length: 100 }),                   // 型号
+	invoiceAmount: varchar("invoice_amount", { length: 50 }), // 开票金额
+	invoiceInfo: text("invoice_info"),                 // 开票信息
+	email: varchar({ length: 100 }),                  // 邮箱号
+	invoiceDate: varchar("invoice_date", { length: 20 }), // 开票日期
+	customerServiceNote: varchar("customer_service_note", { length: 1000 }), // 客服备注
+	recorder: varchar({ length: 50 }),                // 录入员
+	userId: varchar("user_id", { length: 36 }),
+	createdAt: timestamp("created_at", { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+	updatedAt: timestamp("updated_at", { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+}, (table) => [
+	index("invoice_orders_date_idx").using("btree", table.date.asc().nullsLast().op("text_ops")),
+	index("invoice_orders_platform_idx").using("btree", table.platform.asc().nullsLast().op("text_ops")),
+	index("invoice_orders_order_no_idx").using("btree", table.orderNo.asc().nullsLast().op("text_ops")),
+	index("invoice_orders_user_id_idx").using("btree", table.userId.asc().nullsLast().op("text_ops")),
+]);
+
 export const users = pgTable("users", {
 	id: varchar({ length: 36 }).default(genUuid).primaryKey().notNull(),
 	username: varchar({ length: 50 }).notNull(),
