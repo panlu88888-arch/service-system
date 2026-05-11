@@ -23,6 +23,7 @@ export async function PUT(
     warehouse: body.warehouse,
     customer_service_note: body.customer_service_note,
     recorder: body.recorder,
+    verified: body.verified,
     updated_at: new Date().toISOString(),
   };
 

@@ -59,6 +59,7 @@ interface SalesStat {
   warehouse: string;
   customer_service_note: string;
   recorder: string;
+  verified: boolean;
   created_at: string;
   updated_at: string;
 }
@@ -110,16 +111,35 @@ export default function SalesStatsPage() {
   const [importing, setImporting] = useState(false);
   const [importResult, setImportResult] = useState<{ success: boolean; message: string } | null>(null);
 
-  const toggleVerified = (key: string) => {
-    setVerifiedGroups((prev) => {
-      const newSet = new Set(prev);
-      if (newSet.has(key)) {
-        newSet.delete(key);
-      } else {
-        newSet.add(key);
-      }
-      return newSet;
-    });
+  const toggleVerified = async (key: string) => {
+    // 找到这个分组的第一条记录ID
+    const group = data.groups.find(g => g.key === key);
+    if (!group || group.items.length === 0) return;
+    
+    const firstItem = group.items[0];
+    const isVerified = verifiedGroups.has(key);
+    
+    // 调用API更新verified状态
+    try {
+      await fetch(`/api/sales-stats/${firstItem.id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ verified: !isVerified }),
+      });
+      
+      // 更新本地状态
+      setVerifiedGroups((prev) => {
+        const newSet = new Set(prev);
+        if (isVerified) {
+          newSet.delete(key);
+        } else {
+          newSet.add(key);
+        }
+        return newSet;
+      });
+    } catch (error) {
+      console.error('更新核对状态失败:', error);
+    }
   };
 
   const getGroupKey = (date: string, platform: string) => `${date}|${platform}`;
@@ -160,6 +180,16 @@ export default function SalesStatsPage() {
           });
         }
       });
+
+      // 从API数据加载verified状态
+      const verifiedKeys = new Set<string>();
+      data.data?.forEach((record: SalesStat) => {
+        if (record.verified) {
+          const key = getGroupKey(record.date, record.platform);
+          verifiedKeys.add(key);
+        }
+      });
+      setVerifiedGroups(verifiedKeys);
 
       // Sort groups by date descending
       const sortedGroups = Array.from(grouped.values()).sort((a, b) => {

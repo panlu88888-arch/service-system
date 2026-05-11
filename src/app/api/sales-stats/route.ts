@@ -146,10 +146,15 @@ export async function GET(request: NextRequest) {
     });
   }
 
+  const result = statList.map((s) => ({
+    ...s,
+    verified: s.verified || false,
+  }));
+
   return NextResponse.json({
     success: true,
-    data: statList,
-    total: statList.length,
+    data: result,
+    total: result.length,
     statistics: {
       totalQuantity: monthlyTotalQuantity,
       totalRevenue: monthlyTotalRevenue,
