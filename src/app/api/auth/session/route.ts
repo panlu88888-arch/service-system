@@ -43,7 +43,35 @@ export async function GET() {
       .eq("id", tokens.user_id)
       .single();
 
-    return NextResponse.json({ success: true, data: user });
+    // Get user with role
+    let roleName = user?.role || "user";
+    
+    // Get role name from user_roles table if exists
+    const { data: userRoles } = await supabase
+      .from("user_roles")
+      .select("role_id")
+      .eq("user_id", tokens.user_id)
+      .single();
+    
+    if (userRoles?.role_id) {
+      const { data: role } = await supabase
+        .from("roles")
+        .select("name")
+        .eq("id", userRoles.role_id)
+        .single();
+      if (role?.name) {
+        roleName = role.name;
+      }
+    }
+
+    return NextResponse.json({ 
+      success: true, 
+      data: {
+        id: user?.id,
+        username: user?.username,
+        role: { name: roleName }
+      }
+    });
   } catch (error) {
     console.error("Session error:", error);
     return NextResponse.json({ success: false, error: "获取会话失败" }, { status: 500 });
