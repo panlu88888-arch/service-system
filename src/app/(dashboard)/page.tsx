@@ -345,38 +345,59 @@ export default function DashboardIndex() {
       </div>
 
       {/* 退货分析板块 */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         {/* 退货原因分析 */}
         <div className="bg-white rounded-lg shadow">
-          <div className="flex items-center justify-between px-4 py-2 border-b border-gray-100">
-            <Link href="/return" className="text-sm font-medium hover:text-blue-600 cursor-pointer">
-              退货原因分析
-            </Link>
-            <span className="text-xs text-gray-400">双键盘/双键盘+音箱</span>
+          <div className="px-4 py-3 border-b border-gray-100">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <BarChart3 className="w-5 h-5 text-blue-500" />
+                <Link href="/return" className="font-semibold text-gray-800 hover:text-blue-600">
+                  退货原因分析
+                </Link>
+              </div>
+              <span className="text-xs text-gray-400">双键盘/双键盘+音箱 本月</span>
+            </div>
           </div>
-          <div className="p-3">
+          <div className="p-4">
             {loading ? (
-              <div className="text-center py-6 text-sm text-gray-500">加载中...</div>
+              <div className="flex items-center justify-center py-12">
+                <Loader2 className="w-8 h-8 animate-spin text-blue-500" />
+                <span className="ml-2 text-gray-500">加载中...</span>
+              </div>
+            ) : returnAnalysisData.length > 0 ? (
+              <div className="space-y-3">
+                <div className="text-sm text-gray-500 mb-3">
+                  共 <span className="font-semibold text-blue-600">{returnAnalysisData.reduce((sum, item) => sum + item.count, 0)}</span> 条退货记录，<span className="font-semibold">{returnAnalysisData.length}</span> 种退货原因
+                </div>
+                <div className="grid gap-3">
+                  {returnAnalysisData.map((item, index) => (
+                    <div key={index} className="flex items-center gap-4 p-3 bg-gray-50 rounded-lg hover:bg-gray-100 transition-colors">
+                      <div className="w-8 h-8 flex items-center justify-center bg-blue-100 text-blue-600 font-semibold rounded-full">
+                        {index + 1}
+                      </div>
+                      <div className="flex-1">
+                        <div className="flex items-center justify-between mb-1">
+                          <span className="font-medium text-gray-800">{item.reason}</span>
+                          <span className="text-sm text-gray-500">
+                            <span className="font-semibold text-blue-600">{item.count}</span> 条 ({item.percentage}%)
+                          </span>
+                        </div>
+                        <div className="w-full bg-gray-200 rounded-full h-2">
+                          <div
+                            className="bg-blue-500 h-2 rounded-full transition-all duration-300"
+                            style={{ width: `${item.percentage}%` }}
+                          />
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
             ) : (
-              <div className="space-y-2">
-                {returnAnalysisData.slice(0, 6).map((item, index) => (
-                  <div key={index} className="flex items-center justify-between py-1">
-                    <div className="flex items-center gap-2">
-                      <div 
-                        className="w-2 h-2 rounded-full"
-                        style={{ backgroundColor: index === 0 ? '#ef4444' : index === 1 ? '#f97316' : index === 2 ? '#eab308' : '#22c55e' }}
-                      />
-                      <span className="text-xs text-gray-700">{item.reason}</span>
-                    </div>
-                    <div className="flex items-center gap-3">
-                      <span className="text-xs text-gray-500">{item.count}个</span>
-                      <span className="text-xs font-medium w-12 text-right">{item.percentage}</span>
-                    </div>
-                  </div>
-                ))}
-                {returnAnalysisData.length === 0 && (
-                  <div className="text-center py-6 text-sm text-gray-400">暂无数据</div>
-                )}
+              <div className="text-center py-12 text-gray-500">
+                <BarChart3 className="w-12 h-12 mx-auto mb-3 text-gray-300" />
+                <p>暂无数据</p>
               </div>
             )}
           </div>
@@ -384,45 +405,69 @@ export default function DashboardIndex() {
 
         {/* 退货率汇总 */}
         <div className="bg-white rounded-lg shadow">
-          <div className="flex items-center justify-between px-4 py-2 border-b border-gray-100">
-            <Link href="/return" className="text-sm font-medium hover:text-blue-600 cursor-pointer">
-              退货率汇总
-            </Link>
-            <span className="text-xs text-gray-400">双键盘/双键盘+音箱</span>
+          <div className="px-4 py-3 border-b border-gray-100">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <TrendingUp className="w-5 h-5 text-green-500" />
+                <Link href="/return" className="font-semibold text-gray-800 hover:text-blue-600">
+                  退货率汇总
+                </Link>
+              </div>
+              <span className="text-xs text-gray-400">双键盘/双键盘+音箱 本月</span>
+            </div>
           </div>
-          <div className="p-3">
+          <div className="p-4">
             {loading ? (
-              <div className="text-center py-6 text-sm text-gray-500">加载中...</div>
+              <div className="flex items-center justify-center py-12">
+                <Loader2 className="w-8 h-8 animate-spin text-green-500" />
+                <span className="ml-2 text-gray-500">加载中...</span>
+              </div>
+            ) : returnRateData.length > 0 ? (
+              <div>
+                <div className="overflow-auto">
+                  <table className="w-full text-sm">
+                    <thead className="bg-gray-50 border-b border-gray-200">
+                      <tr>
+                        <th className="px-3 py-2 text-left font-medium text-gray-600">平台</th>
+                        <th className="px-3 py-2 text-right font-medium text-gray-600">销售数量</th>
+                        <th className="px-3 py-2 text-right font-medium text-gray-600">退货数量</th>
+                        <th className="px-3 py-2 text-right font-medium text-gray-600">退货率</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {returnRateData.map((item) => (
+                        <tr key={item.platform} className="border-b border-gray-100 hover:bg-gray-50">
+                          <td className="px-3 py-2 font-medium text-gray-800">{item.platform}</td>
+                          <td className="px-3 py-2 text-right text-gray-600">{item.salesCount}</td>
+                          <td className="px-3 py-2 text-right text-red-500">{item.returnCount}</td>
+                          <td className="px-3 py-2 text-right">
+                            <span className={`font-medium ${
+                              parseFloat(item.returnRate) > 50 ? 'text-red-500' : 
+                              parseFloat(item.returnRate) > 20 ? 'text-orange-500' : 'text-green-600'
+                            }`}>
+                              {item.returnRate}%
+                            </span>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                    {returnRateTotals.salesCount > 0 && (
+                      <tfoot className="bg-gray-50 font-medium">
+                        <tr>
+                          <td className="px-3 py-2">合计</td>
+                          <td className="px-3 py-2 text-right text-gray-800">{returnRateTotals.salesCount}</td>
+                          <td className="px-3 py-2 text-right text-red-500">{returnRateTotals.returnCount}</td>
+                          <td className="px-3 py-2 text-right text-gray-800">{returnRateTotals.returnRate}</td>
+                        </tr>
+                      </tfoot>
+                    )}
+                  </table>
+                </div>
+              </div>
             ) : (
-              <div className="space-y-1">
-                {returnRateData.map((item, index) => (
-                  <div key={index} className="flex items-center justify-between py-1.5 px-2 rounded hover:bg-gray-50">
-                    <span className="text-xs text-gray-700">{item.platform}</span>
-                    <div className="flex items-center gap-4 text-xs">
-                      <span className="text-gray-500">销 {item.salesCount}</span>
-                      <span className="text-red-500">退 {item.returnCount}</span>
-                      <span className={`font-medium ${
-                        parseFloat(item.returnRate) > 50 ? 'text-red-500' : 
-                        parseFloat(item.returnRate) > 20 ? 'text-orange-500' : 'text-green-600'
-                      }`}>
-                        {item.returnRate}
-                      </span>
-                    </div>
-                  </div>
-                ))}
-                {returnRateData.length > 0 && (
-                  <div className="flex items-center justify-between py-1.5 px-2 mt-2 border-t border-gray-100 font-medium">
-                    <span className="text-xs text-gray-700">合计</span>
-                    <div className="flex items-center gap-4 text-xs">
-                      <span className="text-gray-600">销 {returnRateTotals.salesCount}</span>
-                      <span className="text-red-500">退 {returnRateTotals.returnCount}</span>
-                      <span className="text-gray-800">{returnRateTotals.returnRate}</span>
-                    </div>
-                  </div>
-                )}
-                {returnRateData.length === 0 && (
-                  <div className="text-center py-6 text-sm text-gray-400">暂无数据</div>
-                )}
+              <div className="text-center py-12 text-gray-500">
+                <TrendingUp className="w-12 h-12 mx-auto mb-3 text-gray-300" />
+                <p>暂无数据</p>
               </div>
             )}
           </div>
