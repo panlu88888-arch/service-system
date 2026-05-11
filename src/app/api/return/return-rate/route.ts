@@ -62,20 +62,32 @@ export async function GET(request: NextRequest) {
     // 只统计型号包含"双键盘"的订单
     // 匹配模式：XX双键盘、XX双键盘+XX音箱
 
-    // 1. 从退货订单获取各平台退货数量
-    // 条件：型号包含"双键盘"或"双键盘+音箱" + 日期范围筛选
+    // 1. 从退货订单获取各平台退货数量（按到仓日期筛选，然后在代码中过滤型号）
     // 注：退货订单表的订单天然就是退货类型，无需验证after_sales_type
-    const { data: returnOrders, error: returnError } = await supabase
+    const { data: allReturnOrders, error: returnError } = await supabase
       .from("return_orders")
-      .select("platform, model, date")
-      .or(`model.ilike.%双键盘%,model.ilike.%双键盘+音箱%`)
-      .gte('date', startDate)
-      .lte('date', endDate);
+      .select("platform, model, arrival_date, date")
+      .gte('arrival_date', startDate)
+      .lte('arrival_date', endDate);
 
     if (returnError) {
       console.error("Return orders query error:", returnError);
       return NextResponse.json({ success: false, error: returnError.message }, { status: 500 });
     }
+
+    // 在代码中过滤型号包含"双键盘"的订单（ilike对中文可能有问题）
+    const returnOrders = (allReturnOrders || []).filter(order => {
+      const model = order.model || '';
+      return model.includes('双键盘');
+    });
+
+    // 统计退货订单中的型号分布
+    const modelCount: Record<string, number> = {};
+    for (const order of returnOrders || []) {
+      const m = order.model || '未知';
+      modelCount[m] = (modelCount[m] || 0) + 1;
+    }
+    console.error("return-orders model distribution:", modelCount);
 
     // 2. 从销售订单管理获取各平台销售数量（只统计双键盘型号，按日期范围筛选）
     const { data: salesOrders, error: salesError } = await supabase
