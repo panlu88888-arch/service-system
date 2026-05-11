@@ -137,7 +137,8 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
     <div className="fixed inset-0 flex bg-gray-50">
       {/* Sidebar */}
       <aside 
-        className={`${sidebarOpen ? "w-36" : "w-14"} fixed left-0 top-0 h-screen bg-white border-r border-gray-200 transition-all duration-200 flex flex-col flex-shrink-0 overflow-hidden z-10`}
+        className={`${sidebarOpen ? "w-36" : "w-14"} h-full bg-white border-r border-gray-200 transition-all duration-200 flex flex-col flex-shrink-0 overflow-hidden`}
+        style={{ height: '100vh' }}
       >
         {/* Logo */}
         <div className="h-12 flex items-center justify-center border-b border-gray-200 flex-shrink-0 px-2">

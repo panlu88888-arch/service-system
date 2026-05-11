@@ -4,7 +4,7 @@ import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import Link from "next/link";
-import { Check, Trash2, Plus, RefreshCw, BarChart3, TrendingUp } from "lucide-react";
+import { Check, Trash2, Plus, RefreshCw } from "lucide-react";
 
 interface TodoTask {
   id: string;
@@ -94,12 +94,17 @@ export default function DashboardIndex() {
   const [yesterday, setYesterday] = useState("");
 
   const fetchTasks = async () => {
+    setLoading(true);
     try {
       const res = await fetch("/api/todo");
       const data = await res.json();
-      setTasks(data.tasks || []);
+      if (data.success) {
+        setTasks(data.data || []);
+      }
     } catch (error) {
       console.error("Failed to fetch tasks:", error);
+    } finally {
+      setLoading(false);
     }
   };
 
