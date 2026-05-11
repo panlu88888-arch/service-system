@@ -34,7 +34,7 @@ export async function GET() {
   return new Response(buffer, {
     headers: {
       "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-      "Content-Disposition": "attachment; filename=返现订单导入模板.xlsx",
+      "Content-Disposition": "attachment; filename=cashback_template.xlsx",
     },
   });
 }
