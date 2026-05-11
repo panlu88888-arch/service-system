@@ -64,8 +64,22 @@ export async function GET(request: NextRequest) {
 
       if (error) throw error;
 
+      // 按 cashback_date 排序（空日期排最前），然后按登记日期降序
+      let sortedData = [...(data || [])].sort((a, b) => {
+        const dateA = a.cashback_date ? new Date(a.cashback_date).getTime() : 0;
+        const dateB = b.cashback_date ? new Date(b.cashback_date).getTime() : 0;
+        // 有日期的排后面，空日期排前面
+        if (dateA && dateB) return dateB - dateA;
+        if (dateA) return 1;  // A有日期，B没有，B排前面
+        if (dateB) return -1; // B有日期，A没有，A排前面
+        // 都没有，按登记日期排序
+        const regA = a.date ? new Date(a.date).getTime() : 0;
+        const regB = b.date ? new Date(b.date).getTime() : 0;
+        return regB - regA;
+      });
+
       return NextResponse.json({
-        data: data || [],
+        data: sortedData,
         total: count || 0,
         page,
         pageSize,
@@ -107,8 +121,10 @@ export async function GET(request: NextRequest) {
         if (dateA && dateB) return dateB - dateA;
         if (dateA) return 1;  // A有日期，B没有，B排前面
         if (dateB) return -1; // B有日期，A没有，A排前面
-        // 都没有，按created_at排序
-        return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
+        // 都没有，按登记日期排序
+        const regA = a.date ? new Date(a.date).getTime() : 0;
+        const regB = b.date ? new Date(b.date).getTime() : 0;
+        return regB - regA;
       });
 
       // Pagination
