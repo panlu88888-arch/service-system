@@ -176,7 +176,7 @@ export default function DashboardIndex() {
   const fetchReturnRate = async () => {
     try {
       const { startDate, endDate } = getReturnAnalysisDateRange();
-      const res = await fetch(`/api/return/return-rate?startDate=${startDate}&endDate=${endDate}`);
+      const res = await fetch(`/api/return/return-rate?startDate=${startDate}&endDate=${endDate}&models=${encodeURIComponent("双键盘,双键盘+音箱")}`);
       const data = await res.json();
       if (data.success) {
         setReturnRateData(data.data || []);
