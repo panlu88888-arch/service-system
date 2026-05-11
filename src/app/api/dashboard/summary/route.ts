@@ -149,8 +149,28 @@ export async function GET(request: NextRequest) {
     }
   });
 
-  // 按平台名称排序
-  summaryData.sort((a, b) => a.platform.localeCompare(b.platform, 'zh-CN'));
+  // 平台排序：指定顺序优先，其他按字母排序
+  const platformOrder = ["天猫", "京东", "抖音", "小红书", "视频号", "拼多多", "得物"];
+  
+  summaryData.sort((a, b) => {
+    const aIndex = platformOrder.indexOf(a.platform);
+    const bIndex = platformOrder.indexOf(b.platform);
+    
+    // 如果都在指定顺序中，按顺序排
+    if (aIndex !== -1 && bIndex !== -1) {
+      return aIndex - bIndex;
+    }
+    // 如果只有a在指定顺序中，a排前面
+    if (aIndex !== -1) {
+      return -1;
+    }
+    // 如果只有b在指定顺序中，b排前面
+    if (bIndex !== -1) {
+      return 1;
+    }
+    // 其他按字母排序
+    return a.platform.localeCompare(b.platform, 'zh-CN');
+  });
 
   // 计算总计
   const totals = summaryData.reduce(
