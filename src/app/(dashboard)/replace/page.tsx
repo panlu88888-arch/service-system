@@ -600,28 +600,12 @@ export default function ReplacePage() {
                 今日
               </Button>
               <Button
-                variant={timeRange === "yesterday" ? "default" : "outline"}
-                size="sm"
-                onClick={() => handleTimeRangeChange("yesterday")}
-                className={timeRange === "yesterday" ? "bg-blue-500" : ""}
-              >
-                昨天
-              </Button>
-              <Button
                 variant={timeRange === "thisMonth" ? "default" : "outline"}
                 size="sm"
                 onClick={() => handleTimeRangeChange("thisMonth")}
                 className={timeRange === "thisMonth" ? "bg-blue-500" : ""}
               >
                 本月
-              </Button>
-              <Button
-                variant={timeRange === "lastMonth" ? "default" : "outline"}
-                size="sm"
-                onClick={() => handleTimeRangeChange("lastMonth")}
-                className={timeRange === "lastMonth" ? "bg-blue-500" : ""}
-              >
-                上月
               </Button>
               <Button
                 variant={timeRange === "custom" ? "default" : "outline"}
