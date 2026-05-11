@@ -62,11 +62,13 @@ export async function GET(request: NextRequest) {
     // 只统计型号包含"双键盘"的订单
     // 匹配模式：XX双键盘、XX双键盘+XX音箱
 
-    // 1. 从退货订单获取各平台退货数量（只统计双键盘型号，按日期范围筛选）
+    // 1. 从退货订单获取各平台退货数量
+    // 条件：售后类型为"退货" + 型号包含"双键盘"或"双键盘+音箱" + 日期范围筛选
     const { data: returnOrders, error: returnError } = await supabase
       .from("return_orders")
-      .select("platform, model, date")
-      .ilike('model', '%双键盘%')
+      .select("platform, model, date, after_sales_type")
+      .eq('after_sales_type', '退货')
+      .or(`model.ilike.%双键盘%,model.ilike.%双键盘+音箱%`)
       .gte('date', startDate)
       .lte('date', endDate);
 
@@ -75,21 +77,7 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ success: false, error: returnError.message }, { status: 500 });
     }
 
-    // 2. 从售后订单获取各平台退货数量（售后类型为"退货"的记录，只统计双键盘型号）
-    const { data: afterSalesReturns, error: afterSalesError } = await supabase
-      .from("after_sales_orders")
-      .select("platform, model, date, after_sales_type")
-      .eq('after_sales_type', '退货')
-      .ilike('model', '%双键盘%')
-      .gte('date', startDate)
-      .lte('date', endDate);
-
-    if (afterSalesError) {
-      console.error("After sales orders query error:", afterSalesError);
-      // 不阻塞，继续执行
-    }
-
-    // 3. 从销售订单管理获取各平台销售数量（只统计双键盘型号，按日期范围筛选）
+    // 2. 从销售订单管理获取各平台销售数量（只统计双键盘型号，按日期范围筛选）
     const { data: salesOrders, error: salesError } = await supabase
       .from("sales_stats")
       .select("platform, model, quantity, date")
@@ -102,22 +90,16 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ success: false, error: salesError.message }, { status: 500 });
     }
 
-    // 4. 统计退货数量（按合并后的平台）- 合并退货订单表和售后订单表
+    // 3. 统计退货数量（按合并后的平台）- 仅从退货订单表获取
     const returnCountMap: Record<string, number> = {};
     
-    // 退货订单表的数据
+    // 退货订单表的数据（售后类型为"退货"且型号包含"双键盘"或"双键盘+音箱"）
     for (const order of returnOrders || []) {
       const mergedPlatform = getMergedPlatform(order.platform);
       returnCountMap[mergedPlatform] = (returnCountMap[mergedPlatform] || 0) + 1;
     }
-    
-    // 售后订单表（售后类型为"退货"）的数据
-    for (const order of afterSalesReturns || []) {
-      const mergedPlatform = getMergedPlatform(order.platform);
-      returnCountMap[mergedPlatform] = (returnCountMap[mergedPlatform] || 0) + 1;
-    }
 
-    // 统计销售数量（按合并后的平台）
+    // 4. 统计销售数量（按合并后的平台）
     const salesCountMap: Record<string, number> = {};
     for (const order of salesOrders || []) {
       const mergedPlatform = getMergedPlatform(order.platform);
