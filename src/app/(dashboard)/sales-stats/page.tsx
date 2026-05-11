@@ -113,7 +113,7 @@ export default function SalesStatsPage() {
 
   const toggleVerified = async (key: string) => {
     // 找到这个分组的第一条记录ID
-    const group = data.groups.find(g => g.key === key);
+    const group = groups.find((g: { key: string; items: { id: string }[] }) => g.key === key);
     if (!group || group.items.length === 0) return;
     
     const firstItem = group.items[0];

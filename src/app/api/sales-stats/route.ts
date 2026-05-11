@@ -14,6 +14,7 @@ interface SalesStat {
   warehouse: string | null;
   customer_service_note: string | null;
   recorder: string | null;
+  verified: boolean;
   user_id: string | null;
   created_at: string;
   updated_at: string;
