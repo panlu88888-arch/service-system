@@ -9,9 +9,33 @@ interface SummaryData {
   quantity: number;         // 数量（双键盘、双键盘+音箱）
 }
 
-// 统一平台名称（转小写用于匹配）
-const normalizePlatform = (platform: string): string => {
-  return (platform || "未知").trim().toLowerCase();
+// 平台名称映射（用于合并相似平台）
+const platformMergeMap: Record<string, string> = {
+  // 视频号
+  "视频号格势店": "视频号",
+  "视频号视感店": "视频号",
+  "视频号": "视频号",
+  // 得物
+  "得物视感": "得物",
+  "得物格势": "得物",
+  "得物": "得物",
+  // 拼多多
+  "拼多多视感店": "拼多多",
+  "拼多多旗舰店": "拼多多",
+  "拼多多": "拼多多",
+  // 京东
+  "京东pop": "京东",
+  "京东自营": "京东",
+  "京东": "京东",
+  // 抖音
+  "抖音": "抖音",
+  "抖音企业店": "抖音",
+};
+
+// 获取合并后的平台名称
+const getMergedPlatform = (platform: string): string => {
+  const normalized = platform.trim();
+  return platformMergeMap[normalized] || platformMergeMap[normalized.toLowerCase()] || normalized;
 };
 
 export async function GET(request: NextRequest) {
@@ -49,46 +73,47 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ success: false, error: "查询退货数据失败" }, { status: 500 });
   }
 
-  // 3. 计算月销售额（按平台，使用小写key存储，保留原始名称）
+  // 3. 计算月销售额（按平台，合并相似平台）
   const salesByPlatform: Record<string, { sales: number; quantity: number; originalPlatform: string }> = {};
   
   (salesData || []).forEach((item: Record<string, unknown>) => {
     const date = item.date as string | null;
     const platformRaw = (item.platform as string) || "未知";
-    const platform = normalizePlatform(platformRaw);
+    const mergedPlatform = getMergedPlatform(platformRaw);
     const totalPrice = parseFloat((item.total_price as string) || "0") || 0;
     const model = (item.model as string) || "";
     const quantity = parseFloat((item.quantity as string) || "0") || 0;
 
     // 只统计当月数据
     if (date && date >= currentMonthStart && date <= currentMonthEnd) {
-      if (!salesByPlatform[platform]) {
-        salesByPlatform[platform] = { sales: 0, quantity: 0, originalPlatform: platformRaw };
+      if (!salesByPlatform[mergedPlatform]) {
+        salesByPlatform[mergedPlatform] = { sales: 0, quantity: 0, originalPlatform: mergedPlatform };
       }
-      salesByPlatform[platform].sales += totalPrice;
+      salesByPlatform[mergedPlatform].sales += totalPrice;
 
       // 统计双键盘、双键盘+音箱的数量
       const modelUpper = model.toUpperCase();
       if (modelUpper.includes("双键盘")) {
-        salesByPlatform[platform].quantity += quantity;
+        salesByPlatform[mergedPlatform].quantity += quantity;
       }
     }
   });
 
-  // 4. 计算月退货金额（按平台，使用小写key存储，保留原始名称）
+  // 4. 计算月退货金额（按平台，合并相似平台）
   const returnsByPlatform: Record<string, { returns: number; originalPlatform: string }> = {};
   
   (returnData || []).forEach((item: Record<string, unknown>) => {
     const date = item.date as string | null;
-    const platform = normalizePlatform(item.platform as string);
+    const platformRaw = (item.platform as string) || "未知";
+    const mergedPlatform = getMergedPlatform(platformRaw);
     const refundAmount = parseFloat((item.refund_amount as string) || "0") || 0;
 
     // 只统计当月数据
     if (date && date >= currentMonthStart && date <= currentMonthEnd) {
-      if (!returnsByPlatform[platform]) {
-        returnsByPlatform[platform] = { returns: 0, originalPlatform: (item.platform as string) || "未知" };
+      if (!returnsByPlatform[mergedPlatform]) {
+        returnsByPlatform[mergedPlatform] = { returns: 0, originalPlatform: mergedPlatform };
       }
-      returnsByPlatform[platform].returns += refundAmount;
+      returnsByPlatform[mergedPlatform].returns += refundAmount;
     }
   });
 
@@ -109,8 +134,8 @@ export async function GET(request: NextRequest) {
     const actualSales = monthlySales - monthlyReturns;
     const quantity = salesInfo?.quantity || 0;
 
-    // 显示名称：优先使用销售数据的原始名称，否则使用退货数据的原始名称
-    const displayPlatform = salesInfo?.originalPlatform || returnsInfo?.originalPlatform || platformKey;
+    // 显示名称直接使用合并后的平台名称
+    const displayPlatform = platformKey;
 
     // 只有当有数据时才添加
     if (monthlySales > 0 || monthlyReturns > 0) {
