@@ -14,7 +14,9 @@ import {
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
-import { Plus, Trash2, Edit2, ChevronDown, ChevronRight, Upload, Download } from "lucide-react";
+import { Popover, PopoverTrigger, PopoverContent } from "@/components/ui/popover";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Plus, Trash2, Edit2, ChevronDown, ChevronRight, Upload, Download, X } from "lucide-react";
 import { CopyableCell } from "@/components/ui/copyable-cell";
 import { ModelCell } from "@/components/ui/model-cell";
 import { useConfig } from "@/contexts/config-context";
@@ -90,7 +92,7 @@ export default function SalesStatsPage() {
     const month = getCurrentMonthRange();
     return {
       platform: "",
-      model: "",
+      models: [] as string[],
       startDate: month.start,
       endDate: month.end,
     };
@@ -128,7 +130,7 @@ export default function SalesStatsPage() {
       params.append("page", String(page));
       params.append("pageSize", String(pageSize));
       if (filters.platform) params.append("platform", filters.platform);
-      if (filters.model) params.append("model", filters.model);
+      if (filters.models.length > 0) params.append("models", filters.models.join(","));
       if (filters.startDate) params.append("startDate", filters.startDate);
       if (filters.endDate) params.append("endDate", filters.endDate);
 
@@ -281,7 +283,7 @@ export default function SalesStatsPage() {
   const handleExport = () => {
     const params = new URLSearchParams();
     if (filters.platform) params.append("platform", filters.platform);
-    if (filters.model) params.append("model", filters.model);
+    if (filters.models.length > 0) params.append("models", filters.models.join(","));
     if (filters.startDate) params.append("startDate", filters.startDate);
     if (filters.endDate) params.append("endDate", filters.endDate);
     window.open(`/api/sales-stats/export?${params.toString()}`, "_blank");
@@ -350,6 +352,13 @@ export default function SalesStatsPage() {
   };
 
   const platforms = config?.platforms || [];
+  
+  // 获取所有型号列表（从配置中的二级分类展开）
+  const allModels = config?.models?.flatMap((m: { name: string; children: string[] }) => 
+    m.children.length > 0 
+      ? m.children.map((c: string) => `${c}${m.name}`)
+      : [m.name]
+  ) || [];
 
   return (
     <div className="h-full bg-gray-50 p-6">
@@ -409,6 +418,48 @@ export default function SalesStatsPage() {
                   <option key={p} value={p}>{p}</option>
                 ))}
               </select>
+            </div>
+            <div className="flex-1 min-w-[200px]">
+              <div className="text-sm text-gray-500 mb-1">型号</div>
+              <Popover>
+                <PopoverTrigger asChild>
+                  <Button variant="outline" className="w-full justify-start font-normal">
+                    {filters.models.length === 0 ? (
+                      <span className="text-gray-400">全部型号</span>
+                    ) : (
+                      <span className="truncate">
+                        {filters.models.length === 1 
+                          ? filters.models[0] 
+                          : `${filters.models.length} 个型号`}
+                      </span>
+                    )}
+                    <ChevronDown className="ml-auto h-4 w-4 shrink-0 opacity-50" />
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent className="w-[250px] p-0" align="start">
+                  <div className="p-2 border-b flex justify-between items-center">
+                    <span className="text-sm font-medium">选择型号</span>
+                    {filters.models.length > 0 && (
+                      <Button variant="ghost" size="sm" className="h-auto p-1" onClick={() => setFilters((f) => ({ ...f, models: [] }))}>
+                        <X className="h-4 w-4" />
+                      </Button>
+                    )}
+                  </div>
+                  <div className="max-h-[300px] overflow-y-auto p-1">
+                    {allModels.map((m: string) => (
+                      <div key={m} className="flex items-center space-x-2 p-2 hover:bg-gray-50 rounded cursor-pointer" onClick={() => {
+                        const newModels = filters.models.includes(m)
+                          ? filters.models.filter((x) => x !== m)
+                          : [...filters.models, m];
+                        setFilters((f) => ({ ...f, models: newModels }));
+                      }}>
+                        <Checkbox checked={filters.models.includes(m)} />
+                        <span className="text-sm flex-1">{m}</span>
+                      </div>
+                    ))}
+                  </div>
+                </PopoverContent>
+              </Popover>
             </div>
             <div className="flex-1 min-w-[200px]">
               <div className="text-sm text-gray-500 mb-1">开始日期</div>

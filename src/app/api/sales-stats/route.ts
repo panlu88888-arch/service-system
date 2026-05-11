@@ -71,8 +71,11 @@ export async function GET(request: NextRequest) {
     statList = statList.filter((s) => s.platform === platform);
   }
 
-  if (model) {
-    statList = statList.filter((s) => s.model === model);
+  // 型号筛选（支持多选，逗号分隔）
+  const modelsParam = searchParams.get("models") || model;
+  if (modelsParam) {
+    const modelList = modelsParam.split(",").map((m) => m.trim());
+    statList = statList.filter((s) => s.model && modelList.includes(s.model));
   }
 
   if (startDate) {
