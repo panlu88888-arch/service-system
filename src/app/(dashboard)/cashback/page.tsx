@@ -81,7 +81,7 @@ export default function CashbackPage() {
   const [importDialogOpen, setImportDialogOpen] = useState(false);
   const [importFile, setImportFile] = useState<File | null>(null);
   const [importing, setImporting] = useState(false);
-  const [importResult, setImportResult] = useState<{ success: number; error: number; message: string } | null>(null);
+  const [importResult, setImportResult] = useState<{ success: number; error: number; message: string; errors?: { row: number; order_no: string; reason: string }[] } | null>(null);
 
   // Form state
   const [formData, setFormData] = useState({
@@ -252,11 +252,13 @@ export default function CashbackPage() {
       });
       const result = await res.json();
       if (!res.ok) throw new Error(result.error || "导入失败");
-      setImportResult({
+      const importData = {
         success: result.successCount,
         error: result.errorCount,
         message: `成功导入 ${result.successCount} 条，失败 ${result.errorCount} 条`,
-      });
+        errors: result.errors || [],
+      };
+      setImportResult(importData);
       fetchData();
     } catch (error: any) {
       setImportResult({
@@ -829,6 +831,19 @@ export default function CashbackPage() {
             {importResult && (
               <div className={`p-3 rounded-lg ${importResult.error > 0 ? "bg-red-50 text-red-700" : "bg-green-50 text-green-700"}`}>
                 <p className="text-sm">{importResult.message}</p>
+                {importResult.errors && importResult.errors.length > 0 && (
+                  <div className="mt-2 text-xs max-h-48 overflow-y-auto">
+                    <p className="font-medium">失败详情：</p>
+                    <ul className="mt-1 space-y-1">
+                      {importResult.errors?.map((err, idx) => (
+                        <li key={idx} className="pl-2 border-l-2 border-red-300">
+                          第{err.row}行：{err.reason}
+                          {err.order_no && <span className="ml-1 text-muted-foreground">(订单号: {err.order_no})</span>}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
               </div>
             )}
           </div>
