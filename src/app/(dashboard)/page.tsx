@@ -253,9 +253,9 @@ export default function DashboardIndex() {
     <div className="p-3 space-y-4">
       {/* 数据汇总板块 */}
       <div className="bg-white rounded-lg shadow">
-        <div className="flex items-center justify-between px-4 py-2 border-b border-gray-100">
+        <div className="flex items-center justify-between px-4 py-3 border-b border-gray-100">
           <div className="flex items-center gap-3">
-            <h2 className="text-sm font-semibold">数据汇总</h2>
+            <h2 className="text-base font-semibold text-gray-800">数据汇总</h2>
             <span className="text-xs text-gray-400">
               {dateRange.start} 至 {dateRange.end}
             </span>
@@ -278,66 +278,66 @@ export default function DashboardIndex() {
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full">
+            <table className="w-full text-sm">
               <thead className="bg-slate-50">
                 <tr>
-                  <th className="px-3 py-2 text-left text-xs font-medium text-gray-500">平台</th>
-                  <th className="px-3 py-2 text-right text-xs font-medium text-gray-500">月销售额</th>
-                  <th className="px-3 py-2 text-right text-xs font-medium text-gray-500">月退货金额</th>
-                  <th className="px-3 py-2 text-right text-xs font-medium text-gray-500">实际销售额</th>
-                  <th className="px-3 py-2 text-right text-xs font-medium text-gray-500">双键盘数量</th>
-                  <th className="px-3 py-2 text-right text-xs font-medium text-gray-500">昨日销售</th>
-                  <th className="px-3 py-2 text-right text-xs font-medium text-gray-500">昨日退货</th>
+                  <th className="px-4 py-2.5 text-left text-xs font-medium text-gray-500">平台</th>
+                  <th className="px-4 py-2.5 text-right text-xs font-medium text-gray-500">月销售额</th>
+                  <th className="px-4 py-2.5 text-right text-xs font-medium text-gray-500">月退货金额</th>
+                  <th className="px-4 py-2.5 text-right text-xs font-medium text-gray-500">实际销售额</th>
+                  <th className="px-4 py-2.5 text-right text-xs font-medium text-gray-500">双键盘数量</th>
+                  <th className="px-4 py-2.5 text-right text-xs font-medium text-gray-500">昨日销售</th>
+                  <th className="px-4 py-2.5 text-right text-xs font-medium text-gray-500">昨日退货</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-50">
                 {summaryData.map((item) => (
                   <tr key={item.platform} className="hover:bg-gray-50/50">
-                    <td className="px-3 py-2 text-xs font-medium text-gray-700">{item.platform}</td>
-                    <td className="px-3 py-2 text-xs text-right text-gray-600">
+                    <td className="px-4 py-2.5 text-sm font-semibold text-gray-700">{item.platform}</td>
+                    <td className="px-4 py-2.5 text-sm text-right text-gray-600">
                       ¥{formatMoney(item.monthlySales)}
                     </td>
-                    <td className="px-3 py-2 text-xs text-right text-red-500">
+                    <td className="px-4 py-2.5 text-sm text-right text-red-500">
                       ¥{formatMoney(item.monthlyReturns)}
                     </td>
-                    <td className={`px-3 py-2 text-xs text-right font-medium ${
+                    <td className={`px-4 py-2.5 text-sm text-right font-medium ${
                       item.actualSales >= 0 ? "text-green-600" : "text-red-500"
                     }`}>
                       ¥{formatMoney(item.actualSales)}
                     </td>
-                    <td className="px-3 py-2 text-xs text-right text-blue-600">
+                    <td className="px-4 py-2.5 text-sm text-right text-blue-600">
                       {item.quantity}
                     </td>
-                    <td className="px-3 py-2 text-xs text-right text-gray-600">
+                    <td className="px-4 py-2.5 text-sm text-right text-gray-600">
                       ¥{formatMoney(item.yesterdaySales)}
                     </td>
-                    <td className="px-3 py-2 text-xs text-right text-red-500">
+                    <td className="px-4 py-2.5 text-sm text-right text-red-500">
                       ¥{formatMoney(item.yesterdayReturns)}
                     </td>
                   </tr>
                 ))}
               </tbody>
-              <tfoot className="bg-slate-100 font-semibold">
+              <tfoot className="bg-slate-100 font-semibold text-sm">
                 <tr>
-                  <td className="px-3 py-2 text-xs text-gray-700">合计</td>
-                  <td className="px-3 py-2 text-xs text-right text-gray-800">
+                  <td className="px-4 py-2.5 text-sm text-gray-700">合计</td>
+                  <td className="px-4 py-2.5 text-sm text-right text-gray-800">
                     ¥{formatMoney(summaryTotals.monthlySales)}
                   </td>
-                  <td className="px-3 py-2 text-xs text-right text-red-500">
+                  <td className="px-4 py-2.5 text-sm text-right text-red-500">
                     ¥{formatMoney(summaryTotals.monthlyReturns)}
                   </td>
-                  <td className={`px-3 py-2 text-xs text-right ${
+                  <td className={`px-4 py-2.5 text-sm text-right ${
                     summaryTotals.actualSales >= 0 ? "text-green-600" : "text-red-500"
                   }`}>
                     ¥{formatMoney(summaryTotals.actualSales)}
                   </td>
-                  <td className="px-3 py-2 text-xs text-right text-blue-600">
+                  <td className="px-4 py-2.5 text-sm text-right text-blue-600">
                     {summaryTotals.quantity}
                   </td>
-                  <td className="px-3 py-2 text-xs text-right text-gray-800">
+                  <td className="px-4 py-2.5 text-sm text-right text-gray-800">
                     ¥{formatMoney(summaryTotals.yesterdaySales)}
                   </td>
-                  <td className="px-3 py-2 text-xs text-right text-red-500">
+                  <td className="px-4 py-2.5 text-sm text-right text-red-500">
                     ¥{formatMoney(summaryTotals.yesterdayReturns)}
                   </td>
                 </tr>
