@@ -35,6 +35,17 @@ const getCurrentMonthRange = () => {
   };
 };
 
+// 格式化价格：整数不显示小数点，非整数保留4位小数
+const formatPrice = (value: string | number | null | undefined): string => {
+  if (value === null || value === undefined || value === "") return "0";
+  const num = typeof value === "string" ? parseFloat(value) : value;
+  if (isNaN(num)) return "0";
+  // 如果是整数，直接返回
+  if (Number.isInteger(num)) return num.toString();
+  // 否则保留4位小数，去除末尾的0
+  return num.toFixed(4).replace(/\.?0+$/, "");
+};
+
 interface SalesStat {
   id: string;
   date: string;
@@ -484,7 +495,7 @@ export default function SalesStatsPage() {
                       <TableCell>{group.platform}</TableCell>
                       <TableCell colSpan={4} className="text-right">
                         <span className="font-semibold">
-                          合计：{group.items.length} 个型号 | 数量：{group.totalQuantity} | 销售额：¥{group.totalRevenue.toFixed(2)}
+                          合计：{group.items.length} 个型号 | 数量：{group.totalQuantity} | 销售额：¥{formatPrice(group.totalRevenue)}
                         </span>
                       </TableCell>
                       <TableCell className="border border-gray-300">
@@ -519,8 +530,8 @@ export default function SalesStatsPage() {
                             <ModelCell value={item.model} />
                           </TableCell>
                           <TableCell className="w-20">{item.quantity}</TableCell>
-                          <TableCell className="w-24">¥{item.avg_price}</TableCell>
-                          <TableCell className="w-28">¥{item.total_price}</TableCell>
+                          <TableCell className="w-24">¥{formatPrice(item.avg_price)}</TableCell>
+                          <TableCell className="w-28">¥{formatPrice(item.total_price)}</TableCell>
                           <TableCell className="w-24">{item.warehouse}</TableCell>
                           <TableCell className="max-w-xs truncate" title={item.customer_service_note}>
                             {item.customer_service_note}
@@ -547,7 +558,7 @@ export default function SalesStatsPage() {
                 <TableCell colSpan={3} className="text-right">合计（当前筛选范围）</TableCell>
                 <TableCell>{statistics.filteredTotalQuantity?.toLocaleString() || 0}</TableCell>
                 <TableCell></TableCell>
-                <TableCell>{statistics.filteredTotalRevenue ? `¥${Number(statistics.filteredTotalRevenue).toLocaleString('zh-CN', { minimumFractionDigits: 4, maximumFractionDigits: 4 })}` : '¥0.0000'}</TableCell>
+                <TableCell>{statistics.filteredTotalRevenue ? `¥${formatPrice(Number(statistics.filteredTotalRevenue))}` : '¥0'}</TableCell>
                 <TableCell></TableCell>
                 <TableCell></TableCell>
                 <TableCell></TableCell>
@@ -564,12 +575,12 @@ export default function SalesStatsPage() {
               {selectedIds.size > 0 ? (
                 <>
                   <span className="font-medium">已选 {selectedIds.size} 条 | 数量 {groups.flatMap(g => g.items).filter(i => selectedIds.has(i.id)).reduce((sum, item) => sum + (parseFloat(item.quantity) || 0), 0).toLocaleString()} 台</span>
-                  <span className="font-medium text-red-600">销售额 ¥{groups.flatMap(g => g.items).filter(i => selectedIds.has(i.id)).reduce((sum, item) => sum + (parseFloat(item.total_price) || 0), 0).toLocaleString()}</span>
+                  <span className="font-medium text-red-600">销售额 ¥{formatPrice(groups.flatMap(g => g.items).filter(i => selectedIds.has(i.id)).reduce((sum, item) => sum + (parseFloat(item.total_price) || 0), 0))}</span>
                 </>
               ) : (
                 <>
                   <span className="font-medium">数量 {groups.reduce((sum, g) => sum + g.totalQuantity, 0).toLocaleString()} 台</span>
-                  <span className="font-medium text-red-600">销售额 ¥{groups.reduce((sum, g) => sum + g.totalRevenue, 0).toLocaleString()}</span>
+                  <span className="font-medium text-red-600">销售额 ¥{formatPrice(groups.reduce((sum, g) => sum + g.totalRevenue, 0))}</span>
                 </>
               )}
             </div>
