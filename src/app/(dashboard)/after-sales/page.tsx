@@ -19,7 +19,7 @@ import EditOrderDialog from "@/app/components/EditOrderDialog";
 import { CopyableCell } from "@/components/ui/copyable-cell";
 
 // 默认每页条数
-const DEFAULT_PAGE_SIZE = 20;
+const DEFAULT_PAGE_SIZE = 10;
 const PAGE_SIZE_OPTIONS = [20, 50, 100];
 
 interface Order {

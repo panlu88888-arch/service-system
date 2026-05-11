@@ -19,7 +19,7 @@ import { ModelCell } from "@/components/ui/model-cell";
 import { useConfig } from "@/contexts/config-context";
 
 // 默认每页条数
-const DEFAULT_PAGE_SIZE = 50;
+const DEFAULT_PAGE_SIZE = 10;
 
 // 获取当月日期范围
 const getCurrentMonthRange = () => {
