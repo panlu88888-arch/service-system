@@ -82,14 +82,20 @@ export default function InvoicePage() {
   const [smartInputDragging, setSmartInputDragging] = useState(false);
 
   // 将 config.models 转换为 ModelSelect 需要的格式
-  const modelOptions = config?.models?.map(item => ({
-    label: item.name,
-    value: item.name,
-    children: item.children?.map(child => ({
-      label: child,
-      value: child
-    }))
-  })) || [];
+  // 使用 useMemo 确保当 config 更新时 modelOptions 也更新
+  const modelOptions = (() => {
+    if (!config?.models || config.models.length === 0) {
+      return [];
+    }
+    return config.models.map(item => ({
+      label: item.name,
+      value: item.name,
+      children: item.children?.map(child => ({
+        label: child,
+        value: child
+      }))
+    }));
+  })();
 
   // 表单状态
   const [formData, setFormData] = useState({
@@ -176,6 +182,13 @@ export default function InvoicePage() {
     document.addEventListener("paste", handlePaste);
     return () => document.removeEventListener("paste", handlePaste);
   }, [isDialogOpen]);
+
+  // 当 Dialog 打开时，强制刷新 config 确保 ModelSelect 获取最新数据
+  useEffect(() => {
+    if (isDialogOpen && config?.refresh) {
+      config.refresh();
+    }
+  }, [isDialogOpen, config?.refresh]);
 
   const handleSmartInput = async () => {
     if (!smartInputText.trim() && !smartInputImage) {

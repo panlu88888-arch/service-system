@@ -225,7 +225,10 @@ export function ModelSelect({
         )}
       </div>
 
-      {typeof window !== 'undefined' && createPortal(dropdownContent, document.body)}
+      {typeof window !== 'undefined' && isOpen && createPortal(
+        <div key={`dropdown-${options.length}`}>{dropdownContent}</div>, 
+        document.body
+      )}
     </div>
   );
 }
