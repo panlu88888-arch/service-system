@@ -3,14 +3,10 @@ export async function register() {
     // 只在 Node.js 运行时执行
     console.log('[App] 应用启动，初始化定时备份...');
     
-    try {
-      // 动态导入避免在边缘运行时执行
-      const { initScheduledBackup } = await import('./src/lib/backup-scheduler');
-      await initScheduledBackup();
-      
-      console.log('[App] 定时备份初始化完成');
-    } catch (error) {
-      console.error('[App] 定时备份初始化失败:', error);
-    }
+    // 不等待初始化完成，避免阻塞应用启动
+    import('./src/lib/backup-scheduler')
+      .then(({ initScheduledBackup }) => initScheduledBackup())
+      .then(() => console.log('[App] 定时备份初始化完成'))
+      .catch((error) => console.error('[App] 定时备份初始化失败:', error));
   }
 }
