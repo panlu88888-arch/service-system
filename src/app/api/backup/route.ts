@@ -237,6 +237,44 @@ export async function GET(request: NextRequest) {
       });
     }
 
+    // 6. 导出发票订单
+    const { data: invoiceOrders, error: invoiceError } = await supabase
+      .from("invoice_orders")
+      .select("*")
+      .order("date", { ascending: false });
+
+    if (!invoiceError && invoiceOrders) {
+      const invoiceSheet = workbook.addWorksheet("发票订单");
+      invoiceSheet.columns = [
+        { header: "登记日期", key: "date", width: 15 },
+        { header: "平台", key: "platform", width: 15 },
+        { header: "订单号", key: "order_no", width: 25 },
+        { header: "型号", key: "model", width: 15 },
+        { header: "开票金额", key: "invoice_amount", width: 12 },
+        { header: "发票抬头", key: "invoice_info", width: 30 },
+        { header: "邮箱号", key: "email", width: 25 },
+        { header: "开票日期", key: "invoice_date", width: 15 },
+        { header: "客服备注", key: "customer_service_note", width: 30 },
+        { header: "录入员", key: "recorder", width: 15 },
+        { header: "创建时间", key: "created_at", width: 20 },
+      ];
+      invoiceOrders.forEach((item) => {
+        invoiceSheet.addRow({
+          date: item.date || "",
+          platform: item.platform || "",
+          order_no: item.order_no || "",
+          model: item.model || "",
+          invoice_amount: item.invoice_amount || "",
+          invoice_info: item.invoice_info || "",
+          email: item.email || "",
+          invoice_date: item.invoice_date || "",
+          customer_service_note: item.customer_service_note || "",
+          recorder: item.recorder || "",
+          created_at: item.created_at || "",
+        });
+      });
+    }
+
     // 生成Excel buffer
     const buffer = await workbook.xlsx.writeBuffer();
 
@@ -264,11 +302,12 @@ export async function GET(request: NextRequest) {
       returnOrders: returnOrders?.length || 0,
       replaceOrders: replaceOrders?.length || 0,
       cashbackOrders: cashbackOrders?.length || 0,
+      invoiceOrders: invoiceOrders?.length || 0,
     };
 
     return NextResponse.json({
       success: true,
-      message: `备份成功，共 ${stats.salesStats + stats.afterSales + stats.returnOrders + stats.replaceOrders + stats.cashbackOrders} 条数据`,
+      message: `备份成功，共 ${stats.salesStats + stats.afterSales + stats.returnOrders + stats.replaceOrders + stats.cashbackOrders + stats.invoiceOrders} 条数据`,
       stats,
       downloadUrl,
       backupTime: workbookCreated,
