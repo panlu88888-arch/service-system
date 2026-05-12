@@ -61,6 +61,17 @@ export async function PUT(
     return NextResponse.json({ success: false, error: "更新用户失败" }, { status: 500 });
   }
 
+  // 同步更新 user_roles 表
+  if (role) {
+    // 先删除旧记录
+    await supabase.from("user_roles").delete().eq("user_id", id);
+    // 插入新记录
+    await supabase.from("user_roles").insert({
+      user_id: id,
+      role_id: role
+    });
+  }
+
   return NextResponse.json({ success: true, message: "用户更新成功" });
 }
 

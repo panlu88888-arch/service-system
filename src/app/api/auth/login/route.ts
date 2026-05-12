@@ -43,9 +43,10 @@ export async function POST(request: NextRequest) {
   }
 
   // 获取用户角色
-  let roleName = (user.role as string) || "user";
+  let roleName = "user"; // 默认角色
   
   if (supabase && user.id) {
+    // 首先尝试从 user_roles 表获取角色
     const { data: userRoles } = await supabase
       .from("user_roles")
       .select("role_id")
@@ -61,6 +62,35 @@ export async function POST(request: NextRequest) {
       if (role?.name) {
         roleName = role.name;
       }
+    } else if (user.role) {
+      // 如果 user_roles 没有记录，检查 users.role 是否是角色名称
+      const roleValue = user.role as string;
+      // 检查是否是 UUID 格式（role_id）
+      if (roleValue.includes("-") && roleValue.length > 30) {
+        // 是 role_id，查询角色名称
+        const { data: role } = await supabase
+          .from("roles")
+          .select("name")
+          .eq("id", roleValue)
+          .single();
+        if (role?.name) {
+          roleName = role.name;
+        }
+      } else if (["admin", "manager", "user"].includes(roleValue)) {
+        // 直接是角色名称
+        roleName = roleValue;
+      } else if (roleValue.startsWith("role-")) {
+        // 旧格式 role-xxx，提取角色名
+        roleName = roleValue.replace("role-", "");
+      }
+    }
+  } else if (user.role) {
+    // 没有 supabase，使用用户表的 role 字段
+    const roleValue = user.role as string;
+    if (["admin", "manager", "user"].includes(roleValue)) {
+      roleName = roleValue;
+    } else if (roleValue.startsWith("role-")) {
+      roleName = roleValue.replace("role-", "");
     }
   }
 
