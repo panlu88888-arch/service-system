@@ -182,20 +182,41 @@ function recognizeFromText(text: string): any {
 
 export async function POST(request: NextRequest) {
   try {
-    const formData = await request.formData();
-    const text = formData.get("text") as string;
-    const image = formData.get("image") as File | null;
+    const contentType = request.headers.get("content-type") || "";
+    
+    let text = "";
+    let imageBase64 = "";
+    
+    // 支持 multipart/form-data (File对象) 和 application/json (base64字符串)
+    if (contentType.includes("multipart/form-data")) {
+      const formData = await request.formData();
+      text = formData.get("text") as string || "";
+      const image = formData.get("image");
+      
+      if (image) {
+        // 检查是否是 File 类型（有 arrayBuffer 方法）
+        if (typeof (image as any).arrayBuffer === 'function') {
+          const bytes = await (image as File).arrayBuffer();
+          imageBase64 = Buffer.from(bytes).toString("base64");
+        } else {
+          // 已经是 base64 字符串，移除 data:image/...;base64, 前缀
+          const base64Str = image as string;
+          imageBase64 = base64Str.replace(/^data:image\/\w+;base64,/, "");
+        }
+      }
+    } else {
+      // JSON 格式
+      const body = await request.json();
+      text = body.text || "";
+      imageBase64 = body.image || "";
+    }
 
-    console.log("[Invoice Recognize] Request received, has text:", !!text, "has image:", !!image);
+    console.log("[Invoice Recognize] Request received, has text:", !!text, "has image:", !!imageBase64);
 
     // 如果有图片，进行图像识别
-    if (image) {
+    if (imageBase64) {
       try {
-        const bytes = await image.arrayBuffer();
-        const buffer = Buffer.from(bytes);
-        const base64 = buffer.toString("base64");
-        
-        const result = await recognizeWithVision(base64, text || "");
+        const result = await recognizeWithVision(imageBase64, text);
         console.log("[Invoice Recognize] Vision result:", JSON.stringify(result));
         
         return NextResponse.json({
