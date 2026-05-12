@@ -62,11 +62,19 @@ export function ModelSelect({
 
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
-      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
-        setIsOpen(false);
-        setSearch("");
-        setExpandedGroup(null);
+      // 检查点击是否在容器或下拉面板内
+      const target = e.target as Node;
+      if (containerRef.current && containerRef.current.contains(target)) {
+        return; // 点击在容器内，不关闭
       }
+      // 检查是否点击了下拉面板（Portal 渲染到 body 下）
+      const dropdownPanel = document.querySelector('[data-model-select-dropdown]');
+      if (dropdownPanel && dropdownPanel.contains(target)) {
+        return; // 点击在下拉面板内，不关闭
+      }
+      setIsOpen(false);
+      setSearch("");
+      setExpandedGroup(null);
     };
     document.addEventListener("mousedown", handleClickOutside);
     return () => document.removeEventListener("mousedown", handleClickOutside);
@@ -104,6 +112,18 @@ export function ModelSelect({
 
   const handleGroupClick = (groupValue: string) => {
     setExpandedGroup(expandedGroup === groupValue ? null : groupValue);
+  };
+
+  // 处理键盘事件
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'Enter' && search.trim()) {
+      e.preventDefault();
+      handleSelect(search.trim());
+    } else if (e.key === 'Escape') {
+      setIsOpen(false);
+      setSearch("");
+      setExpandedGroup(null);
+    }
   };
 
   // 计算下拉面板位置
@@ -230,6 +250,7 @@ export function ModelSelect({
               setIsOpen(true);
               setExpandedGroup(null);
             }}
+            onKeyDown={handleKeyDown}
             onFocus={() => setIsOpen(true)}
             placeholder={value || placeholder}
             className="pl-8 h-10 text-sm"
@@ -247,7 +268,7 @@ export function ModelSelect({
       </div>
 
       {typeof window !== 'undefined' && isOpen && createPortal(
-        <div key={`dropdown-${normalizedOptions.length}`}>{dropdownContent}</div>, 
+        <div key={`dropdown-${normalizedOptions.length}`} data-model-select-dropdown="true">{dropdownContent}</div>, 
         document.body
       )}
     </div>
