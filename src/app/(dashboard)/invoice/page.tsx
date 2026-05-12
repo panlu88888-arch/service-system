@@ -446,7 +446,7 @@ export default function InvoicePage() {
                   <TableHead>平台</TableHead>
                   <TableHead>订单号</TableHead>
                   <TableHead>型号</TableHead>
-                  <TableHead>开票金额</TableHead>
+                  <TableHead className="w-28 text-right">开票金额</TableHead>
                   <TableHead>开票信息</TableHead>
                   <TableHead>邮箱号</TableHead>
                   <TableHead>开票日期</TableHead>
@@ -476,7 +476,7 @@ export default function InvoicePage() {
                       <TableCell>{order.platform}</TableCell>
                       <TableCell className="font-mono text-sm"><CopyableCell value={order.orderNo} /></TableCell>
                       <TableCell>{order.model}</TableCell>
-                      <TableCell className="text-right">¥{order.invoiceAmount}</TableCell>
+                      <TableCell className="w-28 text-right">¥{order.invoiceAmount}</TableCell>
                       <TableCell className="max-w-[150px] truncate">
                         <Tooltip>
                           <TooltipTrigger asChild>
