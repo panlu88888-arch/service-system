@@ -1,0 +1,520 @@
+"use client";
+
+import { useState, useEffect } from "react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Download, History, Mail, Save, Database, Clock, Bell } from "lucide-react";
+import { Switch } from "@/components/ui/switch";
+import { Label } from "@/components/ui/label";
+
+interface BackupHistory {
+  id: string;
+  fileName: string;
+  downloadUrl: string;
+  fileSize: number;
+  backupType: string;
+  createdAt: string;
+}
+
+export default function BackupSettingsPage() {
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [message, setMessage] = useState<{ type: "success" | "error"; text: string } | null>(null);
+  
+  // 备份配置
+  const [backupConfig, setBackupConfig] = useState({
+    enabled: false,
+    backupTime: "03:00",
+    retentionDays: 7,
+  });
+  const [scheduleInfo, setScheduleInfo] = useState<{
+    lastBackupTime?: string;
+    nextBackupTime?: string;
+  }>({});
+  
+  // 备份历史
+  const [backupHistory, setBackupHistory] = useState<BackupHistory[]>([]);
+  const [historyLoading, setHistoryLoading] = useState(false);
+  const [backupLoading, setBackupLoading] = useState(false);
+  
+  // 邮件配置
+  const [emailConfig, setEmailConfig] = useState({
+    enabled: false,
+    recipient: "",
+    smtpHost: "smtp.qq.com",
+    smtpPort: 465,
+    smtpUser: "",
+    smtpPass: "",
+  });
+  const [emailLoading, setEmailLoading] = useState(false);
+
+  useEffect(() => {
+    fetchBackupConfig();
+    fetchBackupHistory();
+    fetchEmailConfig();
+    setLoading(false);
+  }, []);
+
+  // 获取备份配置
+  const fetchBackupConfig = async () => {
+    try {
+      const res = await fetch("/api/backup/schedule");
+      const data = await res.json();
+      if (data.success && data.config) {
+        setBackupConfig({
+          enabled: data.config.enabled || false,
+          retentionDays: data.config.retentionDays || 7,
+          backupTime: data.config.backupTime || "03:00",
+        });
+        setScheduleInfo({
+          lastBackupTime: data.config.lastBackupTime,
+          nextBackupTime: data.config.nextBackupTime,
+        });
+      }
+    } catch (error) {
+      console.error("Failed to fetch backup config:", error);
+    }
+  };
+
+  // 获取备份历史
+  const fetchBackupHistory = async () => {
+    setHistoryLoading(true);
+    try {
+      const res = await fetch("/api/backup/history");
+      const data = await res.json();
+      if (data.success) {
+        setBackupHistory(data.history || []);
+      }
+    } catch (error) {
+      console.error("Failed to fetch backup history:", error);
+    } finally {
+      setHistoryLoading(false);
+    }
+  };
+
+  // 获取邮件配置
+  const fetchEmailConfig = async () => {
+    try {
+      const res = await fetch("/api/backup/email-config");
+      const data = await res.json();
+      if (data.success && data.config) {
+        setEmailConfig({
+          enabled: data.config.enabled || false,
+          recipient: data.config.recipient || "",
+          smtpHost: data.config.smtpHost || "smtp.qq.com",
+          smtpPort: data.config.smtpPort || 465,
+          smtpUser: data.config.smtpUser || "",
+          smtpPass: data.config.smtpPass || "",
+        });
+      }
+    } catch (error) {
+      console.error("Failed to fetch email config:", error);
+    }
+  };
+
+  // 保存备份配置
+  const handleSaveBackupConfig = async () => {
+    setSaving(true);
+    try {
+      const res = await fetch("/api/backup/schedule", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          enabled: backupConfig.enabled,
+          backupTime: backupConfig.backupTime,
+          retentionDays: backupConfig.retentionDays,
+        }),
+      });
+      const data = await res.json();
+      if (data.success) {
+        setMessage({ type: "success", text: "备份配置保存成功！" });
+        // 更新下次备份时间
+        if (data.config?.nextBackupTime) {
+          setScheduleInfo(prev => ({ ...prev, nextBackupTime: data.config.nextBackupTime }));
+        }
+      } else {
+        setMessage({ type: "error", text: data.error || "保存失败" });
+      }
+    } catch (error) {
+      setMessage({ type: "error", text: "保存失败，请重试" });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  // 手动备份
+  const handleManualBackup = async () => {
+    setBackupLoading(true);
+    try {
+      const res = await fetch("/api/backup", { method: "GET" });
+      const data = await res.json();
+      
+      if (data.downloadUrl) {
+        // 创建下载链接
+        const link = document.createElement("a");
+        link.href = data.downloadUrl;
+        link.download = `backup_${new Date().toISOString().slice(0, 10)}.xlsx`;
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        
+        const totalRecords = (data.stats?.salesStats || 0) + 
+          (data.stats?.afterSales || 0) + 
+          (data.stats?.returnOrders || 0) + 
+          (data.stats?.replaceOrders || 0) + 
+          (data.stats?.cashbackOrders || 0) + 
+          (data.stats?.invoiceOrders || 0);
+        
+        setMessage({ type: "success", text: `备份成功！共 ${totalRecords} 条记录已导出。` });
+        
+        // 刷新历史记录
+        fetchBackupHistory();
+      } else {
+        setMessage({ type: "error", text: "备份失败，请重试" });
+      }
+    } catch (error) {
+      console.error("Backup error:", error);
+      setMessage({ type: "error", text: "备份失败，请重试" });
+    } finally {
+      setBackupLoading(false);
+    }
+  };
+
+  // 测试邮件发送
+  const handleTestEmail = async () => {
+    setEmailLoading(true);
+    try {
+      const res = await fetch("/api/backup/email-config/test", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(emailConfig),
+      });
+      const data = await res.json();
+      if (data.success) {
+        setMessage({ type: "success", text: "测试邮件发送成功，请检查收件箱！" });
+      } else {
+        setMessage({ type: "error", text: data.error || "测试邮件发送失败" });
+      }
+    } catch (error) {
+      setMessage({ type: "error", text: "测试邮件发送失败" });
+    } finally {
+      setEmailLoading(false);
+    }
+  };
+
+  // 保存邮件配置
+  const handleSaveEmailConfig = async () => {
+    setSaving(true);
+    try {
+      const res = await fetch("/api/backup/email-config", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(emailConfig),
+      });
+      const data = await res.json();
+      if (data.success) {
+        setMessage({ type: "success", text: "邮件配置保存成功！" });
+      } else {
+        setMessage({ type: "error", text: data.error || "保存失败" });
+      }
+    } catch (error) {
+      setMessage({ type: "error", text: "保存失败，请重试" });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  // 格式化文件大小
+  const formatFileSize = (bytes: number) => {
+    if (bytes < 1024) return bytes + ' B';
+    if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+    return (bytes / (1024 * 1024)).toFixed(2) + ' MB';
+  };
+
+  if (loading) {
+    return (
+      <div className="h-full bg-gray-50 flex items-center justify-center">
+        <div className="text-gray-500">加载中...</div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="h-full bg-gray-50">
+      {/* Header */}
+      <div className="bg-blue-600 text-white px-5 py-4">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <Database className="w-6 h-6" />
+            <h1 className="text-lg font-medium">备份设置</h1>
+          </div>
+          <Button
+            onClick={handleManualBackup}
+            disabled={backupLoading}
+            className="bg-white text-blue-600 hover:bg-blue-50"
+          >
+            <Download className="w-4 h-4 mr-2" />
+            {backupLoading ? "备份中..." : "立即备份"}
+          </Button>
+        </div>
+      </div>
+
+      <div className="p-6 max-w-4xl mx-auto">
+        {message && (
+          <div className={`mb-4 p-4 rounded-lg ${message.type === "success" ? "bg-green-100 text-green-800" : "bg-red-100 text-red-800"}`}>
+            {message.text}
+          </div>
+        )}
+
+        <div className="space-y-6">
+          {/* 自动备份配置 */}
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2 text-base">
+                <Clock className="w-5 h-5" />
+                自动备份
+              </CardTitle>
+              <CardDescription>
+                配置定时自动备份所有订单数据到云端存储
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="font-medium">启用自动备份</p>
+                  <p className="text-sm text-gray-500">每天自动备份所有订单数据</p>
+                </div>
+                <Switch
+                  checked={backupConfig.enabled}
+                  onCheckedChange={(checked) => setBackupConfig((prev) => ({ ...prev, enabled: checked }))}
+                />
+              </div>
+
+              {backupConfig.enabled && (
+                <>
+                  <div>
+                    <label className="text-sm font-medium">备份时间</label>
+                    <Input
+                      type="time"
+                      value={backupConfig.backupTime}
+                      onChange={(e) => setBackupConfig((prev) => ({ ...prev, backupTime: e.target.value }))}
+                      className="mt-1"
+                    />
+                    <p className="text-xs text-gray-500 mt-1">建议选择业务低峰时段（如凌晨3:00）</p>
+                  </div>
+
+                  <div>
+                    <label className="text-sm font-medium">保留天数</label>
+                    <Input
+                      type="number"
+                      min="1"
+                      max="90"
+                      value={backupConfig.retentionDays}
+                      onChange={(e) => setBackupConfig((prev) => ({ ...prev, retentionDays: parseInt(e.target.value) || 7 }))}
+                      className="mt-1"
+                    />
+                    <p className="text-xs text-gray-500 mt-1">超过保留天数的备份将自动清理</p>
+                  </div>
+
+                  {scheduleInfo.nextBackupTime && (
+                    <div className="p-3 bg-blue-50 rounded-lg">
+                      <p className="text-sm text-blue-700">
+                        下次备份时间：{new Date(scheduleInfo.nextBackupTime).toLocaleString("zh-CN", { timeZone: "Asia/Shanghai" })}
+                      </p>
+                    </div>
+                  )}
+                </>
+              )}
+
+              {scheduleInfo.lastBackupTime && (
+                <div className="p-3 bg-gray-50 rounded-lg">
+                  <p className="text-sm text-gray-600">
+                    上次备份时间：{new Date(scheduleInfo.lastBackupTime).toLocaleString("zh-CN", { timeZone: "Asia/Shanghai" })}
+                  </p>
+                </div>
+              )}
+
+              <Button
+                onClick={handleSaveBackupConfig}
+                disabled={saving}
+                className="w-full"
+              >
+                <Save className="w-4 h-4 mr-2" />
+                {saving ? "保存中..." : "保存备份配置"}
+              </Button>
+            </CardContent>
+          </Card>
+
+          {/* 邮件通知配置 */}
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2 text-base">
+                <Bell className="w-5 h-5" />
+                邮件通知
+              </CardTitle>
+              <CardDescription>
+                备份完成后自动发送邮件通知
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="flex items-center justify-between">
+                <div>
+                  <div className="font-medium">启用邮件通知</div>
+                  <div className="text-sm text-gray-500">备份完成后自动发送邮件</div>
+                </div>
+                <Switch
+                  checked={emailConfig.enabled}
+                  onCheckedChange={(checked) => 
+                    setEmailConfig(prev => ({ ...prev, enabled: checked }))
+                  }
+                />
+              </div>
+              
+              {emailConfig.enabled && (
+                <>
+                  <div className="space-y-2">
+                    <Label htmlFor="email-recipient">收件邮箱</Label>
+                    <Input
+                      id="email-recipient"
+                      type="email"
+                      placeholder="your@email.com"
+                      value={emailConfig.recipient}
+                      onChange={(e) => 
+                        setEmailConfig(prev => ({ ...prev, recipient: e.target.value }))
+                      }
+                    />
+                  </div>
+                  
+                  <div className="space-y-2">
+                    <Label htmlFor="smtp-host">SMTP 服务器</Label>
+                    <Input
+                      id="smtp-host"
+                      placeholder="smtp.qq.com"
+                      value={emailConfig.smtpHost}
+                      onChange={(e) => 
+                        setEmailConfig(prev => ({ ...prev, smtpHost: e.target.value }))
+                      }
+                    />
+                    <p className="text-xs text-gray-500">QQ邮箱使用 smtp.qq.com，端口465</p>
+                  </div>
+                  
+                  <div className="grid grid-cols-2 gap-4">
+                    <div className="space-y-2">
+                      <Label htmlFor="smtp-user">发件邮箱</Label>
+                      <Input
+                        id="smtp-user"
+                        type="email"
+                        placeholder="sender@qq.com"
+                        value={emailConfig.smtpUser}
+                        onChange={(e) => 
+                          setEmailConfig(prev => ({ ...prev, smtpUser: e.target.value }))
+                        }
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="smtp-pass">授权码</Label>
+                      <Input
+                        id="smtp-pass"
+                        type="password"
+                        placeholder="QQ邮箱授权码"
+                        value={emailConfig.smtpPass}
+                        onChange={(e) => 
+                          setEmailConfig(prev => ({ ...prev, smtpPass: e.target.value }))
+                        }
+                      />
+                    </div>
+                  </div>
+                  
+                  <div className="flex gap-2">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={handleTestEmail}
+                      disabled={emailLoading || !emailConfig.recipient || !emailConfig.smtpUser}
+                    >
+                      <Mail className="w-4 h-4 mr-2" />
+                      {emailLoading ? "发送中..." : "发送测试邮件"}
+                    </Button>
+                  </div>
+                  
+                  <div className="p-3 bg-yellow-50 rounded-lg text-sm text-yellow-700">
+                    <strong>提示：</strong>QQ邮箱需要使用授权码，不是登录密码。
+                    获取方式：QQ邮箱 → 设置 → 账户 → 开启SMTP服务 → 获取授权码
+                  </div>
+                </>
+              )}
+              
+              <Button
+                onClick={handleSaveEmailConfig}
+                disabled={saving}
+                className="w-full"
+              >
+                <Save className="w-4 h-4 mr-2" />
+                {saving ? "保存中..." : "保存邮件配置"}
+              </Button>
+            </CardContent>
+          </Card>
+
+          {/* 备份历史记录 */}
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2 text-base">
+                <History className="w-5 h-5" />
+                备份历史
+              </CardTitle>
+              <CardDescription>
+                查看和下载历史备份文件
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              {historyLoading ? (
+                <div className="text-center py-4 text-gray-500">加载中...</div>
+              ) : backupHistory.length === 0 ? (
+                <div className="text-center py-8 text-gray-500">
+                  <Database className="w-12 h-12 mx-auto mb-2 text-gray-300" />
+                  <p>暂无备份记录</p>
+                  <p className="text-sm">点击上方"立即备份"按钮开始备份</p>
+                </div>
+              ) : (
+                <div className="space-y-2 max-h-[400px] overflow-y-auto">
+                  {backupHistory.map((record) => (
+                    <div
+                      key={record.id}
+                      className="flex items-center justify-between p-3 bg-gray-50 rounded-lg hover:bg-gray-100 transition-colors"
+                    >
+                      <div className="flex-1 min-w-0">
+                        <div className="font-medium truncate">{record.fileName}</div>
+                        <div className="text-sm text-gray-500 flex items-center gap-2 flex-wrap">
+                          <span>{new Date(record.createdAt).toLocaleString("zh-CN")}</span>
+                          <span>•</span>
+                          <span>{formatFileSize(record.fileSize)}</span>
+                          {record.backupType === "scheduled" && (
+                            <>
+                              <span>•</span>
+                              <span className="text-blue-600">自动备份</span>
+                            </>
+                          )}
+                        </div>
+                      </div>
+                      {record.downloadUrl && (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => window.open(record.downloadUrl, "_blank")}
+                        >
+                          <Download className="w-4 h-4 mr-1" />
+                          下载
+                        </Button>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </div>
+      </div>
+    </div>
+  );
+}

@@ -136,6 +136,7 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
       icon: "⚙️",
       children: [
         { href: "/settings", label: "基础配置", icon: "📝" },
+        { href: "/settings/backup", label: "备份设置", icon: "💾" },
         { href: "/settings/reasons", label: "售后原因", icon: "📋" },
         { href: "/settings/models", label: "产品型号", icon: "📱" },
         { href: "/settings/users", label: "账号", icon: "👤" },
