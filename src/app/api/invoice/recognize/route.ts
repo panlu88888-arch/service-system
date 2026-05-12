@@ -1,20 +1,26 @@
 import { NextRequest, NextResponse } from "next/server";
 import { LLMClient, Config, HeaderUtils, Message, ContentPart } from "coze-coding-dev-sdk";
 
-// 将URL或Data URL转换为base64 Data URL
-async function convertToBase64DataUrl(url: string): Promise<string> {
-  console.log("[Invoice] Converting URL to base64:", url.substring(0, 100));
+// 将URL或Data URL或base64字符串转换为base64 Data URL
+async function convertToBase64DataUrl(input: string): Promise<string> {
+  console.log("[Invoice] Converting to data URL, input starts with:", input.substring(0, 50));
   
-  // 如果已经是data URL，直接返回
-  if (url.startsWith("data:")) {
-    console.log("[Invoice] URL is already data URL");
-    return url;
+  // 如果已经是 data URL，直接返回
+  if (input.startsWith("data:")) {
+    console.log("[Invoice] Already a data URL");
+    return input;
   }
   
-  // 否则下载图片并转换为base64
+  // 如果是纯 base64 字符串（不含前缀），添加 JPEG 前缀
+  if (/^[A-Za-z0-9+/=]{20,}$/.test(input)) {
+    console.log("[Invoice] Detected raw base64 string, adding prefix");
+    return `data:image/jpeg;base64,${input}`;
+  }
+  
+  // 否则作为 URL 下载
   try {
     console.log("[Invoice] Fetching image from URL...");
-    const response = await fetch(url, {
+    const response = await fetch(input, {
       method: 'GET',
       headers: {
         'Accept': 'image/*',

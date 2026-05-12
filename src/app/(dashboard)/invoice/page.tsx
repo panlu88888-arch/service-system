@@ -169,16 +169,14 @@ export default function InvoicePage() {
     }
     setSmartInputLoading(true);
     try {
-      const formDataObj = new FormData();
-      if (smartInputImage) {
-        formDataObj.append("image", smartInputImage);
-      }
-      if (smartInputText.trim()) {
-        formDataObj.append("text", smartInputText.trim());
-      }
+      // 使用 JSON 格式传递数据，支持 base64 字符串
       const res = await fetch("/api/invoice/recognize", {
         method: "POST",
-        body: formDataObj,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          text: smartInputText.trim(),
+          image: smartInputImage // base64 字符串
+        }),
       });
       const data = await res.json();
       if (data.success && data.data) {
