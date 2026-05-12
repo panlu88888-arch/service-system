@@ -4,7 +4,7 @@ import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { Download, History, Mail, Save, Database, Clock, Bell, Plus, Trash2 } from "lucide-react";
+import { Download, History, Mail, Save, Database, Clock, Bell, Plus, Trash2, Upload } from "lucide-react";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
 
@@ -49,6 +49,10 @@ export default function BackupSettingsPage() {
   });
   const [newRecipient, setNewRecipient] = useState("");
   const [emailLoading, setEmailLoading] = useState(false);
+  
+  // 数据恢复
+  const [restoreFile, setRestoreFile] = useState<File | null>(null);
+  const [restoreLoading, setRestoreLoading] = useState(false);
 
   useEffect(() => {
     fetchBackupConfig();
@@ -181,6 +185,98 @@ export default function BackupSettingsPage() {
       setMessage({ type: "error", text: "备份失败，请重试" });
     } finally {
       setBackupLoading(false);
+    }
+  };
+
+  // 数据恢复
+  const handleRestore = async () => {
+    if (!restoreFile) {
+      setMessage({ type: "error", text: "请选择备份文件" });
+      return;
+    }
+    
+    setRestoreLoading(true);
+    setMessage(null);
+    
+    try {
+      const formData = new FormData();
+      formData.append("file", restoreFile);
+      
+      const res = await fetch("/api/backup/restore", {
+        method: "POST",
+        body: formData,
+      });
+      
+      const data = await res.json();
+      
+      if (data.success) {
+        const stats = data.stats || {};
+        const total = (stats.afterSales || 0) + 
+          (stats.returnOrders || 0) + 
+          (stats.replaceOrders || 0) + 
+          (stats.cashbackOrders || 0) + 
+          (stats.invoiceOrders || 0) +
+          (stats.salesStats || 0);
+        
+        setMessage({ 
+          type: "success", 
+          text: `恢复成功！共恢复 ${total} 条记录（售后:${stats.afterSales || 0}, 退货:${stats.returnOrders || 0}, 补发:${stats.replaceOrders || 0}, 返现:${stats.cashbackOrders || 0}, 发票:${stats.invoiceOrders || 0}, 销售:${stats.salesStats || 0}）` 
+        });
+        setRestoreFile(null);
+      } else {
+        setMessage({ type: "error", text: data.error || "恢复失败" });
+      }
+    } catch (error) {
+      console.error("Restore error:", error);
+      setMessage({ type: "error", text: "恢复失败，请重试" });
+    } finally {
+      setRestoreLoading(false);
+    }
+  };
+
+  // 从备份历史恢复
+  const handleRestoreFromUrl = async (downloadUrl: string, fileName: string) => {
+    if (!confirm(`确定要从 "${fileName}" 恢复数据吗？\n\n注意：这将覆盖当前所有数据！`)) {
+      return;
+    }
+    
+    setRestoreLoading(true);
+    setMessage(null);
+    
+    try {
+      const formData = new FormData();
+      formData.append("backupUrl", downloadUrl);
+      
+      const res = await fetch("/api/backup/restore", {
+        method: "POST",
+        body: formData,
+      });
+      
+      const data = await res.json();
+      
+      if (data.success) {
+        const stats = data.results || {};
+        const total = (stats.sales || 0) + 
+          (stats.afterSales || 0) + 
+          (stats.return || 0) + 
+          (stats.replace || 0) + 
+          (stats.cashback || 0) + 
+          (stats.invoice || 0);
+        
+        setMessage({ 
+          type: "success", 
+          text: `恢复成功！共恢复 ${total} 条记录（销售:${stats.sales || 0}, 售后:${stats.afterSales || 0}, 退货:${stats.return || 0}, 补发:${stats.replace || 0}, 返现:${stats.cashback || 0}, 发票:${stats.invoice || 0}）` 
+        });
+        // 刷新页面数据
+        window.location.reload();
+      } else {
+        setMessage({ type: "error", text: data.error || "恢复失败" });
+      }
+    } catch (error) {
+      console.error("Restore from URL error:", error);
+      setMessage({ type: "error", text: "恢复失败，请重试" });
+    } finally {
+      setRestoreLoading(false);
     }
   };
 
@@ -529,6 +625,53 @@ export default function BackupSettingsPage() {
             </CardContent>
           </Card>
 
+          {/* 数据恢复 */}
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2 text-base">
+                <Upload className="w-5 h-5" />
+                数据恢复
+              </CardTitle>
+              <CardDescription>
+                上传备份文件恢复所有订单数据
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="p-3 bg-yellow-50 rounded-lg text-sm text-yellow-700">
+                <strong>注意：</strong>恢复操作将覆盖当前所有数据，请谨慎操作！建议先备份当前数据。
+              </div>
+              
+              <div className="space-y-2">
+                <Label>选择备份文件</Label>
+                <Input
+                  type="file"
+                  accept=".xlsx,.xls"
+                  onChange={(e) => setRestoreFile(e.target.files?.[0] || null)}
+                  disabled={restoreLoading}
+                />
+                <p className="text-xs text-gray-500">仅支持 .xlsx 或 .xls 格式的备份文件</p>
+              </div>
+              
+              {restoreFile && (
+                <div className="p-3 bg-blue-50 rounded-lg">
+                  <p className="text-sm text-blue-700">
+                    已选择：{restoreFile.name} ({formatFileSize(restoreFile.size)})
+                  </p>
+                </div>
+              )}
+              
+              <Button
+                onClick={handleRestore}
+                disabled={!restoreFile || restoreLoading}
+                variant="destructive"
+                className="w-full"
+              >
+                <Upload className="w-4 h-4 mr-2" />
+                {restoreLoading ? "恢复中..." : "开始恢复数据"}
+              </Button>
+            </CardContent>
+          </Card>
+
           {/* 备份历史记录 */}
           <Card>
             <CardHeader>
@@ -571,14 +714,26 @@ export default function BackupSettingsPage() {
                         </div>
                       </div>
                       {record.downloadUrl && (
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          onClick={() => window.open(record.downloadUrl, "_blank")}
-                        >
-                          <Download className="w-4 h-4 mr-1" />
-                          下载
-                        </Button>
+                        <div className="flex gap-2">
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => window.open(record.downloadUrl, "_blank")}
+                          >
+                            <Download className="w-4 h-4 mr-1" />
+                            下载
+                          </Button>
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            className="text-orange-600 hover:text-orange-700 hover:bg-orange-50"
+                            onClick={() => handleRestoreFromUrl(record.downloadUrl, record.fileName)}
+                            disabled={restoreLoading}
+                          >
+                            <Upload className="w-4 h-4 mr-1" />
+                            恢复
+                          </Button>
+                        </div>
                       )}
                     </div>
                   ))}
