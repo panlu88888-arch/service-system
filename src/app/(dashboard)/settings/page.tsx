@@ -5,9 +5,10 @@ import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { Plus, Trash2, Save, Settings, ChevronRight, Download, History } from "lucide-react";
+import { Plus, Trash2, Save, Settings, ChevronRight, Download, History, Mail } from "lucide-react";
 import { toast } from "sonner";
 import { Switch } from "@/components/ui/switch";
+import { Label } from "@/components/ui/label";
 
 interface ModelItem {
   name: string;
@@ -62,11 +63,23 @@ export default function SettingsPage() {
   const [backupLoading, setBackupLoading] = useState(false);
   const [userRole, setUserRole] = useState<string>("");
   const isAdmin = userRole === "admin";
+  
+  // 邮件配置
+  const [emailConfig, setEmailConfig] = useState({
+    enabled: false,
+    recipient: "",
+    smtpHost: "smtp.qq.com",
+    smtpPort: 465,
+    smtpUser: "",
+    smtpPass: "",
+  });
+  const [emailLoading, setEmailLoading] = useState(false);
 
   useEffect(() => {
     fetchConfig();
     fetchBackupConfig();
     fetchBackupHistory();
+    fetchEmailConfig();
     // 获取用户角色
     const userData = localStorage.getItem("user");
     if (userData) {
@@ -119,6 +132,48 @@ export default function SettingsPage() {
       console.error("Failed to fetch backup history:", error);
     } finally {
       setHistoryLoading(false);
+    }
+  };
+
+  // 获取邮件配置
+  const fetchEmailConfig = async () => {
+    try {
+      const res = await fetch("/api/backup/email-config");
+      const data = await res.json();
+      if (data.success && data.config) {
+        setEmailConfig({
+          enabled: data.config.enabled || false,
+          recipient: data.config.recipient || "",
+          smtpHost: data.config.smtpHost || "smtp.qq.com",
+          smtpPort: data.config.smtpPort || 465,
+          smtpUser: data.config.smtpUser || "",
+          smtpPass: data.config.smtpPass || "",
+        });
+      }
+    } catch (error) {
+      console.error("Failed to fetch email config:", error);
+    }
+  };
+
+  // 测试邮件发送
+  const handleTestEmail = async () => {
+    setEmailLoading(true);
+    try {
+      const res = await fetch("/api/backup/email-config/test", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(emailConfig),
+      });
+      const data = await res.json();
+      if (data.success) {
+        setMessage({ type: "success", text: "测试邮件发送成功，请检查收件箱！" });
+      } else {
+        setMessage({ type: "error", text: data.error || "测试邮件发送失败" });
+      }
+    } catch (error) {
+      setMessage({ type: "error", text: "测试邮件发送失败" });
+    } finally {
+      setEmailLoading(false);
     }
   };
 
@@ -207,6 +262,28 @@ export default function SettingsPage() {
       if (data.success) {
         setMessage({ type: "success", text: "配置保存成功！" });
         setTimeout(() => window.location.reload(), 1000);
+      } else {
+        setMessage({ type: "error", text: data.error || "保存失败" });
+      }
+    } catch (error) {
+      setMessage({ type: "error", text: "保存失败，请重试" });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  // 保存邮件配置
+  const handleSaveEmailConfig = async () => {
+    try {
+      setSaving(true);
+      const res = await fetch("/api/backup/email-config", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(emailConfig),
+      });
+      const data = await res.json();
+      if (data.success) {
+        setMessage({ type: "success", text: "邮件配置保存成功！" });
       } else {
         setMessage({ type: "error", text: data.error || "保存失败" });
       }
@@ -473,6 +550,107 @@ export default function SettingsPage() {
               >
                 <Download className="w-4 h-4 mr-2" />
                 {backupLoading ? "备份中..." : "立即备份"}
+              </Button>
+            </CardContent>
+          </Card>
+
+          {/* 邮件通知配置 */}
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <Mail className="w-5 h-5" />
+                邮件通知配置
+              </CardTitle>
+              <CardDescription>
+                备份完成后自动发送邮件通知
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="flex items-center justify-between">
+                <div>
+                  <div className="font-medium">启用邮件通知</div>
+                  <div className="text-sm text-gray-500">备份完成后自动发送邮件</div>
+                </div>
+                <Switch
+                  checked={emailConfig.enabled}
+                  onCheckedChange={(checked) => 
+                    setEmailConfig(prev => ({ ...prev, enabled: checked }))
+                  }
+                />
+              </div>
+              
+              {emailConfig.enabled && (
+                <>
+                  <div className="space-y-2">
+                    <Label htmlFor="email-recipient">收件邮箱</Label>
+                    <Input
+                      id="email-recipient"
+                      type="email"
+                      placeholder="your@email.com"
+                      value={emailConfig.recipient}
+                      onChange={(e) => 
+                        setEmailConfig(prev => ({ ...prev, recipient: e.target.value }))
+                      }
+                    />
+                  </div>
+                  
+                  <div className="space-y-2">
+                    <Label htmlFor="smtp-host">SMTP 服务器</Label>
+                    <Input
+                      id="smtp-host"
+                      placeholder="smtp.qq.com"
+                      value={emailConfig.smtpHost}
+                      onChange={(e) => 
+                        setEmailConfig(prev => ({ ...prev, smtpHost: e.target.value }))
+                      }
+                    />
+                  </div>
+                  
+                  <div className="grid grid-cols-2 gap-4">
+                    <div className="space-y-2">
+                      <Label htmlFor="smtp-user">发件邮箱</Label>
+                      <Input
+                        id="smtp-user"
+                        type="email"
+                        placeholder="sender@qq.com"
+                        value={emailConfig.smtpUser}
+                        onChange={(e) => 
+                          setEmailConfig(prev => ({ ...prev, smtpUser: e.target.value }))
+                        }
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="smtp-pass">授权码/密码</Label>
+                      <Input
+                        id="smtp-pass"
+                        type="password"
+                        placeholder="授权码"
+                        value={emailConfig.smtpPass}
+                        onChange={(e) => 
+                          setEmailConfig(prev => ({ ...prev, smtpPass: e.target.value }))
+                        }
+                      />
+                    </div>
+                  </div>
+                  
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={handleTestEmail}
+                    disabled={emailLoading || !emailConfig.recipient || !emailConfig.smtpHost}
+                  >
+                    {emailLoading ? "发送中..." : "发送测试邮件"}
+                  </Button>
+                </>
+              )}
+              
+              <Button
+                onClick={handleSaveEmailConfig}
+                disabled={emailLoading}
+                className="w-full"
+              >
+                <Save className="w-4 h-4 mr-2" />
+                保存邮件配置
               </Button>
             </CardContent>
           </Card>

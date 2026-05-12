@@ -2,6 +2,7 @@ import cron from "node-cron";
 import ExcelJS from "exceljs";
 import { getSupabaseClient } from "@/storage/database/supabase-client";
 import { S3Storage } from "coze-coding-dev-sdk";
+import { sendBackupEmail, EmailConfig } from "./email-sender";
 
 export interface BackupConfig {
   enabled: boolean;
@@ -216,6 +217,48 @@ async function executeBackup(): Promise<void> {
     }
 
     console.log(`[Auto Backup] 备份完成! 文件: ${fileName}, 大小: ${(buffer.length / 1024).toFixed(2)}KB`);
+
+    // 发送邮件通知
+    try {
+      const { data: emailConfigData } = await supabase
+        .from("system_config")
+        .select("config_value")
+        .eq("config_name", "email_config")
+        .single();
+      
+      if (emailConfigData?.config_value) {
+        const emailConfig = typeof emailConfigData.config_value === 'string' 
+          ? JSON.parse(emailConfigData.config_value) 
+          : emailConfigData.config_value;
+        
+        if (emailConfig.enabled && emailConfig.recipient) {
+          await sendBackupEmail({
+            smtpHost: emailConfig.smtpHost,
+            smtpPort: emailConfig.smtpPort,
+            smtpUser: emailConfig.smtpUser,
+            smtpPassword: emailConfig.smtpPass,
+            fromEmail: emailConfig.smtpUser,
+            toEmail: emailConfig.recipient,
+          }, {
+            fileName,
+            fileSize: buffer.length,
+            backupTime: backupTime.toISOString(),
+            stats: {
+              salesStats: salesStats.length,
+              afterSales: afterSales.length,
+              returnOrders: returnOrders.length,
+              replaceOrders: replaceOrders.length,
+              cashbackOrders: cashbackOrders.length,
+              invoiceOrders: invoiceOrders.length,
+            },
+          });
+          console.log(`[Auto Backup] 邮件通知已发送至: ${emailConfig.recipient}`);
+        }
+      }
+    } catch (emailError) {
+      console.error("[Auto Backup] 发送邮件通知失败:", emailError);
+      // 邮件发送失败不影响备份结果
+    }
   } catch (error) {
     console.error("[Auto Backup] 备份失败:", error);
     throw error;
