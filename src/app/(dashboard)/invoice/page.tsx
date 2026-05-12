@@ -84,6 +84,9 @@ export default function InvoicePage() {
     customerServiceNote: "",
   });
 
+  // Dialog 显示状态
+  const [isDialogOpen, setIsDialogOpen] = useState(false);
+
   // 重置表单
   const resetForm = () => {
     setFormData({
@@ -162,6 +165,7 @@ export default function InvoicePage() {
       if (data.success) {
         resetForm();
         setEditOrder(null);
+        setIsDialogOpen(false);
         fetchOrders();
       } else {
         alert(data.error || "操作失败");
@@ -186,6 +190,7 @@ export default function InvoicePage() {
       customerServiceNote: order.customerServiceNote || "",
     });
     setEditOrder(order);
+    setIsDialogOpen(true);
   };
 
   const handleDelete = async (id: string) => {
@@ -306,6 +311,7 @@ export default function InvoicePage() {
                 onClick={() => {
                   resetForm();
                   setEditOrder(null);
+                  setIsDialogOpen(true);
                 }}
               >
                 <Plus className="w-4 h-4 mr-1" />
@@ -560,7 +566,7 @@ export default function InvoicePage() {
         </div>
 
         {/* Add/Edit Dialog */}
-        {(editOrder || formData.date || formData.orderNo) && (
+        {isDialogOpen && (
           <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
             <div className="bg-white rounded-lg shadow-xl w-full max-w-2xl max-h-[90vh] overflow-y-auto">
               {/* Dialog Header */}
@@ -570,6 +576,7 @@ export default function InvoicePage() {
                   onClick={() => {
                     resetForm();
                     setEditOrder(null);
+                    setIsDialogOpen(false);
                   }}
                   className="p-1 hover:bg-gray-100 rounded"
                 >
@@ -728,6 +735,7 @@ export default function InvoicePage() {
                   onClick={() => {
                     resetForm();
                     setEditOrder(null);
+                    setIsDialogOpen(false);
                   }}
                 >
                   取消
