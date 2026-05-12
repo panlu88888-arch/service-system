@@ -48,21 +48,30 @@ export async function POST(request: NextRequest) {
       });
     }
 
-    // 构建提示词
-    const prompt = `请从以下发票信息中提取以下字段，并以JSON格式返回：
-{
-  "date": "登记日期，格式YYYY-MM-DD",
-  "platform": "购货平台（如天猫、京东、抖音等）",
-  "orderNo": "订单号",
-  "model": "产品型号",
-  "invoiceAmount": "开票金额（数字）",
-  "invoiceInfo": "开票信息（公司名称、税号等）",
-  "email": "邮箱号",
-  "invoiceDate": "开票日期，格式YYYY-MM-DD",
-  "customerServiceNote": "客服备注（如有）"
-}
+    // 构建提示词 - 针对电商开票申请列表优化
+    const prompt = `你是一个发票信息提取助手。请从提供的订单截图或文本中提取发票相关信息。
 
-请只返回JSON，不要包含其他文字。如果某个字段无法识别，请返回空字符串。注意：只识别发票相关的信息，不要编造数据。`;
+重点关注以下字段（请严格按照图片或文本中实际存在的信息提取，不要编造）：
+
+1. date (登记日期): 从订单申请日期列提取，格式YYYY-MM-DD
+2. platform (平台): 从订单来源提取，如天猫、京东、抖音等
+3. orderNo (订单号): 提取订单编号，可能是数字或TB开头等格式
+4. model (型号): 产品型号，如双键盘、耳机等
+5. invoiceAmount (开票金额): 只取数字，如499、1999等
+6. invoiceInfo (开票信息): 公司名称和税号
+7. email (邮箱): 接收发票的邮箱
+8. invoiceDate (开票日期): 开票日期，格式YYYY-MM-DD
+9. customerServiceNote (客服备注): 其他备注信息
+
+重要规则：
+- 必须严格按照图片或文本中实际存在的信息提取
+- 如果某个字段在图片或文本中找不到，填入空字符串 ""
+- 金额只要数字，不要元、¥等符号
+- 只返回标准JSON格式，不要包含任何其他文字说明
+- JSON的key必须使用英文
+
+返回格式：
+{"date":"","platform":"","orderNo":"","model":"","invoiceAmount":"","invoiceInfo":"","email":"","invoiceDate":"","customerServiceNote":""}`;
 
     // 构建消息内容
     let messages: any[] = [];
