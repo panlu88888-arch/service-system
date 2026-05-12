@@ -111,8 +111,8 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
     );
   }
 
-  // 系统设置菜单（仅管理员可见）
-  const systemMenu: NavItem[] = user?.role?.name === "admin" ? [
+  // 系统设置菜单（管理员和经理可见）
+  const systemMenu: NavItem[] = (user?.role?.name === "admin" || user?.role?.name === "manager") ? [
     { 
       href: "/settings", 
       label: "系统设置", 
