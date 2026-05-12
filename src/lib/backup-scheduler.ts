@@ -223,7 +223,7 @@ async function executeBackup(): Promise<void> {
       const { data: emailConfigData } = await supabase
         .from("system_config")
         .select("config_value")
-        .eq("config_name", "email_config")
+        .eq("config_key", "email_config")
         .single();
       
       if (emailConfigData?.config_value) {
@@ -328,5 +328,35 @@ export async function triggerManualBackup(): Promise<{ success: boolean; url?: s
     return { success: true };
   } catch (error) {
     return { success: false, error: String(error) };
+  }
+}
+
+// 初始化定时备份（应用启动时调用）
+export async function initScheduledBackup(): Promise<void> {
+  try {
+    const supabase = getSupabaseClient();
+    
+    // 从数据库读取备份配置
+    const { data, error } = await supabase
+      .from("system_config")
+      .select("config_value")
+      .eq("config_key", "backup_config")
+      .single();
+
+    if (error && error.code !== "PGRST116") {
+      console.error("[Auto Backup] 初始化失败，读取配置出错:", error);
+      return;
+    }
+
+    const config = data?.config_value as BackupConfig | null;
+    
+    if (config && config.enabled) {
+      console.log("[Auto Backup] 从数据库加载配置，启动定时备份...");
+      startScheduledBackup(config);
+    } else {
+      console.log("[Auto Backup] 定时备份未启用");
+    }
+  } catch (error) {
+    console.error("[Auto Backup] 初始化失败:", error);
   }
 }
