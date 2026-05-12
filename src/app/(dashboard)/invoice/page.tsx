@@ -29,6 +29,7 @@ import {
   Loader2,
   X,
   Sparkles,
+  Download,
 } from "lucide-react";
 import { useConfig } from "@/contexts/config-context";
 
@@ -352,6 +353,34 @@ export default function InvoicePage() {
     }
   };
 
+  // 导出汇总
+  const handleExport = async () => {
+    setLoading(true);
+    try {
+      const params = new URLSearchParams();
+      if (searchInput) params.append("search", searchInput);
+      if (filters.platform) params.append("platform", filters.platform);
+      if (filters.startDate) params.append("startDate", filters.startDate);
+      if (filters.endDate) params.append("endDate", filters.endDate);
+
+      const res = await fetch(`/api/invoice/export?${params}`);
+      const blob = await res.blob();
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `发票订单汇总_${new Date().toISOString().split('T')[0].replace(/-/g, '')}.xlsx`;
+      document.body.appendChild(a);
+      a.click();
+      window.URL.revokeObjectURL(url);
+      document.body.removeChild(a);
+    } catch (error) {
+      console.error("Export failed:", error);
+      alert("导出失败，请重试");
+    } finally {
+      setLoading(false);
+    }
+  };
+
   const handleSelectAll = () => {
     if (selectedRows.size === paginatedOrders.length) {
       setSelectedRows(new Set());
@@ -397,6 +426,15 @@ export default function InvoicePage() {
               >
                 <Plus className="w-4 h-4 mr-1" />
                 新增订单
+              </Button>
+              <Button
+                variant="outline"
+                className="bg-white/20 border-white/30 text-white hover:bg-white/30"
+                onClick={handleExport}
+                disabled={loading}
+              >
+                <Download className="w-4 h-4 mr-1" />
+                导出汇总
               </Button>
             </div>
           </div>
