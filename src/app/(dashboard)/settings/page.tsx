@@ -4,8 +4,8 @@ import { useState, useEffect } from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Plus, Trash2, Save, Settings, ChevronRight, Download } from "lucide-react";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Plus, Trash2, Save, Settings, ChevronRight, Download, History } from "lucide-react";
 import { toast } from "sonner";
 import { Switch } from "@/components/ui/switch";
 
@@ -17,6 +17,15 @@ interface ModelItem {
 interface ReasonItem {
   name: string;
   children: string[];
+}
+
+interface BackupHistory {
+  id: string;
+  fileName: string;
+  downloadUrl: string;
+  fileSize: number;
+  backupType: string;
+  createdAt: string;
 }
 
 interface ConfigData {
@@ -48,6 +57,8 @@ export default function SettingsPage() {
     lastBackupTime?: string;
     nextBackupTime?: string;
   }>({});
+  const [backupHistory, setBackupHistory] = useState<BackupHistory[]>([]);
+  const [historyLoading, setHistoryLoading] = useState(false);
   const [backupLoading, setBackupLoading] = useState(false);
   const [userRole, setUserRole] = useState<string>("");
   const isAdmin = userRole === "admin";
@@ -55,6 +66,7 @@ export default function SettingsPage() {
   useEffect(() => {
     fetchConfig();
     fetchBackupConfig();
+    fetchBackupHistory();
     // 获取用户角色
     const userData = localStorage.getItem("user");
     if (userData) {
@@ -92,6 +104,29 @@ export default function SettingsPage() {
     } catch (error) {
       console.error("Failed to fetch backup config:", error);
     }
+  };
+
+  // 获取备份历史
+  const fetchBackupHistory = async () => {
+    setHistoryLoading(true);
+    try {
+      const res = await fetch("/api/backup/history");
+      const data = await res.json();
+      if (data.success) {
+        setBackupHistory(data.history || []);
+      }
+    } catch (error) {
+      console.error("Failed to fetch backup history:", error);
+    } finally {
+      setHistoryLoading(false);
+    }
+  };
+
+  // 格式化文件大小
+  const formatFileSize = (bytes: number) => {
+    if (bytes < 1024) return bytes + ' B';
+    if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+    return (bytes / (1024 * 1024)).toFixed(2) + ' MB';
   };
 
   // 手动备份
@@ -438,6 +473,68 @@ export default function SettingsPage() {
               >
                 <Download className="w-4 h-4 mr-2" />
                 {backupLoading ? "备份中..." : "立即备份"}
+              </Button>
+            </CardContent>
+          </Card>
+
+          {/* 备份历史记录 */}
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <History className="w-5 h-5" />
+                备份历史记录
+              </CardTitle>
+              <CardDescription>
+                查看和下载历史备份文件
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              {historyLoading ? (
+                <div className="text-center py-4 text-gray-500">加载中...</div>
+              ) : backupHistory.length === 0 ? (
+                <div className="text-center py-4 text-gray-500">暂无备份记录</div>
+              ) : (
+                <div className="space-y-2 max-h-[400px] overflow-y-auto">
+                  {backupHistory.map((record) => (
+                    <div
+                      key={record.id}
+                      className="flex items-center justify-between p-3 bg-gray-50 rounded-lg hover:bg-gray-100 transition-colors"
+                    >
+                      <div className="flex-1 min-w-0">
+                        <div className="font-medium truncate">{record.fileName}</div>
+                        <div className="text-sm text-gray-500 flex items-center gap-2">
+                          <span>{new Date(record.createdAt).toLocaleString("zh-CN")}</span>
+                          <span>•</span>
+                          <span>{formatFileSize(record.fileSize)}</span>
+                          {record.backupType === "auto" && (
+                            <>
+                              <span>•</span>
+                              <span className="text-blue-600">自动备份</span>
+                            </>
+                          )}
+                        </div>
+                      </div>
+                      {record.downloadUrl && (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => window.open(record.downloadUrl, "_blank")}
+                        >
+                          <Download className="w-4 h-4 mr-1" />
+                          下载
+                        </Button>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+              <Button
+                variant="outline"
+                onClick={fetchBackupHistory}
+                disabled={historyLoading}
+                className="w-full mt-4"
+              >
+                刷新记录
               </Button>
             </CardContent>
           </Card>

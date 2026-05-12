@@ -1,46 +1,98 @@
-import { NextRequest, NextResponse } from "next/server";
+import { NextResponse } from "next/server";
 import { getSupabaseClient } from "@/storage/database/supabase-client";
-import { S3Storage } from "coze-coding-dev-sdk";
 
-const storage = new S3Storage({
-  endpointUrl: process.env.COZE_BUCKET_ENDPOINT_URL,
-  bucketName: process.env.COZE_BUCKET_NAME,
-});
-
-// 获取备份历史
-export async function GET(request: NextRequest) {
-  const supabase = getSupabaseClient();
-
-  if (!supabase) {
-    return NextResponse.json({ error: "Database not initialized" }, { status: 500 });
-  }
-
+// 获取备份历史记录
+export async function GET() {
   try {
-    // 从Supabase获取备份历史
-    const { data: history, error } = await supabase
+    const supabase = getSupabaseClient();
+
+    const { data, error } = await supabase
       .from("backup_history")
       .select("*")
       .order("created_at", { ascending: false })
-      .limit(30);
+      .limit(50);
 
     if (error) {
-      console.error("[Backup History] Query error:", error);
-      // 如果表不存在，返回空数组
-      return NextResponse.json({ 
-        success: true, 
-        history: [] 
-      });
+      console.error("获取备份历史失败:", error);
+      return NextResponse.json(
+        { success: false, error: "获取备份历史失败" },
+        { status: 500 }
+      );
     }
 
-    return NextResponse.json({ 
-      success: true, 
-      history: history || [] 
-    });
+    // 格式化数据
+    const history = (data || []).map((record) => ({
+      id: record.id,
+      fileName: record.file_name,
+      filePath: record.file_path,
+      downloadUrl: record.download_url,
+      fileSize: record.file_size,
+      backupType: record.backup_type,
+      createdAt: record.created_at,
+    }));
+
+    return NextResponse.json({ success: true, data: history });
   } catch (error) {
-    console.error("[Backup History] Error:", error);
-    return NextResponse.json({ 
-      success: true, 
-      history: [] 
-    });
+    console.error("获取备份历史失败:", error);
+    return NextResponse.json(
+      { success: false, error: "获取备份历史失败" },
+      { status: 500 }
+    );
+  }
+}
+
+// 删除备份记录
+export async function DELETE(request: Request) {
+  try {
+    const { searchParams } = new URL(request.url);
+    const id = searchParams.get("id");
+
+    if (!id) {
+      return NextResponse.json(
+        { success: false, error: "缺少备份ID" },
+        { status: 400 }
+      );
+    }
+
+    const supabase = getSupabaseClient();
+
+    // 获取备份记录
+    const { data: backup, error: fetchError } = await supabase
+      .from("backup_history")
+      .select("*")
+      .eq("id", id)
+      .single();
+
+    if (fetchError || !backup) {
+      return NextResponse.json(
+        { success: false, error: "备份记录不存在" },
+        { status: 404 }
+      );
+    }
+
+    // 删除文件（如果需要的话，可以调用 S3 删除 API）
+    // 目前只删除数据库记录
+
+    // 删除数据库记录
+    const { error: deleteError } = await supabase
+      .from("backup_history")
+      .delete()
+      .eq("id", id);
+
+    if (deleteError) {
+      console.error("删除备份记录失败:", deleteError);
+      return NextResponse.json(
+        { success: false, error: "删除备份记录失败" },
+        { status: 500 }
+      );
+    }
+
+    return NextResponse.json({ success: true, message: "删除成功" });
+  } catch (error) {
+    console.error("删除备份记录失败:", error);
+    return NextResponse.json(
+      { success: false, error: "删除备份记录失败" },
+      { status: 500 }
+    );
   }
 }
