@@ -69,9 +69,14 @@ export default function InvoicePage() {
   const [batchDeleting, setBatchDeleting] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [recognizing, setRecognizing] = useState(false);
-  const [imagePreview, setImagePreview] = useState<string | null>(null);
-  const [recognizeText, setRecognizeText] = useState("");
-  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [smartInputText, setSmartInputText] = useState("");
+  const [smartInputImage, setSmartInputImage] = useState("");
+  const [smartInputLoading, setSmartInputLoading] = useState(false);
+  const [smartInputOpen, setSmartInputOpen] = useState(true);
+  const [smartInputLocalImage, setSmartInputLocalImage] = useState("");
+  const smartInputFileRef = useRef<HTMLInputElement>(null);
+  const smartInputPasteRef = useRef<HTMLTextAreaElement>(null);
+  const [smartInputDragging, setSmartInputDragging] = useState(false);
 
   // 表单状态
   const [formData, setFormData] = useState({
@@ -102,8 +107,101 @@ export default function InvoicePage() {
       invoiceDate: "",
       customerServiceNote: "",
     });
-    setImagePreview(null);
-    setRecognizeText("");
+    setSmartInputText("");
+    setSmartInputImage("");
+    setSmartInputLocalImage("");
+  };
+
+  // 智能输入处理
+  const handleSmartInputImageFile = async (file: File) => {
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      const base64 = e.target?.result as string;
+      setSmartInputLocalImage(base64);
+      setSmartInputImage(base64);
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleSmartInputDragOver = (e: React.DragEvent) => {
+    e.preventDefault();
+    setSmartInputDragging(true);
+  };
+
+  const handleSmartInputDragLeave = (e: React.DragEvent) => {
+    e.preventDefault();
+    setSmartInputDragging(false);
+  };
+
+  const handleSmartInputDrop = async (e: React.DragEvent) => {
+    e.preventDefault();
+    setSmartInputDragging(false);
+    const file = e.dataTransfer.files[0];
+    if (file && file.type.startsWith("image/")) {
+      await handleSmartInputImageFile(file);
+    }
+  };
+
+  // 监听粘贴事件
+  useEffect(() => {
+    const handlePaste = async (e: ClipboardEvent) => {
+      if (!isDialogOpen) return;
+      const items = e.clipboardData?.items;
+      if (!items) return;
+      for (const item of items) {
+        if (item.type.startsWith("image/")) {
+          const file = item.getAsFile();
+          if (file) {
+            await handleSmartInputImageFile(file);
+          }
+          break;
+        }
+      }
+    };
+    document.addEventListener("paste", handlePaste);
+    return () => document.removeEventListener("paste", handlePaste);
+  }, [isDialogOpen]);
+
+  const handleSmartInput = async () => {
+    if (!smartInputText.trim() && !smartInputImage) {
+      alert("请输入订单信息或上传订单图片");
+      return;
+    }
+    setSmartInputLoading(true);
+    try {
+      const formDataObj = new FormData();
+      if (smartInputImage) {
+        formDataObj.append("image", smartInputImage);
+      }
+      if (smartInputText.trim()) {
+        formDataObj.append("text", smartInputText.trim());
+      }
+      const res = await fetch("/api/invoice/recognize", {
+        method: "POST",
+        body: formDataObj,
+      });
+      const data = await res.json();
+      if (data.success && data.data) {
+        setFormData((prev) => ({
+          ...prev,
+          date: data.data.date || prev.date,
+          platform: data.data.platform || prev.platform,
+          orderNo: data.data.orderNo || prev.orderNo,
+          model: data.data.model || prev.model,
+          invoiceAmount: data.data.invoiceAmount || prev.invoiceAmount,
+          invoiceInfo: data.data.invoiceInfo || prev.invoiceInfo,
+          email: data.data.email || prev.email,
+          invoiceDate: data.data.invoiceDate || prev.invoiceDate,
+        }));
+        alert("识别成功");
+      } else {
+        alert(data.error || "识别失败");
+      }
+    } catch {
+      alert("识别请求失败");
+    } finally {
+      setSmartInputLoading(false);
+    }
   };
 
   // 数据库字段映射到前端字段
@@ -244,136 +342,6 @@ export default function InvoicePage() {
       newSet.add(id);
     }
     setSelectedRows(newSet);
-  };
-
-  // 智能录入：处理图片选择
-  const handleImageSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-
-    // 转换为 base64
-    const reader = new FileReader();
-    reader.onload = async (event) => {
-      const base64 = event.target?.result as string;
-      setImagePreview(base64);
-      setRecognizing(true);
-
-      try {
-        const formData = new FormData();
-        formData.append("image", base64);
-        // 如果有文本内容也一起发送
-        if (recognizeText.trim()) {
-          formData.append("text", recognizeText.trim());
-        }
-
-        const res = await fetch("/api/invoice/recognize", {
-          method: "POST",
-          body: formData,
-        });
-
-        const data = await res.json();
-
-        if (data.success && data.data) {
-          setFormData((prev) => ({
-            ...prev,
-            ...data.data,
-            date: data.data.date || prev.date,
-            invoiceDate: data.data.invoiceDate || prev.invoiceDate,
-          }));
-        } else {
-          alert(data.error || "发票识别失败，请手动输入");
-        }
-      } catch (error) {
-        alert("发票识别失败，请手动输入");
-      } finally {
-        setRecognizing(false);
-      }
-    };
-    reader.readAsDataURL(file);
-
-    if (fileInputRef.current) {
-      fileInputRef.current.value = "";
-    }
-  };
-
-  // 智能录入：通过文本识别
-  const handleTextRecognize = async () => {
-    if (!recognizeText.trim()) {
-      alert("请输入发票信息文本");
-      return;
-    }
-
-    setRecognizing(true);
-
-    try {
-      const res = await fetch("/api/invoice/recognize", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ text: recognizeText.trim() }),
-      });
-
-      const data = await res.json();
-
-      if (data.success && data.data) {
-        setFormData((prev) => ({
-          ...prev,
-          ...data.data,
-          date: data.data.date || prev.date,
-          invoiceDate: data.data.invoiceDate || prev.invoiceDate,
-        }));
-      } else {
-        alert(data.error || "发票识别失败，请手动输入");
-      }
-    } catch (error) {
-      alert("发票识别失败，请手动输入");
-    } finally {
-      setRecognizing(false);
-    }
-  };
-
-  // 智能录入：图片和文本同时识别
-  const handleRecognize = async () => {
-    if (!imagePreview && !recognizeText.trim()) {
-      alert("请上传发票图片或输入发票信息文本");
-      return;
-    }
-
-    if (!imagePreview) {
-      await handleTextRecognize();
-      return;
-    }
-
-    setRecognizing(true);
-
-    try {
-      const formData = new FormData();
-      formData.append("image", imagePreview);
-      if (recognizeText.trim()) {
-        formData.append("text", recognizeText.trim());
-      }
-
-      const res = await fetch("/api/invoice/recognize", {
-        method: "POST",
-        body: formData,
-      });
-
-      const data = await res.json();
-
-      if (data.success && data.data) {
-        setFormData((prev) => ({
-          ...prev,
-          ...data.data,
-          date: data.data.date || prev.date,
-          invoiceDate: data.data.invoiceDate || prev.invoiceDate,
-        }));
-      } else {
-        alert(data.error || "发票识别失败，请手动输入");
-      }
-    } catch (error) {
-      alert("发票识别失败，请手动输入");
-    } finally {
-      setRecognizing(false);
-    }
   };
 
   const paginatedOrders = orders.slice((currentPage - 1) * pageSize, currentPage * pageSize);
@@ -675,83 +643,109 @@ export default function InvoicePage() {
               <div className="p-6 space-y-4">
                 {/* 智能录入 */}
                 <div className="border border-gray-200 rounded-lg p-4 bg-gray-50">
-                  <div className="flex items-center justify-between mb-3">
+                  <div 
+                    className="flex items-center justify-between mb-3 cursor-pointer"
+                    onClick={() => setSmartInputOpen(!smartInputOpen)}
+                  >
                     <div className="flex items-center gap-2 text-gray-700">
                       <Sparkles className="w-5 h-5 text-blue-500" />
                       <span className="font-medium">智能识别</span>
                     </div>
-                    <button
-                      onClick={handleRecognize}
-                      disabled={recognizing || (!imagePreview && !recognizeText.trim())}
-                      className="px-4 py-1.5 bg-blue-500 text-white rounded hover:bg-blue-600 disabled:bg-gray-300 disabled:cursor-not-allowed text-sm flex items-center gap-1"
-                    >
-                      {recognizing ? (
-                        <>
-                          <Loader2 className="w-4 h-4 animate-spin" />
-                          识别中...
-                        </>
-                      ) : (
-                        <>
-                          <Sparkles className="w-4 h-4" />
-                          开始识别
-                        </>
-                      )}
-                    </button>
+                    <div className="flex items-center gap-2">
+                      <button
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleSmartInput();
+                        }}
+                        disabled={smartInputLoading || (!smartInputText.trim() && !smartInputImage)}
+                        className="px-4 py-1.5 bg-blue-500 text-white rounded hover:bg-blue-600 disabled:bg-gray-300 disabled:cursor-not-allowed text-sm flex items-center gap-1 mr-4"
+                      >
+                        {smartInputLoading ? (
+                          <>
+                            <Loader2 className="w-4 h-4 animate-spin" />
+                            识别中...
+                          </>
+                        ) : (
+                          <>
+                            <Sparkles className="w-4 h-4" />
+                            开始识别
+                          </>
+                        )}
+                      </button>
+                      <span className="text-gray-400 text-sm">
+                        {smartInputOpen ? "收起" : "展开"}
+                      </span>
+                    </div>
                   </div>
                   
-                  <div className="grid grid-cols-2 gap-4">
-                    {/* 图片上传区域 */}
-                    <div>
-                      <input
-                        type="file"
-                        ref={fileInputRef}
-                        accept="image/*"
-                        onChange={handleImageSelect}
-                        className="hidden"
+                  {smartInputOpen && (
+                    <div className="space-y-3">
+                      {/* 文本输入 */}
+                      <textarea
+                        ref={smartInputPasteRef}
+                        value={smartInputText}
+                        onChange={(e) => setSmartInputText(e.target.value)}
+                        placeholder="粘贴订单文本信息"
+                        className="w-full border border-gray-300 rounded p-2 text-sm resize-none h-16"
+                        disabled={smartInputLoading}
                       />
-                      <div 
-                        onClick={() => !recognizing && fileInputRef.current?.click()}
-                        className={`border-2 border-dashed rounded-lg p-4 text-center cursor-pointer transition-colors ${
-                          imagePreview ? "border-blue-300 bg-white" : "border-gray-300 hover:border-blue-400"
+                      
+                      {/* 图片URL输入 */}
+                      <input
+                        type="text"
+                        value=""
+                        onChange={(e) => {
+                          const url = e.target.value;
+                          if (url) {
+                            setSmartInputImage(url);
+                            setSmartInputLocalImage(url);
+                          }
+                        }}
+                        placeholder="或输入图片URL"
+                        className="w-full border border-gray-300 rounded p-2 text-sm"
+                        disabled={smartInputLoading}
+                      />
+                      
+                      {/* 拖拽上传区域 */}
+                      <div
+                        onDragOver={handleSmartInputDragOver}
+                        onDragLeave={handleSmartInputDragLeave}
+                        onDrop={handleSmartInputDrop}
+                        onClick={() => smartInputFileRef.current?.click()}
+                        className={`border-2 border-dashed rounded-lg p-4 text-center transition-colors cursor-pointer ${
+                          smartInputDragging ? "border-blue-500 bg-blue-50" : "border-gray-300 hover:border-blue-400"
                         }`}
                       >
-                        {imagePreview ? (
+                        <input
+                          type="file"
+                          accept="image/*"
+                          ref={smartInputFileRef}
+                          className="hidden"
+                          onChange={async (e) => {
+                            const file = e.target.files?.[0];
+                            if (file) await handleSmartInputImageFile(file);
+                            e.target.value = "";
+                          }}
+                        />
+                        {smartInputLocalImage ? (
                           <div className="relative inline-block">
-                            <img src={imagePreview} alt="预览" className="max-h-24 rounded" />
-                            {recognizing && (
-                              <div className="absolute inset-0 bg-black/50 rounded flex items-center justify-center">
-                                <Loader2 className="w-6 h-6 text-white animate-spin" />
-                              </div>
-                            )}
+                            <img src={smartInputLocalImage} alt="Preview" className="max-h-32 mx-auto rounded" />
+                            <button
+                              onClick={(e) => { e.stopPropagation(); setSmartInputLocalImage(""); setSmartInputImage(""); }}
+                              className="absolute -top-2 -right-2 bg-red-500 text-white rounded-full p-1"
+                            >
+                              <X className="w-4 h-4" />
+                            </button>
                           </div>
                         ) : (
                           <div className="flex flex-col items-center gap-1 text-gray-500">
                             <ImageIcon className="w-8 h-8" />
-                            <span className="text-sm">上传发票图片</span>
+                            <span className="text-sm">点击上传 / 拖拽上传 / Ctrl+V 粘贴图片</span>
                           </div>
                         )}
                       </div>
-                      {imagePreview && !recognizing && (
-                        <button
-                          onClick={() => setImagePreview(null)}
-                          className="block mt-2 text-xs text-red-600 hover:text-red-700 mx-auto"
-                        >
-                          清除图片
-                        </button>
-                      )}
                     </div>
-                    
-                    {/* 文本输入区域 */}
-                    <div>
-                      <textarea
-                        value={recognizeText}
-                        onChange={(e) => setRecognizeText(e.target.value)}
-                        placeholder="或直接粘贴发票信息文本"
-                        className="w-full h-full min-h-[80px] border border-gray-300 rounded p-2 text-sm resize-none"
-                        disabled={recognizing}
-                      />
-                    </div>
-                  </div>
+                  )}
                 </div>
 
                 {/* Form Fields */}
