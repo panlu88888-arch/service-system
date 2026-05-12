@@ -62,28 +62,7 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
       try {
         const parsed = JSON.parse(cachedUser);
         if (parsed && parsed.id) {
-          // 检查角色信息是否存在，如果不存在或格式不正确，尝试从服务器刷新
-          if (!parsed.role?.name) {
-            console.log("用户角色信息缺失，尝试刷新...");
-            fetch("/api/auth/refresh", { method: "POST" })
-              .then(res => res.json())
-              .then(data => {
-                if (data.success && data.data?.user) {
-                  localStorage.setItem("user", JSON.stringify(data.data.user));
-                  setUser(data.data.user);
-                } else {
-                  // 刷新失败，清除缓存，跳转登录
-                  localStorage.removeItem("user");
-                  router.push("/login");
-                }
-              })
-              .catch(() => {
-                // 请求失败，使用缓存的用户信息
-                setUser(parsed);
-              })
-              .finally(() => setLoading(false));
-            return;
-          }
+          // 直接使用缓存的用户信息
           setUser(parsed);
           setLoading(false);
           return;
@@ -96,6 +75,22 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
     // 如果没有缓存用户，跳转到登录页
     setLoading(false);
   }, []);
+
+  // 强制刷新用户信息的函数（可在设置页面调用）
+  const refreshUserInfo = async () => {
+    try {
+      const res = await fetch("/api/auth/refresh", { method: "POST" });
+      const data = await res.json();
+      if (data.success && data.data?.user) {
+        localStorage.setItem("user", JSON.stringify(data.data.user));
+        setUser(data.data.user);
+        return true;
+      }
+    } catch (error) {
+      console.error("刷新用户信息失败:", error);
+    }
+    return false;
+  };
 
   useEffect(() => {
     if (!mounted) return;
