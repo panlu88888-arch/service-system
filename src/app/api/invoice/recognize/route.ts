@@ -113,18 +113,58 @@ function recognizeFromText(text: string): any {
     }
   }
   
-  // 提取发票抬头
-  const titlePatterns = [
-    /发票抬头[：:]\s*([^\n\r,，,]{2,30})/,
-    /公司名称[：:]\s*([^\n\r,，,]{2,30})/,
-    /名称[：:]\s*([^\n\r,，,]{2,30})/,
-    /(刘\S{1,10}|王\S{1,10}|张\S{1,10}|李\S{1,10})发票/,
+  // 提取发票抬头（抬头名称 + 纳税人识别号）
+  let titleName = "";
+  let taxId = "";
+  
+  // 提取抬头名称
+  const titleNamePatterns = [
+    /抬头名称[：:（\(]\s*[^）)]*[）)]?\s*[：:]?\s*([^\n\r,，,]{2,50})/,
+    /购买方名称[：:]\s*([^\n\r,，,]{2,50})/,
+    /发票抬头[：:]\s*([^\n\r,，,]{2,50})/,
+    /公司名称[：:]\s*([^\n\r,，,]{2,50})/,
   ];
-  for (const pattern of titlePatterns) {
+  for (const pattern of titleNamePatterns) {
     const match = text.match(pattern);
     if (match) {
-      result.invoiceTitle = match[1];
+      titleName = match[1].trim();
       break;
+    }
+  }
+  
+  // 提取纳税人识别号
+  const taxIdPatterns = [
+    /纳税人识别号[：:]\s*([A-Z0-9]{15,20})/i,
+    /税号[：:]\s*([A-Z0-9]{15,20})/i,
+    /识别号[：:]\s*([A-Z0-9]{15,20})/i,
+  ];
+  for (const pattern of taxIdPatterns) {
+    const match = text.match(pattern);
+    if (match) {
+      taxId = match[1];
+      break;
+    }
+  }
+  
+  // 合并发票抬头
+  if (titleName && taxId) {
+    result.invoiceTitle = `${titleName} ${taxId}`;
+  } else if (titleName) {
+    result.invoiceTitle = titleName;
+  } else if (taxId) {
+    result.invoiceTitle = taxId;
+  } else {
+    // 尝试匹配个人姓名
+    const personalPatterns = [
+      /(刘\S{1,10}|王\S{1,10}|张\S{1,10}|李\S{1,10})发票/,
+      /名称[：:]\s*([^\n\r,，,]{2,10})/,
+    ];
+    for (const pattern of personalPatterns) {
+      const match = text.match(pattern);
+      if (match) {
+        result.invoiceTitle = match[1];
+        break;
+      }
     }
   }
   
@@ -201,7 +241,11 @@ export async function POST(request: NextRequest) {
 - orderNo: 订单编号
 - invoiceAmount: 发票金额（数字，如 499.00）
 - invoiceDate: 开票日期（YYYY-MM-DD格式）
-- invoiceTitle: 发票抬头（公司或个人姓名）
+- invoiceTitle: 发票抬头，格式为"抬头名称 纳税人识别号"（如"山西东方古堡文创有限公司 91140502MA0MTPMC11"）
+  - 抬头名称：购买方名称，如"山西东方古堡文创有限公司"
+  - 纳税人识别号：如"91140502MA0MTPMC11"，通常是15-20位的字母数字组合
+  - 如果只有抬头名称没有纳税人识别号，只返回抬头名称
+  - 如果抬头名称和纳税人识别号都有，用空格分隔返回
 - remark: 备注
 
 请以JSON格式返回，只返回JSON，不要有其他文字。
