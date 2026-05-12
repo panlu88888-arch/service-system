@@ -27,6 +27,7 @@ import {
   ImageIcon,
   Loader2,
   X,
+  Sparkles,
 } from "lucide-react";
 
 // 默认每页条数
@@ -69,6 +70,7 @@ export default function InvoicePage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [recognizing, setRecognizing] = useState(false);
   const [imagePreview, setImagePreview] = useState<string | null>(null);
+  const [recognizeText, setRecognizeText] = useState("");
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   // 表单状态
@@ -101,6 +103,7 @@ export default function InvoicePage() {
       customerServiceNote: "",
     });
     setImagePreview(null);
+    setRecognizeText("");
   };
 
   // 数据库字段映射到前端字段
@@ -258,6 +261,10 @@ export default function InvoicePage() {
       try {
         const formData = new FormData();
         formData.append("image", base64);
+        // 如果有文本内容也一起发送
+        if (recognizeText.trim()) {
+          formData.append("text", recognizeText.trim());
+        }
 
         const res = await fetch("/api/invoice/recognize", {
           method: "POST",
@@ -286,6 +293,86 @@ export default function InvoicePage() {
 
     if (fileInputRef.current) {
       fileInputRef.current.value = "";
+    }
+  };
+
+  // 智能录入：通过文本识别
+  const handleTextRecognize = async () => {
+    if (!recognizeText.trim()) {
+      alert("请输入发票信息文本");
+      return;
+    }
+
+    setRecognizing(true);
+
+    try {
+      const res = await fetch("/api/invoice/recognize", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text: recognizeText.trim() }),
+      });
+
+      const data = await res.json();
+
+      if (data.success && data.data) {
+        setFormData((prev) => ({
+          ...prev,
+          ...data.data,
+          date: data.data.date || prev.date,
+          invoiceDate: data.data.invoiceDate || prev.invoiceDate,
+        }));
+      } else {
+        alert(data.error || "发票识别失败，请手动输入");
+      }
+    } catch (error) {
+      alert("发票识别失败，请手动输入");
+    } finally {
+      setRecognizing(false);
+    }
+  };
+
+  // 智能录入：图片和文本同时识别
+  const handleRecognize = async () => {
+    if (!imagePreview && !recognizeText.trim()) {
+      alert("请上传发票图片或输入发票信息文本");
+      return;
+    }
+
+    if (!imagePreview) {
+      await handleTextRecognize();
+      return;
+    }
+
+    setRecognizing(true);
+
+    try {
+      const formData = new FormData();
+      formData.append("image", imagePreview);
+      if (recognizeText.trim()) {
+        formData.append("text", recognizeText.trim());
+      }
+
+      const res = await fetch("/api/invoice/recognize", {
+        method: "POST",
+        body: formData,
+      });
+
+      const data = await res.json();
+
+      if (data.success && data.data) {
+        setFormData((prev) => ({
+          ...prev,
+          ...data.data,
+          date: data.data.date || prev.date,
+          invoiceDate: data.data.invoiceDate || prev.invoiceDate,
+        }));
+      } else {
+        alert(data.error || "发票识别失败，请手动输入");
+      }
+    } catch (error) {
+      alert("发票识别失败，请手动输入");
+    } finally {
+      setRecognizing(false);
     }
   };
 
@@ -587,43 +674,84 @@ export default function InvoicePage() {
               {/* Dialog Content */}
               <div className="p-6 space-y-4">
                 {/* 智能录入 */}
-                <div className="border-2 border-dashed border-gray-300 rounded-lg p-4 text-center">
-                  <input
-                    type="file"
-                    ref={fileInputRef}
-                    accept="image/*"
-                    onChange={handleImageSelect}
-                    className="hidden"
-                  />
-                  {imagePreview ? (
-                    <div className="relative inline-block">
-                      <img src={imagePreview} alt="预览" className="max-h-40 rounded" />
-                      {recognizing && (
-                        <div className="absolute inset-0 bg-black/50 rounded flex items-center justify-center">
-                          <Loader2 className="w-8 h-8 text-white animate-spin" />
-                        </div>
+                <div className="border border-gray-200 rounded-lg p-4 bg-gray-50">
+                  <div className="flex items-center justify-between mb-3">
+                    <div className="flex items-center gap-2 text-gray-700">
+                      <Sparkles className="w-5 h-5 text-blue-500" />
+                      <span className="font-medium">智能识别</span>
+                    </div>
+                    <button
+                      onClick={handleRecognize}
+                      disabled={recognizing || (!imagePreview && !recognizeText.trim())}
+                      className="px-4 py-1.5 bg-blue-500 text-white rounded hover:bg-blue-600 disabled:bg-gray-300 disabled:cursor-not-allowed text-sm flex items-center gap-1"
+                    >
+                      {recognizing ? (
+                        <>
+                          <Loader2 className="w-4 h-4 animate-spin" />
+                          识别中...
+                        </>
+                      ) : (
+                        <>
+                          <Sparkles className="w-4 h-4" />
+                          开始识别
+                        </>
+                      )}
+                    </button>
+                  </div>
+                  
+                  <div className="grid grid-cols-2 gap-4">
+                    {/* 图片上传区域 */}
+                    <div>
+                      <input
+                        type="file"
+                        ref={fileInputRef}
+                        accept="image/*"
+                        onChange={handleImageSelect}
+                        className="hidden"
+                      />
+                      <div 
+                        onClick={() => !recognizing && fileInputRef.current?.click()}
+                        className={`border-2 border-dashed rounded-lg p-4 text-center cursor-pointer transition-colors ${
+                          imagePreview ? "border-blue-300 bg-white" : "border-gray-300 hover:border-blue-400"
+                        }`}
+                      >
+                        {imagePreview ? (
+                          <div className="relative inline-block">
+                            <img src={imagePreview} alt="预览" className="max-h-24 rounded" />
+                            {recognizing && (
+                              <div className="absolute inset-0 bg-black/50 rounded flex items-center justify-center">
+                                <Loader2 className="w-6 h-6 text-white animate-spin" />
+                              </div>
+                            )}
+                          </div>
+                        ) : (
+                          <div className="flex flex-col items-center gap-1 text-gray-500">
+                            <ImageIcon className="w-8 h-8" />
+                            <span className="text-sm">上传发票图片</span>
+                          </div>
+                        )}
+                      </div>
+                      {imagePreview && !recognizing && (
+                        <button
+                          onClick={() => setImagePreview(null)}
+                          className="block mt-2 text-xs text-red-600 hover:text-red-700 mx-auto"
+                        >
+                          清除图片
+                        </button>
                       )}
                     </div>
-                  ) : (
-                    <button
-                      onClick={() => fileInputRef.current?.click()}
-                      className="flex flex-col items-center gap-2 text-gray-500 hover:text-gray-700"
-                    >
-                      <ImageIcon className="w-12 h-12" />
-                      <span>点击上传发票图片</span>
-                      <span className="text-xs">支持 JPG、PNG 格式</span>
-                    </button>
-                  )}
-                  {imagePreview && !recognizing && (
-                    <button
-                      onClick={() => {
-                        setImagePreview(null);
-                      }}
-                      className="block mt-2 text-sm text-red-600 hover:text-red-700"
-                    >
-                      清除图片
-                    </button>
-                  )}
+                    
+                    {/* 文本输入区域 */}
+                    <div>
+                      <textarea
+                        value={recognizeText}
+                        onChange={(e) => setRecognizeText(e.target.value)}
+                        placeholder="或直接粘贴发票信息文本"
+                        className="w-full h-full min-h-[80px] border border-gray-300 rounded p-2 text-sm resize-none"
+                        disabled={recognizing}
+                      />
+                    </div>
+                  </div>
                 </div>
 
                 {/* Form Fields */}

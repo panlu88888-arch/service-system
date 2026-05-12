@@ -3,11 +3,24 @@ import { NextRequest, NextResponse } from "next/server";
 // 发票识别接口
 export async function POST(request: NextRequest) {
   try {
-    const formData = await request.formData();
-    const imageBase64 = formData.get("image") as string;
+    const contentType = request.headers.get("content-type") || "";
+    
+    let imageBase64: string | null = null;
+    let textContent: string | null = null;
 
-    if (!imageBase64) {
-      return NextResponse.json({ success: false, error: "请上传发票图片" }, { status: 400 });
+    if (contentType.includes("multipart/form-data")) {
+      const formData = await request.formData();
+      imageBase64 = formData.get("image") as string | null;
+      textContent = formData.get("text") as string | null;
+    } else {
+      const body = await request.json();
+      imageBase64 = body.image || null;
+      textContent = body.text || null;
+    }
+
+    // 至少需要图片或文本之一
+    if (!imageBase64 && !textContent) {
+      return NextResponse.json({ success: false, error: "请上传发票图片或输入发票信息文本" }, { status: 400 });
     }
 
     // 调用 AI 模型识别发票信息
@@ -36,7 +49,7 @@ export async function POST(request: NextRequest) {
     }
 
     // 构建提示词
-    const prompt = `请从这张发票图片中提取以下信息，并以JSON格式返回：
+    const prompt = `请从以下发票信息中提取以下字段，并以JSON格式返回：
 {
   "date": "登记日期，格式YYYY-MM-DD",
   "platform": "购货平台（如天猫、京东、抖音等）",
@@ -51,6 +64,51 @@ export async function POST(request: NextRequest) {
 
 请只返回JSON，不要包含其他文字。如果某个字段无法识别，请返回空字符串。注意：只识别发票相关的信息，不要编造数据。`;
 
+    // 构建消息内容
+    let messages: any[] = [];
+    
+    if (imageBase64 && textContent) {
+      // 两者都有
+      messages = [{
+        role: "user",
+        content: [
+          {
+            type: "image_url",
+            image_url: {
+              url: imageBase64.startsWith("data:") ? imageBase64 : `data:image/jpeg;base64,${imageBase64}`,
+            },
+          },
+          {
+            type: "text",
+            text: `图片和文本信息：\n${textContent}\n\n${prompt}`,
+          },
+        ],
+      }];
+    } else if (imageBase64) {
+      // 只有图片
+      messages = [{
+        role: "user",
+        content: [
+          {
+            type: "image_url",
+            image_url: {
+              url: imageBase64.startsWith("data:") ? imageBase64 : `data:image/jpeg;base64,${imageBase64}`,
+            },
+          },
+          {
+            type: "text",
+            text: prompt,
+          },
+        ],
+      }];
+    } else {
+      // 只有文本
+      messages = [{
+        role: "user",
+        content: `${textContent}\n\n${prompt}`,
+      }];
+    }
+
     // 调用豆包模型
     const response = await fetch(`https://ark.cn-beijing.volces.com/api/v3/chat/completions`, {
       method: "POST",
@@ -60,23 +118,7 @@ export async function POST(request: NextRequest) {
       },
       body: JSON.stringify({
         model: model,
-        messages: [
-          {
-            role: "user",
-            content: [
-              {
-                type: "image_url",
-                image_url: {
-                  url: imageBase64.startsWith("data:") ? imageBase64 : `data:image/jpeg;base64,${imageBase64}`,
-                },
-              },
-              {
-                type: "text",
-                text: prompt,
-              },
-            ],
-          },
-        ],
+        messages: messages,
         max_tokens: 1000,
       }),
     });
