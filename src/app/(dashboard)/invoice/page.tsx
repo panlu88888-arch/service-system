@@ -502,7 +502,7 @@ export default function InvoicePage() {
                   <TableHead>订单号</TableHead>
                   <TableHead>型号</TableHead>
                   <TableHead className="w-28 text-right">开票金额</TableHead>
-                  <TableHead>开票信息</TableHead>
+                  <TableHead>发票抬头</TableHead>
                   <TableHead>邮箱号</TableHead>
                   <TableHead>开票日期</TableHead>
                   <TableHead>客服备注</TableHead>
@@ -831,11 +831,11 @@ export default function InvoicePage() {
                   </div>
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">开票信息</label>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">发票抬头</label>
                   <textarea
                     value={formData.invoiceInfo}
                     onChange={(e) => setFormData({ ...formData, invoiceInfo: e.target.value })}
-                    placeholder="请输入开票信息（公司名称、税号等）"
+                    placeholder="请输入发票抬头（公司名称、税号等）"
                     className="w-full border border-gray-300 rounded px-3 py-2 h-20 resize-none"
                   />
                 </div>
