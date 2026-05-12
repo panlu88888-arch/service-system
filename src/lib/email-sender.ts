@@ -6,7 +6,7 @@ export interface EmailConfig {
   smtpUser: string;
   smtpPassword: string;
   fromEmail: string;
-  toEmail: string;
+  toEmail: string | string[]; // 支持单个或多个收件人
 }
 
 export interface EmailAttachment {
@@ -40,6 +40,7 @@ export async function sendBackupEmail(
     fileSize: number;
     backupTime: string;
     stats: Record<string, number>;
+    downloadUrl?: string;
   },
   attachment?: {
     filename: string;
@@ -61,9 +62,14 @@ export async function sendBackupEmail(
       .map(([key, value]) => `<tr><td>${key}</td><td>${value}</td></tr>`)
       .join("");
 
+    // 支持多个收件人
+    const toEmails = Array.isArray(config.toEmail) 
+      ? config.toEmail.join(",") 
+      : config.toEmail;
+
     const mailOptions = {
       from: `"视感科技备份系统" <${config.fromEmail}>`,
-      to: config.toEmail,
+      to: toEmails,
       subject: `【自动备份】订单数据备份完成 - ${backupInfo.backupTime}`,
       html: `
         <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
@@ -87,8 +93,16 @@ export async function sendBackupEmail(
             </table>
           </div>
           
+          ${backupInfo.downloadUrl ? `
+          <div style="background: #dbeafe; padding: 15px; border-radius: 8px; margin: 20px 0;">
+            <h3 style="margin-top: 0; color: #2563eb;">📥 下载备份文件</h3>
+            <p>点击下方链接下载备份文件（链接有效期7天）：</p>
+            <a href="${backupInfo.downloadUrl}" style="display: inline-block; background: #2563eb; color: white; padding: 10px 20px; border-radius: 6px; text-decoration: none;">下载文件</a>
+          </div>
+          ` : ''}
+          
           <p style="color: #6b7280; font-size: 14px;">
-            备份文件已上传至云端对象存储，可在系统设置 > 备份历史记录中下载。
+            备份文件已上传至云端对象存储，可在系统设置 > 备份设置 > 备份历史中下载。
           </p>
           
           <hr style="border: none; border-top: 1px solid #e5e7eb; margin: 20px 0;">

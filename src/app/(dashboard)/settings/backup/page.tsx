@@ -4,7 +4,7 @@ import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { Download, History, Mail, Save, Database, Clock, Bell } from "lucide-react";
+import { Download, History, Mail, Save, Database, Clock, Bell, Plus, Trash2 } from "lucide-react";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
 
@@ -38,15 +38,16 @@ export default function BackupSettingsPage() {
   const [historyLoading, setHistoryLoading] = useState(false);
   const [backupLoading, setBackupLoading] = useState(false);
   
-  // 邮件配置
+  // 邮件配置 - 支持多个收件人
   const [emailConfig, setEmailConfig] = useState({
     enabled: false,
-    recipient: "",
+    recipients: [] as string[], // 改为数组
     smtpHost: "smtp.qq.com",
     smtpPort: 465,
     smtpUser: "",
     smtpPass: "",
   });
+  const [newRecipient, setNewRecipient] = useState("");
   const [emailLoading, setEmailLoading] = useState(false);
 
   useEffect(() => {
@@ -99,9 +100,15 @@ export default function BackupSettingsPage() {
       const res = await fetch("/api/backup/email-config");
       const data = await res.json();
       if (data.success && data.config) {
+        // 兼容旧的单个收件人格式
+        let recipients = data.config.recipients || [];
+        if (!recipients.length && data.config.recipient) {
+          recipients = [data.config.recipient];
+        }
+        
         setEmailConfig({
           enabled: data.config.enabled || false,
-          recipient: data.config.recipient || "",
+          recipients,
           smtpHost: data.config.smtpHost || "smtp.qq.com",
           smtpPort: data.config.smtpPort || 465,
           smtpUser: data.config.smtpUser || "",
@@ -129,7 +136,6 @@ export default function BackupSettingsPage() {
       const data = await res.json();
       if (data.success) {
         setMessage({ type: "success", text: "备份配置保存成功！" });
-        // 更新下次备份时间
         if (data.config?.nextBackupTime) {
           setScheduleInfo(prev => ({ ...prev, nextBackupTime: data.config.nextBackupTime }));
         }
@@ -151,7 +157,6 @@ export default function BackupSettingsPage() {
       const data = await res.json();
       
       if (data.downloadUrl) {
-        // 创建下载链接
         const link = document.createElement("a");
         link.href = data.downloadUrl;
         link.download = `backup_${new Date().toISOString().slice(0, 10)}.xlsx`;
@@ -167,8 +172,6 @@ export default function BackupSettingsPage() {
           (data.stats?.invoiceOrders || 0);
         
         setMessage({ type: "success", text: `备份成功！共 ${totalRecords} 条记录已导出。` });
-        
-        // 刷新历史记录
         fetchBackupHistory();
       } else {
         setMessage({ type: "error", text: "备份失败，请重试" });
@@ -181,14 +184,55 @@ export default function BackupSettingsPage() {
     }
   };
 
+  // 添加收件人
+  const addRecipient = () => {
+    const email = newRecipient.trim();
+    if (!email) return;
+    
+    // 简单的邮箱格式验证
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!emailRegex.test(email)) {
+      setMessage({ type: "error", text: "请输入有效的邮箱地址" });
+      return;
+    }
+    
+    if (emailConfig.recipients.includes(email)) {
+      setMessage({ type: "error", text: "该邮箱已添加" });
+      return;
+    }
+    
+    setEmailConfig(prev => ({
+      ...prev,
+      recipients: [...prev.recipients, email]
+    }));
+    setNewRecipient("");
+    setMessage(null);
+  };
+
+  // 删除收件人
+  const removeRecipient = (index: number) => {
+    setEmailConfig(prev => ({
+      ...prev,
+      recipients: prev.recipients.filter((_, i) => i !== index)
+    }));
+  };
+
   // 测试邮件发送
   const handleTestEmail = async () => {
+    if (emailConfig.recipients.length === 0) {
+      setMessage({ type: "error", text: "请先添加收件邮箱" });
+      return;
+    }
+    
     setEmailLoading(true);
     try {
       const res = await fetch("/api/backup/email-config/test", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(emailConfig),
+        body: JSON.stringify({
+          ...emailConfig,
+          recipient: emailConfig.recipients.join(","), // 逗号分隔多个收件人
+        }),
       });
       const data = await res.json();
       if (data.success) {
@@ -354,7 +398,7 @@ export default function BackupSettingsPage() {
                 邮件通知
               </CardTitle>
               <CardDescription>
-                备份完成后自动发送邮件通知
+                备份完成后自动发送邮件通知（支持多个收件人）
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
@@ -373,17 +417,46 @@ export default function BackupSettingsPage() {
               
               {emailConfig.enabled && (
                 <>
+                  {/* 收件邮箱列表 */}
                   <div className="space-y-2">
-                    <Label htmlFor="email-recipient">收件邮箱</Label>
-                    <Input
-                      id="email-recipient"
-                      type="email"
-                      placeholder="your@email.com"
-                      value={emailConfig.recipient}
-                      onChange={(e) => 
-                        setEmailConfig(prev => ({ ...prev, recipient: e.target.value }))
-                      }
-                    />
+                    <Label>收件邮箱（可添加多个）</Label>
+                    
+                    {emailConfig.recipients.length > 0 && (
+                      <div className="space-y-2">
+                        {emailConfig.recipients.map((email, index) => (
+                          <div key={index} className="flex items-center gap-2 p-2 bg-gray-50 rounded-lg">
+                            <Mail className="w-4 h-4 text-gray-400" />
+                            <span className="flex-1 text-sm">{email}</span>
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => removeRecipient(index)}
+                              className="text-red-500 hover:text-red-700 h-6 w-6 p-0"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </Button>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                    
+                    <div className="flex gap-2">
+                      <Input
+                        type="email"
+                        placeholder="输入邮箱地址"
+                        value={newRecipient}
+                        onChange={(e) => setNewRecipient(e.target.value)}
+                        onKeyDown={(e) => e.key === "Enter" && (e.preventDefault(), addRecipient())}
+                      />
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={addRecipient}
+                        disabled={!newRecipient.trim()}
+                      >
+                        <Plus className="w-4 h-4" />
+                      </Button>
+                    </div>
                   </div>
                   
                   <div className="space-y-2">
@@ -431,7 +504,7 @@ export default function BackupSettingsPage() {
                       variant="outline"
                       size="sm"
                       onClick={handleTestEmail}
-                      disabled={emailLoading || !emailConfig.recipient || !emailConfig.smtpUser}
+                      disabled={emailLoading || emailConfig.recipients.length === 0 || !emailConfig.smtpUser}
                     >
                       <Mail className="w-4 h-4 mr-2" />
                       {emailLoading ? "发送中..." : "发送测试邮件"}

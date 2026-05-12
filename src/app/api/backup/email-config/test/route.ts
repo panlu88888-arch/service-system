@@ -5,17 +5,22 @@ import nodemailer from "nodemailer";
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
-    const { smtpHost, smtpPort, smtpUser, smtpPass, recipient } = body;
+    const { smtpHost, smtpPort, smtpUser, smtpPass, recipient, recipients } = body;
+
+    // 支持多个收件人
+    const toEmails = recipients && recipients.length > 0 
+      ? recipients 
+      : (recipient ? [recipient] : []);
 
     // 验证必填字段
-    if (!smtpHost || !smtpUser || !smtpPass || !recipient) {
+    if (!smtpHost || !smtpUser || !smtpPass || toEmails.length === 0) {
       return NextResponse.json(
         { success: false, error: "请填写完整的邮件配置信息" },
         { status: 400 }
       );
     }
 
-    console.log(`[邮件测试] 开始测试邮件配置: ${smtpUser} -> ${recipient}`);
+    console.log(`[邮件测试] 开始测试邮件配置: ${smtpUser} -> ${toEmails.join(", ")}`);
 
     // 创建邮件传输器
     const transporter = nodemailer.createTransport({
@@ -37,7 +42,7 @@ export async function POST(request: NextRequest) {
     const testTime = new Date().toLocaleString("zh-CN", { timeZone: "Asia/Shanghai" });
     const mailOptions = {
       from: `"视感科技备份系统" <${smtpUser}>`,
-      to: recipient,
+      to: toEmails.join(","), // 多个收件人用逗号分隔
       subject: `【测试邮件】邮件配置测试成功 - ${testTime}`,
       html: `
         <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px;">
@@ -50,7 +55,7 @@ export async function POST(request: NextRequest) {
               <tr><td style="width: 120px;">SMTP服务器：</td><td>${smtpHost}</td></tr>
               <tr><td>SMTP端口：</td><td>${smtpPort || 465}</td></tr>
               <tr><td>发送邮箱：</td><td>${smtpUser}</td></tr>
-              <tr><td>接收邮箱：</td><td>${recipient}</td></tr>
+              <tr><td>接收邮箱：</td><td>${toEmails.join(", ")}</td></tr>
               <tr><td>测试时间：</td><td>${testTime}</td></tr>
             </table>
           </div>

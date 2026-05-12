@@ -16,18 +16,22 @@ export async function GET() {
       throw error;
     }
 
-    const config = data?.config_value || {
+    const defaultConfig = {
       enabled: false,
-      recipient: "",
+      recipients: [],
+      recipient: "", // 保留兼容旧格式
       smtpHost: "smtp.qq.com",
       smtpPort: 465,
       smtpUser: "",
       smtpPass: "",
     };
 
+    const config = data?.config_value || defaultConfig;
+    const parsedConfig = typeof config === "string" ? JSON.parse(config) : config;
+
     return NextResponse.json({
       success: true,
-      config: typeof config === "string" ? JSON.parse(config) : config,
+      config: parsedConfig,
     });
   } catch (error) {
     console.error("获取邮件配置失败:", error);
@@ -44,11 +48,16 @@ export async function POST(request: NextRequest) {
     const supabase = getSupabaseClient();
     const body = await request.json();
     
-    const { enabled, recipient, smtpHost, smtpPort, smtpUser, smtpPass } = body;
+    // 支持新的 recipients 数组和旧的 recipient 字符串
+    const { enabled, recipients, recipient, smtpHost, smtpPort, smtpUser, smtpPass } = body;
+
+    // 如果传入了 recipients 数组则使用，否则使用旧的 recipient
+    const finalRecipients = recipients || (recipient ? [recipient] : []);
 
     const configValue = JSON.stringify({
       enabled: enabled || false,
-      recipient: recipient || "",
+      recipients: finalRecipients,
+      recipient: finalRecipients.join(","), // 兼容旧格式
       smtpHost: smtpHost || "smtp.qq.com",
       smtpPort: smtpPort || 465,
       smtpUser: smtpUser || "",

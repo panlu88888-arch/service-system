@@ -231,18 +231,24 @@ async function executeBackup(): Promise<void> {
           ? JSON.parse(emailConfigData.config_value) 
           : emailConfigData.config_value;
         
-        if (emailConfig.enabled && emailConfig.recipient) {
+        // 支持多个收件人（recipients数组）或单个收件人（recipient）
+        const recipients = emailConfig.recipients && emailConfig.recipients.length > 0
+          ? emailConfig.recipients
+          : (emailConfig.recipient ? emailConfig.recipient.split(",").map((r: string) => r.trim()).filter(Boolean) : []);
+        
+        if (emailConfig.enabled && recipients.length > 0) {
           await sendBackupEmail({
             smtpHost: emailConfig.smtpHost,
             smtpPort: emailConfig.smtpPort,
             smtpUser: emailConfig.smtpUser,
             smtpPassword: emailConfig.smtpPass,
             fromEmail: emailConfig.smtpUser,
-            toEmail: emailConfig.recipient,
+            toEmail: recipients,
           }, {
             fileName,
             fileSize: buffer.length,
             backupTime: backupTime.toISOString(),
+            downloadUrl,
             stats: {
               salesStats: salesStats.length,
               afterSales: afterSales.length,
@@ -252,7 +258,7 @@ async function executeBackup(): Promise<void> {
               invoiceOrders: invoiceOrders.length,
             },
           });
-          console.log(`[Auto Backup] 邮件通知已发送至: ${emailConfig.recipient}`);
+          console.log(`[Auto Backup] 邮件通知已发送至: ${recipients.join(", ")}`);
         }
       }
     } catch (emailError) {
