@@ -19,17 +19,16 @@ export async function GET(request: NextRequest) {
 
   try {
     const workbook = new ExcelJS.Workbook();
-    const workbookCreated = new Date().toLocaleString("zh-CN", { timeZone: "Asia/Shanghai" });
 
     // 1. 导出销售订单管理
-    const { data: salesStats, error: salesError } = await supabase
+    const { data: salesStats } = await supabase
       .from("sales_stats")
       .select("*")
       .order("date", { ascending: false });
 
-    if (!salesError && salesStats) {
-      const salesSheet = workbook.addWorksheet("销售订单管理");
-      salesSheet.columns = [
+    if (salesStats && salesStats.length > 0) {
+      const sheet = workbook.addWorksheet("销售订单");
+      sheet.columns = [
         { header: "日期", key: "date", width: 15 },
         { header: "平台", key: "platform", width: 20 },
         { header: "型号", key: "model", width: 20 },
@@ -38,11 +37,9 @@ export async function GET(request: NextRequest) {
         { header: "总价", key: "total_price", width: 15 },
         { header: "仓库", key: "warehouse", width: 20 },
         { header: "客服备注", key: "customer_service_note", width: 30 },
-        { header: "录入员", key: "recorder", width: 15 },
-        { header: "创建时间", key: "created_at", width: 20 },
       ];
       salesStats.forEach((item) => {
-        salesSheet.addRow({
+        sheet.addRow({
           date: item.date || "",
           platform: item.platform || "",
           model: item.model || "",
@@ -51,55 +48,49 @@ export async function GET(request: NextRequest) {
           total_price: item.total_price || "",
           warehouse: item.warehouse || "",
           customer_service_note: item.customer_service_note || "",
-          recorder: item.recorder || "",
-          created_at: item.created_at || "",
         });
       });
     }
 
     // 2. 导出售后订单
-    const { data: afterSales, error: afterSalesError } = await supabase
+    const { data: afterSales } = await supabase
       .from("after_sales_orders")
       .select("*")
       .order("created_at", { ascending: false });
 
-    if (!afterSalesError && afterSales) {
-      const afterSalesSheet = workbook.addWorksheet("售后订单");
-      afterSalesSheet.columns = [
-        { header: "序号", key: "index", width: 8 },
-        { header: "登记日期", key: "date", width: 12 },
-        { header: "平台", key: "platform", width: 12 },
-        { header: "订单编号", key: "order_no", width: 22 },
-        { header: "姓名", key: "customer_name", width: 12 },
+    if (afterSales && afterSales.length > 0) {
+      const sheet = workbook.addWorksheet("售后订单");
+      sheet.columns = [
+        { header: "日期", key: "date", width: 15 },
+        { header: "订单编号", key: "order_no", width: 25 },
+        { header: "客户姓名", key: "customer_name", width: 15 },
         { header: "电话", key: "phone", width: 18 },
         { header: "地址", key: "address", width: 40 },
-        { header: "订单金额", key: "price", width: 12 },
-        { header: "售后类型", key: "after_sales_type", width: 10 },
+        { header: "价格", key: "price", width: 12 },
+        { header: "售后类型", key: "after_sales_type", width: 12 },
         { header: "售后原因", key: "after_sales_reason", width: 25 },
-        { header: "备注", key: "special_note", width: 25 },
+        { header: "平台", key: "platform", width: 15 },
         { header: "退回物流", key: "return_logistics_no", width: 22 },
         { header: "型号", key: "model", width: 15 },
-        { header: "副品", key: "defective", width: 10 },
-        { header: "客服备注", key: "customer_service_note", width: 25 },
+        { header: "备注", key: "special_note", width: 30 },
+        { header: "客服备注", key: "customer_service_note", width: 30 },
         { header: "发货时间", key: "delivery_time", width: 15 },
-        { header: "录入员", key: "recorder", width: 10 },
+        { header: "录入员", key: "recorder", width: 12 },
       ];
-      afterSales.forEach((item, index) => {
-        afterSalesSheet.addRow({
-          index: index + 1,
+      afterSales.forEach((item) => {
+        sheet.addRow({
           date: item.date || "",
-          platform: item.platform || "",
           order_no: item.order_no || "",
           customer_name: item.customer_name || "",
           phone: item.phone || "",
           address: item.address || "",
           price: item.price || "",
           after_sales_type: item.after_sales_type || "",
-          replace_reason: item.replace_reason || "",
-          special_note: item.special_note || "",
+          after_sales_reason: item.after_sales_reason || "",
+          platform: item.platform || "",
           return_logistics_no: item.return_logistics_no || "",
           model: item.model || "",
-          defective: item.defective || "",
+          special_note: item.special_note || "",
           customer_service_note: item.customer_service_note || "",
           delivery_time: item.delivery_time || "",
           recorder: item.recorder || "",
@@ -108,14 +99,14 @@ export async function GET(request: NextRequest) {
     }
 
     // 3. 导出退货订单
-    const { data: returnOrders, error: returnError } = await supabase
+    const { data: returnOrders } = await supabase
       .from("return_orders")
       .select("*")
       .order("created_at", { ascending: false });
 
-    if (!returnError && returnOrders) {
-      const returnSheet = workbook.addWorksheet("退货订单");
-      returnSheet.columns = [
+    if (returnOrders && returnOrders.length > 0) {
+      const sheet = workbook.addWorksheet("退货订单");
+      sheet.columns = [
         { header: "退款日期", key: "date", width: 15 },
         { header: "购货平台", key: "platform", width: 15 },
         { header: "订单号", key: "order_no", width: 25 },
@@ -124,17 +115,18 @@ export async function GET(request: NextRequest) {
         { header: "地址", key: "address", width: 40 },
         { header: "退款金额", key: "refund_amount", width: 12 },
         { header: "售后类型", key: "after_sales_type", width: 12 },
-        { header: "售后原因", key: "return_reason", width: 20 },
+        { header: "售后原因", key: "return_reason", width: 25 },
         { header: "备注", key: "special_note", width: 30 },
-        { header: "退回物流单号", key: "return_logistics_no", width: 20 },
-        { header: "到仓日期", key: "warehouse_date", width: 15 },
+        { header: "退回物流单号", key: "return_logistics_no", width: 22 },
+        { header: "到仓日期", key: "arrival_date", width: 15 },
         { header: "型号", key: "model", width: 15 },
         { header: "副品", key: "defective", width: 10 },
         { header: "SN码", key: "sn_code", width: 20 },
         { header: "退款状态", key: "refund_status", width: 12 },
+        { header: "录入员", key: "recorder", width: 12 },
       ];
       returnOrders.forEach((item) => {
-        returnSheet.addRow({
+        sheet.addRow({
           date: item.date || "",
           platform: item.platform || "",
           order_no: item.order_no || "",
@@ -146,68 +138,75 @@ export async function GET(request: NextRequest) {
           return_reason: item.return_reason || "",
           special_note: item.special_note || "",
           return_logistics_no: item.return_logistics_no || "",
-          warehouse_date: item.warehouse_date || "",
+          arrival_date: item.arrival_date || "",
           model: item.model || "",
           defective: item.defective || "",
           sn_code: item.sn_code || "",
           refund_status: item.refund_status || "",
+          recorder: item.recorder || "",
         });
       });
     }
 
-    // 4. 导出补寄换货订单
-    const { data: replaceOrders, error: replaceError } = await supabase
+    // 4. 导出补发订单
+    const { data: replaceOrders } = await supabase
       .from("replace_orders")
       .select("*")
       .order("created_at", { ascending: false });
 
-    if (!replaceError && replaceOrders) {
-      const replaceSheet = workbook.addWorksheet("补发订单");
-      replaceSheet.columns = [
-        { header: "平台", key: "platform", width: 15 },
+    if (replaceOrders && replaceOrders.length > 0) {
+      const sheet = workbook.addWorksheet("补发订单");
+      sheet.columns = [
+        { header: "日期", key: "date", width: 15 },
         { header: "订单编号", key: "order_no", width: 25 },
-        { header: "姓名", key: "customer_name", width: 12 },
+        { header: "客户姓名", key: "customer_name", width: 15 },
         { header: "电话", key: "phone", width: 15 },
         { header: "地址", key: "address", width: 40 },
+        { header: "平台", key: "platform", width: 15 },
         { header: "型号", key: "model", width: 15 },
-        { header: "副品", key: "defective", width: 10 },
-        { header: "售后类型", key: "after_sales_type", width: 10 },
-        { header: "售后原因", key: "replace_reason", width: 20 },
-        { header: "寄出快递单号", key: "new_logistics_no", width: 20 },
+        { header: "原型号", key: "original_model", width: 15 },
+        { header: "换货型号", key: "replace_model", width: 15 },
+        { header: "换货数量", key: "replace_quantity", width: 10 },
+        { header: "售后类型", key: "after_sales_type", width: 12 },
+        { header: "售后原因", key: "replace_reason", width: 25 },
+        { header: "寄出快递单号", key: "new_logistics_no", width: 22 },
+        { header: "退回单号", key: "old_logistics_no", width: 22 },
         { header: "出库日期", key: "delivery_date", width: 15 },
-        { header: "备注", key: "special_note", width: 25 },
-        { header: "录入员", key: "recorder", width: 10 },
-        { header: "退回单号", key: "old_logistics_no", width: 20 },
+        { header: "备注", key: "special_note", width: 30 },
+        { header: "录入员", key: "recorder", width: 12 },
       ];
       replaceOrders.forEach((item) => {
-        replaceSheet.addRow({
-          platform: item.platform || "",
+        sheet.addRow({
+          date: item.date || "",
           order_no: item.order_no || "",
           customer_name: item.customer_name || "",
           phone: item.phone || "",
           address: item.address || "",
+          platform: item.platform || "",
           model: item.model || "",
-          defective: item.defective || "",
+          original_model: item.original_model || "",
+          replace_model: item.replace_model || "",
+          replace_quantity: item.replace_quantity || "",
           after_sales_type: item.after_sales_type || "",
-          after_sales_reason: item.after_sales_reason || "",
+          replace_reason: item.replace_reason || "",
           new_logistics_no: item.new_logistics_no || "",
+          old_logistics_no: item.old_logistics_no || "",
           delivery_date: item.delivery_date || "",
           special_note: item.special_note || "",
           recorder: item.recorder || "",
-          old_logistics_no: item.old_logistics_no || "",
         });
       });
     }
 
     // 5. 导出返现订单
-    const { data: cashbackOrders, error: cashbackError } = await supabase
+    const { data: cashbackOrders } = await supabase
       .from("cashback_orders")
       .select("*")
       .order("created_at", { ascending: false });
 
-    if (!cashbackError && cashbackOrders) {
-      const cashbackSheet = workbook.addWorksheet("返现订单");
-      cashbackSheet.columns = [
+    if (cashbackOrders && cashbackOrders.length > 0) {
+      const sheet = workbook.addWorksheet("返现订单");
+      sheet.columns = [
         { header: "登记日期", key: "date", width: 15 },
         { header: "平台", key: "platform", width: 15 },
         { header: "订单号", key: "order_no", width: 25 },
@@ -217,11 +216,10 @@ export async function GET(request: NextRequest) {
         { header: "返现金额", key: "cashback_amount", width: 12 },
         { header: "返现账号", key: "cashback_account", width: 25 },
         { header: "返现日期", key: "cashback_date", width: 15 },
-        { header: "聊天凭证", key: "chat_screenshot", width: 40 },
-        { header: "录入员", key: "recorder", width: 15 },
+        { header: "录入员", key: "recorder", width: 12 },
       ];
       cashbackOrders.forEach((item) => {
-        cashbackSheet.addRow({
+        sheet.addRow({
           date: item.date || "",
           platform: item.platform || "",
           order_no: item.order_no || "",
@@ -231,21 +229,20 @@ export async function GET(request: NextRequest) {
           cashback_amount: item.cashback_amount || "",
           cashback_account: item.cashback_account || "",
           cashback_date: item.cashback_date || "",
-          chat_screenshot: item.chat_screenshot ? "有截图" : "",
           recorder: item.recorder || "",
         });
       });
     }
 
     // 6. 导出发票订单
-    const { data: invoiceOrders, error: invoiceError } = await supabase
+    const { data: invoiceOrders } = await supabase
       .from("invoice_orders")
       .select("*")
       .order("date", { ascending: false });
 
-    if (!invoiceError && invoiceOrders) {
-      const invoiceSheet = workbook.addWorksheet("发票订单");
-      invoiceSheet.columns = [
+    if (invoiceOrders && invoiceOrders.length > 0) {
+      const sheet = workbook.addWorksheet("发票订单");
+      sheet.columns = [
         { header: "登记日期", key: "date", width: 15 },
         { header: "平台", key: "platform", width: 15 },
         { header: "订单号", key: "order_no", width: 25 },
@@ -255,11 +252,10 @@ export async function GET(request: NextRequest) {
         { header: "邮箱号", key: "email", width: 25 },
         { header: "开票日期", key: "invoice_date", width: 15 },
         { header: "客服备注", key: "customer_service_note", width: 30 },
-        { header: "录入员", key: "recorder", width: 15 },
-        { header: "创建时间", key: "created_at", width: 20 },
+        { header: "录入员", key: "recorder", width: 12 },
       ];
       invoiceOrders.forEach((item) => {
-        invoiceSheet.addRow({
+        sheet.addRow({
           date: item.date || "",
           platform: item.platform || "",
           order_no: item.order_no || "",
@@ -270,7 +266,6 @@ export async function GET(request: NextRequest) {
           invoice_date: item.invoice_date || "",
           customer_service_note: item.customer_service_note || "",
           recorder: item.recorder || "",
-          created_at: item.created_at || "",
         });
       });
     }
@@ -280,7 +275,7 @@ export async function GET(request: NextRequest) {
 
     // 上传到对象存储
     const now = new Date();
-    const dateStr = now.toISOString().split("T")[0]; // YYYY-MM-DD
+    const dateStr = now.toISOString().split("T")[0];
     const fileName = `backups/orders_backup_${dateStr}.xlsx`;
 
     const fileKey = await storage.uploadFile({
@@ -292,7 +287,7 @@ export async function GET(request: NextRequest) {
     // 生成下载链接（7天有效期）
     const downloadUrl = await storage.generatePresignedUrl({
       key: fileKey,
-      expireTime: 604800, // 7天
+      expireTime: 604800,
     });
 
     // 统计各表数据量
@@ -310,12 +305,12 @@ export async function GET(request: NextRequest) {
       message: `备份成功，共 ${stats.salesStats + stats.afterSales + stats.returnOrders + stats.replaceOrders + stats.cashbackOrders + stats.invoiceOrders} 条数据`,
       stats,
       downloadUrl,
-      backupTime: workbookCreated,
+      backupTime: new Date().toLocaleString("zh-CN", { timeZone: "Asia/Shanghai" }),
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error("[Backup] Error:", error);
     return NextResponse.json(
-      { error: error.message || "备份失败" },
+      { error: error instanceof Error ? error.message : "备份失败" },
       { status: 500 }
     );
   }

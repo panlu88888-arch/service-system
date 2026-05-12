@@ -44,36 +44,52 @@ export async function POST(request: NextRequest) {
       invoice: 0,
     };
 
+    // 辅助函数：安全获取单元格值
+    const getValue = (values: unknown[], index: number): string | null => {
+      const v = values[index];
+      if (v === undefined || v === null || v === "") return null;
+      return String(v);
+    };
+
+    // 辅助函数：获取表头映射
+    const getHeaderMapping = (sheet: ExcelJS.Worksheet): Map<string, number> => {
+      const map = new Map<string, number>();
+      const headerRow = sheet.getRow(1);
+      headerRow.eachCell((cell, colNumber) => {
+        const headerName = String(cell.value || "").trim();
+        map.set(headerName, colNumber);
+      });
+      return map;
+    };
+
     // 恢复销售订单
-    const salesSheet = workbook.getWorksheet("销售订单管理");
+    const salesSheet = workbook.getWorksheet("销售订单");
     if (salesSheet) {
+      const headerMap = getHeaderMapping(salesSheet);
       const records: Record<string, unknown>[] = [];
+      
       salesSheet.eachRow((row, rowNum) => {
         if (rowNum > 1) {
           const values = row.values as unknown[];
-          if (values && values.length > 1) {
+          if (values && values.length > 2) {
+            const id = `sales_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
             records.push({
-              date: String(values[1] || ""),
-              platform: String(values[2] || ""),
-              model: String(values[3] || ""),
-              quantity: String(values[4] || ""),
-              avg_price: values[5] ? String(values[5]) : null,
-              total_price: values[6] ? String(values[6]) : null,
-              warehouse: values[7] ? String(values[7]) : null,
-              customer_service_note: values[8] ? String(values[8]) : null,
-              recorder: values[9] ? String(values[9]) : null,
+              id,
+              date: getValue(values, headerMap.get("日期") || 1) || "",
+              platform: getValue(values, headerMap.get("平台") || 2),
+              model: getValue(values, headerMap.get("型号") || 3),
+              quantity: getValue(values, headerMap.get("数量") || 4),
+              avg_price: getValue(values, headerMap.get("均价") || 5),
+              total_price: getValue(values, headerMap.get("总价") || 6),
+              warehouse: getValue(values, headerMap.get("仓库") || 7),
+              customer_service_note: getValue(values, headerMap.get("客服备注") || 8),
             });
           }
         }
       });
 
       if (records.length > 0) {
-        // 生成唯一ID
-        const recordsWithId = records.map(r => ({
-          ...r,
-          id: `sales_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
-        }));
-        const { error } = await supabase.from("sales_stats").insert(recordsWithId);
+        const { error } = await supabase.from("sales_stats").insert(records);
         if (!error) results.sales = records.length;
         else console.error("Sales insert error:", error);
       }
@@ -82,39 +98,38 @@ export async function POST(request: NextRequest) {
     // 恢复售后订单
     const afterSalesSheet = workbook.getWorksheet("售后订单");
     if (afterSalesSheet) {
+      const headerMap = getHeaderMapping(afterSalesSheet);
       const records: Record<string, unknown>[] = [];
+      
       afterSalesSheet.eachRow((row, rowNum) => {
         if (rowNum > 1) {
           const values = row.values as unknown[];
-          if (values && values.length > 3) {
+          if (values && values.length > 2) {
+            const id = `as_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
             records.push({
-              date: String(values[2] || ""),  // 登记日期
-              platform: String(values[3] || ""),
-              order_no: String(values[4] || ""),
-              customer_name: String(values[5] || ""),
-              phone: values[6] ? String(values[6]) : null,
-              address: values[7] ? String(values[7]) : null,
-              price: values[8] ? String(values[8]) : null,
-              after_sales_type: values[9] ? String(values[9]) : null,
-              after_sales_reason: values[10] ? String(values[10]) : null,
-              special_note: values[11] ? String(values[11]) : null,
-              return_logistics_no: values[12] ? String(values[12]) : null,
-              model: values[13] ? String(values[13]) : null,
-              defective: values[14] ? String(values[14]) : null,
-              customer_service_note: values[15] ? String(values[15]) : null,
-              delivery_time: values[16] ? String(values[16]) : null,
-              recorder: values[17] ? String(values[17]) : null,
+              id,
+              date: getValue(values, headerMap.get("日期") || headerMap.get("登记日期") || 1) || "",
+              order_no: getValue(values, headerMap.get("订单编号") || 2) || "",
+              customer_name: getValue(values, headerMap.get("客户姓名") || headerMap.get("姓名") || 3),
+              phone: getValue(values, headerMap.get("电话") || 4),
+              address: getValue(values, headerMap.get("地址") || 5),
+              price: getValue(values, headerMap.get("价格") || headerMap.get("订单金额") || 6),
+              after_sales_type: getValue(values, headerMap.get("售后类型") || 7),
+              after_sales_reason: getValue(values, headerMap.get("售后原因") || 8),
+              platform: getValue(values, headerMap.get("平台") || 9),
+              return_logistics_no: getValue(values, headerMap.get("退回物流") || headerMap.get("退回物流单号") || 10),
+              model: getValue(values, headerMap.get("型号") || 11),
+              special_note: getValue(values, headerMap.get("备注") || 12),
+              customer_service_note: getValue(values, headerMap.get("客服备注") || 13),
+              delivery_time: getValue(values, headerMap.get("发货时间") || 14),
+              recorder: getValue(values, headerMap.get("录入员") || 15),
             });
           }
         }
       });
 
       if (records.length > 0) {
-        const recordsWithId = records.map(r => ({
-          ...r,
-          id: `as_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
-        }));
-        const { error } = await supabase.from("after_sales_orders").insert(recordsWithId);
+        const { error } = await supabase.from("after_sales_orders").insert(records);
         if (!error) results.afterSales = records.length;
         else console.error("AfterSales insert error:", error);
       }
@@ -123,39 +138,40 @@ export async function POST(request: NextRequest) {
     // 恢复退货订单
     const returnSheet = workbook.getWorksheet("退货订单");
     if (returnSheet) {
+      const headerMap = getHeaderMapping(returnSheet);
       const records: Record<string, unknown>[] = [];
+      
       returnSheet.eachRow((row, rowNum) => {
         if (rowNum > 1) {
           const values = row.values as unknown[];
-          if (values && values.length > 3) {
+          if (values && values.length > 2) {
+            const id = `ret_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
             records.push({
-              date: String(values[1] || ""),
-              platform: String(values[2] || ""),
-              order_no: String(values[3] || ""),
-              customer_name: values[4] ? String(values[4]) : null,
-              phone: values[5] ? String(values[5]) : null,
-              address: values[6] ? String(values[6]) : null,
-              refund_amount: values[7] ? String(values[7]) : null,
-              after_sales_type: values[8] ? String(values[8]) : null,
-              return_reason: values[9] ? String(values[9]) : null,
-              special_note: values[10] ? String(values[10]) : null,
-              return_logistics_no: values[11] ? String(values[11]) : null,
-              arrival_date: values[12] ? String(values[12]) : null,
-              model: values[13] ? String(values[13]) : null,
-              defective: values[14] ? String(values[14]) : null,
-              sn_code: values[15] ? String(values[15]) : null,
-              refund_status: values[16] ? String(values[16]) : null,
+              id,
+              date: getValue(values, headerMap.get("退款日期") || 1) || "",
+              platform: getValue(values, headerMap.get("购货平台") || headerMap.get("平台") || 2) || "",
+              order_no: getValue(values, headerMap.get("订单号") || headerMap.get("订单编号") || 3) || "",
+              customer_name: getValue(values, headerMap.get("客户姓名") || headerMap.get("姓名") || 4),
+              phone: getValue(values, headerMap.get("电话") || 5),
+              address: getValue(values, headerMap.get("地址") || 6),
+              refund_amount: getValue(values, headerMap.get("退款金额") || 7),
+              after_sales_type: getValue(values, headerMap.get("售后类型") || 8),
+              return_reason: getValue(values, headerMap.get("售后原因") || 9),
+              special_note: getValue(values, headerMap.get("备注") || 10),
+              return_logistics_no: getValue(values, headerMap.get("退回物流单号") || headerMap.get("退回物流") || 11),
+              arrival_date: getValue(values, headerMap.get("到仓日期") || 12),
+              model: getValue(values, headerMap.get("型号") || 13),
+              defective: getValue(values, headerMap.get("副品") || 14),
+              sn_code: getValue(values, headerMap.get("SN码") || 15),
+              refund_status: getValue(values, headerMap.get("退款状态") || 16),
+              recorder: getValue(values, headerMap.get("录入员") || 17),
             });
           }
         }
       });
 
       if (records.length > 0) {
-        const recordsWithId = records.map(r => ({
-          ...r,
-          id: `ret_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
-        }));
-        const { error } = await supabase.from("return_orders").insert(recordsWithId);
+        const { error } = await supabase.from("return_orders").insert(records);
         if (!error) results.return = records.length;
         else console.error("Return insert error:", error);
       }
@@ -164,37 +180,40 @@ export async function POST(request: NextRequest) {
     // 恢复补发订单
     const replaceSheet = workbook.getWorksheet("补发订单");
     if (replaceSheet) {
+      const headerMap = getHeaderMapping(replaceSheet);
       const records: Record<string, unknown>[] = [];
+      
       replaceSheet.eachRow((row, rowNum) => {
         if (rowNum > 1) {
           const values = row.values as unknown[];
           if (values && values.length > 2) {
+            const id = `rep_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
             records.push({
-              platform: String(values[1] || ""),
-              order_no: String(values[2] || ""),
-              customer_name: values[3] ? String(values[3]) : null,
-              phone: values[4] ? String(values[4]) : null,
-              address: values[5] ? String(values[5]) : null,
-              model: values[6] ? String(values[6]) : null,
-              defective: values[7] ? String(values[7]) : null,
-              after_sales_type: values[8] ? String(values[8]) : null,
-              replace_reason: values[9] ? String(values[9]) : null,
-              new_logistics_no: values[10] ? String(values[10]) : null,
-              delivery_date: values[11] ? String(values[11]) : null,
-              special_note: values[12] ? String(values[12]) : null,
-              recorder: values[13] ? String(values[13]) : null,
-              old_logistics_no: values[14] ? String(values[14]) : null,
+              id,
+              date: getValue(values, headerMap.get("日期") || 1) || "",
+              order_no: getValue(values, headerMap.get("订单编号") || headerMap.get("订单号") || 2) || "",
+              customer_name: getValue(values, headerMap.get("客户姓名") || headerMap.get("姓名") || 3),
+              phone: getValue(values, headerMap.get("电话") || 4),
+              address: getValue(values, headerMap.get("地址") || 5),
+              platform: getValue(values, headerMap.get("平台") || 6),
+              model: getValue(values, headerMap.get("型号") || 7),
+              original_model: getValue(values, headerMap.get("原型号") || 8),
+              replace_model: getValue(values, headerMap.get("换货型号") || 9),
+              replace_quantity: getValue(values, headerMap.get("换货数量") || 10),
+              after_sales_type: getValue(values, headerMap.get("售后类型") || 11),
+              replace_reason: getValue(values, headerMap.get("售后原因") || 12),
+              new_logistics_no: getValue(values, headerMap.get("寄出快递单号") || 13),
+              old_logistics_no: getValue(values, headerMap.get("退回单号") || 14),
+              delivery_date: getValue(values, headerMap.get("出库日期") || 15),
+              special_note: getValue(values, headerMap.get("备注") || 16),
+              recorder: getValue(values, headerMap.get("录入员") || 17),
             });
           }
         }
       });
 
       if (records.length > 0) {
-        const recordsWithId = records.map(r => ({
-          ...r,
-          id: `rep_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
-        }));
-        const { error } = await supabase.from("replace_orders").insert(recordsWithId);
+        const { error } = await supabase.from("replace_orders").insert(records);
         if (!error) results.replace = records.length;
         else console.error("Replace insert error:", error);
       }
@@ -203,34 +222,33 @@ export async function POST(request: NextRequest) {
     // 恢复返现订单
     const cashbackSheet = workbook.getWorksheet("返现订单");
     if (cashbackSheet) {
+      const headerMap = getHeaderMapping(cashbackSheet);
       const records: Record<string, unknown>[] = [];
+      
       cashbackSheet.eachRow((row, rowNum) => {
         if (rowNum > 1) {
           const values = row.values as unknown[];
-          if (values && values.length > 3) {
+          if (values && values.length > 2) {
+            const id = `cb_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
             records.push({
-              date: String(values[1] || ""),
-              platform: String(values[2] || ""),
-              order_no: String(values[3] || ""),
-              customer_name: values[4] ? String(values[4]) : null,
-              price: values[5] ? String(values[5]) : null,
-              cashback_reason: values[6] ? String(values[6]) : null,
-              cashback_amount: values[7] ? String(values[7]) : null,
-              cashback_account: values[8] ? String(values[8]) : null,
-              cashback_date: values[9] ? String(values[9]) : null,
-              chat_screenshot: values[10] ? String(values[10]) : null,
-              recorder: values[11] ? String(values[11]) : null,
+              id,
+              date: getValue(values, headerMap.get("登记日期") || 1) || "",
+              platform: getValue(values, headerMap.get("平台") || 2) || "",
+              order_no: getValue(values, headerMap.get("订单号") || headerMap.get("订单编号") || 3) || "",
+              customer_name: getValue(values, headerMap.get("姓名") || headerMap.get("客户姓名") || 4),
+              price: getValue(values, headerMap.get("订单价格") || 5),
+              cashback_reason: getValue(values, headerMap.get("返现原因") || 6),
+              cashback_amount: getValue(values, headerMap.get("返现金额") || 7),
+              cashback_account: getValue(values, headerMap.get("返现账号") || 8),
+              cashback_date: getValue(values, headerMap.get("返现日期") || 9),
+              recorder: getValue(values, headerMap.get("录入员") || 10),
             });
           }
         }
       });
 
       if (records.length > 0) {
-        const recordsWithId = records.map(r => ({
-          ...r,
-          id: `cb_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
-        }));
-        const { error } = await supabase.from("cashback_orders").insert(recordsWithId);
+        const { error } = await supabase.from("cashback_orders").insert(records);
         if (!error) results.cashback = records.length;
         else console.error("Cashback insert error:", error);
       }
@@ -239,22 +257,24 @@ export async function POST(request: NextRequest) {
     // 恢复发票订单
     const invoiceSheet = workbook.getWorksheet("发票订单");
     if (invoiceSheet) {
+      const headerMap = getHeaderMapping(invoiceSheet);
       const records: Record<string, unknown>[] = [];
+      
       invoiceSheet.eachRow((row, rowNum) => {
         if (rowNum > 1) {
           const values = row.values as unknown[];
-          if (values && values.length > 3) {
+          if (values && values.length > 2) {
             records.push({
-              date: String(values[1] || ""),
-              platform: String(values[2] || ""),
-              order_no: String(values[3] || ""),
-              model: values[4] ? String(values[4]) : null,
-              invoice_amount: values[5] ? String(values[5]) : null,
-              invoice_info: values[6] ? String(values[6]) : null,
-              email: values[7] ? String(values[7]) : null,
-              invoice_date: values[8] ? String(values[8]) : null,
-              customer_service_note: values[9] ? String(values[9]) : null,
-              recorder: values[10] ? String(values[10]) : null,
+              date: getValue(values, headerMap.get("登记日期") || 1) || "",
+              platform: getValue(values, headerMap.get("平台") || 2) || "",
+              order_no: getValue(values, headerMap.get("订单号") || headerMap.get("订单编号") || 3) || "",
+              model: getValue(values, headerMap.get("型号") || 4),
+              invoice_amount: getValue(values, headerMap.get("开票金额") || 5),
+              invoice_info: getValue(values, headerMap.get("发票抬头") || 6),
+              email: getValue(values, headerMap.get("邮箱号") || 7),
+              invoice_date: getValue(values, headerMap.get("开票日期") || 8),
+              customer_service_note: getValue(values, headerMap.get("客服备注") || 9),
+              recorder: getValue(values, headerMap.get("录入员") || 10),
             });
           }
         }
