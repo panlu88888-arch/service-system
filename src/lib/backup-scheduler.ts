@@ -1,15 +1,6 @@
 import cron from "node-cron";
 import ExcelJS from "exceljs";
-import { 
-  backupHistoryStore, 
-  systemConfigStore,
-  salesStatsStore,
-  afterSalesOrdersStore,
-  returnOrdersStore,
-  replaceOrdersStore,
-  cashbackOrdersStore,
-  invoiceOrdersStore
-} from "@/storage/database/memory-store";
+import { getSupabaseClient } from "@/storage/database/supabase-client";
 import { S3Storage } from "coze-coding-dev-sdk";
 import { sendBackupEmail, EmailConfig } from "./email-sender";
 
@@ -111,13 +102,17 @@ async function executeBackup(): Promise<void> {
   console.log(`[Auto Backup] 开始备份... 时间: ${backupTime.toISOString()}`);
 
   try {
-    // 从内存存储获取所有数据
-    const salesStats = salesStatsStore.getAll();
-    const afterSales = afterSalesOrdersStore.getAll();
-    const returnOrders = returnOrdersStore.getAll();
-    const replaceOrders = replaceOrdersStore.getAll();
-    const cashbackOrders = cashbackOrdersStore.getAll();
-    const invoiceOrders = invoiceOrdersStore.getAll();
+    const supabase = getSupabaseClient();
+    
+    // 获取所有数据
+    const [salesStats, afterSales, returnOrders, replaceOrders, cashbackOrders, invoiceOrders] = await Promise.all([
+      supabase.from("sales_stats").select("*").then((r) => r.data || []),
+      supabase.from("after_sales_orders").select("*").then((r) => r.data || []),
+      supabase.from("return_orders").select("*").then((r) => r.data || []),
+      supabase.from("replace_orders").select("*").then((r) => r.data || []),
+      supabase.from("cashback_orders").select("*").then((r) => r.data || []),
+      supabase.from("invoice_orders").select("*").then((r) => r.data || []),
+    ]);
 
     // 创建 Excel
     const workbook = new ExcelJS.Workbook();
@@ -125,103 +120,59 @@ async function executeBackup(): Promise<void> {
     workbook.created = backupTime;
 
     // 添加各数据表
-    // 销售订单 - 使用数据库字段名（下划线命名）
     addSheet(workbook, "销售订单", salesStats, [
       { header: "日期", key: "date" },
       { header: "平台", key: "platform" },
       { header: "型号", key: "model" },
       { header: "数量", key: "quantity" },
-      { header: "均价", key: "avg_price" },
-      { header: "总价", key: "total_price" },
+      { header: "均价", key: "avgPrice" },
+      { header: "总价", key: "totalPrice" },
       { header: "仓库", key: "warehouse" },
-      { header: "客服备注", key: "customer_service_note" },
+      { header: "客服备注", key: "customerServiceNote" },
     ]);
 
-    // 售后订单 - 使用数据库字段名（下划线命名）
     addSheet(workbook, "售后订单", afterSales, [
       { header: "日期", key: "date" },
-      { header: "订单编号", key: "order_no" },
-      { header: "客户姓名", key: "customer_name" },
+      { header: "订单编号", key: "orderNo" },
+      { header: "客户姓名", key: "customerName" },
       { header: "电话", key: "phone" },
       { header: "地址", key: "address" },
       { header: "价格", key: "price" },
-      { header: "售后类型", key: "after_sales_type" },
-      { header: "售后原因", key: "after_sales_reason" },
-      { header: "退回物流单号", key: "return_logistics_no" },
-      { header: "备注", key: "special_note" },
-      { header: "型号", key: "model" },
-      { header: "副品", key: "defective" },
-      { header: "客服备注", key: "customer_service_note" },
-      { header: "录入员", key: "recorder" },
+      { header: "售后类型", key: "afterSalesType" },
+      { header: "售后原因", key: "afterSalesReason" },
       { header: "平台", key: "platform" },
     ]);
 
-    // 退货订单 - 使用数据库字段名（下划线命名）
     addSheet(workbook, "退货订单", returnOrders, [
-      { header: "退款日期", key: "date" },
+      { header: "退款日期", key: "refundDate" },
       { header: "购货平台", key: "platform" },
-      { header: "订单号", key: "order_no" },
-      { header: "客户姓名", key: "customer_name" },
-      { header: "电话", key: "phone" },
-      { header: "地址", key: "address" },
-      { header: "退款金额", key: "refund_amount" },
-      { header: "售后类型", key: "after_sales_type" },
-      { header: "售后原因", key: "after_sales_reason" },
-      { header: "备注", key: "remark" },
-      { header: "退回物流单号", key: "return_logistics_no" },
-      { header: "到仓日期", key: "arrival_date" },
-      { header: "型号", key: "model" },
-      { header: "SN码", key: "sn_code" },
-      { header: "副品", key: "defective" },
-      { header: "客服备注", key: "customer_service_note" },
-      { header: "退款状态", key: "refund_status" },
+      { header: "订单号", key: "orderNo" },
+      { header: "客户姓名", key: "customerName" },
+      { header: "退款金额", key: "refundAmount" },
+      { header: "退款状态", key: "refundStatus" },
     ]);
 
-    // 补发订单 - 使用数据库字段名（下划线命名）
     addSheet(workbook, "补发订单", replaceOrders, [
       { header: "日期", key: "date" },
-      { header: "订单编号", key: "order_no" },
-      { header: "客户姓名", key: "customer_name" },
-      { header: "电话", key: "phone" },
-      { header: "地址", key: "address" },
-      { header: "原产品型号", key: "original_model" },
-      { header: "换货产品型号", key: "replace_model" },
-      { header: "换货数量", key: "replace_quantity" },
-      { header: "售后原因", key: "replace_reason" },
-      { header: "特殊备注", key: "special_note" },
+      { header: "订单编号", key: "orderNo" },
+      { header: "客户姓名", key: "customerName" },
       { header: "平台", key: "platform" },
-      { header: "录入员", key: "recorder" },
-      { header: "客服备注", key: "customer_service_note" },
-      { header: "出库日期", key: "delivery_date" },
-      { header: "寄出快递单号", key: "new_logistics_no" },
     ]);
 
-    // 返现订单 - 使用数据库字段名（下划线命名）
     addSheet(workbook, "返现订单", cashbackOrders, [
-      { header: "登记日期", key: "date" },
+      { header: "登记日期", key: "registerDate" },
       { header: "平台", key: "platform" },
-      { header: "订单号", key: "order_no" },
-      { header: "客户姓名", key: "customer_name" },
-      { header: "订单金额", key: "price" },
-      { header: "返现原因", key: "cashback_reason" },
-      { header: "返现金额", key: "cashback_amount" },
-      { header: "返现账号", key: "cashback_account" },
-      { header: "返现日期", key: "cashback_date" },
-      { header: "录入员", key: "recorder" },
+      { header: "订单号", key: "orderNo" },
+      { header: "姓名", key: "name" },
+      { header: "返现金额", key: "cashbackAmount" },
     ]);
 
-    // 发票订单 - 使用数据库字段名（下划线命名）
     addSheet(workbook, "发票订单", invoiceOrders, [
-      { header: "登记日期", key: "date" },
+      { header: "登记日期", key: "registerDate" },
       { header: "平台", key: "platform" },
-      { header: "订单号", key: "order_no" },
-      { header: "型号", key: "model" },
-      { header: "开票金额", key: "invoice_amount" },
-      { header: "发票抬头", key: "invoice_info" },
-      { header: "邮箱号", key: "email" },
-      { header: "开票日期", key: "invoice_date" },
-      { header: "客服备注", key: "customer_service_note" },
-      { header: "录入员", key: "recorder" },
+      { header: "订单号", key: "orderNo" },
+      { header: "开票金额", key: "invoiceAmount" },
+      { header: "发票抬头", key: "invoiceTitle" },
     ]);
 
     // 生成文件名
@@ -244,16 +195,13 @@ async function executeBackup(): Promise<void> {
       expireTime: 604800, // 7天
     });
 
-    // 保存备份记录到内存存储
-    const backupId = `backup_${Date.now()}`;
-    backupHistoryStore.create({
-      id: backupId,
+    // 保存备份记录到数据库
+    await supabase.from("backup_history").insert({
       file_name: fileName,
       file_path: fileKey,
       download_url: downloadUrl,
       file_size: buffer.length,
       backup_type: "scheduled",
-      created_at: new Date().toISOString(),
     });
 
     // 清理过期备份
@@ -272,13 +220,16 @@ async function executeBackup(): Promise<void> {
 
     // 发送邮件通知
     try {
-      const configs = systemConfigStore.getAll();
-      const emailConfigRecord = configs.find((c: Record<string, unknown>) => c.config_key === "email_config" || c.id === "email_config");
+      const { data: emailConfigData } = await supabase
+        .from("system_config")
+        .select("config_value")
+        .eq("config_key", "email_config")
+        .single();
       
-      if (emailConfigRecord?.config_value) {
-        const emailConfig = typeof emailConfigRecord.config_value === 'string' 
-          ? JSON.parse(emailConfigRecord.config_value) 
-          : emailConfigRecord.config_value;
+      if (emailConfigData?.config_value) {
+        const emailConfig = typeof emailConfigData.config_value === 'string' 
+          ? JSON.parse(emailConfigData.config_value) 
+          : emailConfigData.config_value;
         
         // 支持多个收件人（recipients数组）或单个收件人（recipient）
         const recipients = emailConfig.recipients && emailConfig.recipients.length > 0
@@ -345,27 +296,30 @@ function addSheet(workbook: ExcelJS.Workbook, name: string, data: Record<string,
 // 清理过期备份
 async function cleanOldBackups(retentionDays: number): Promise<void> {
   try {
+    const supabase = getSupabaseClient();
     const cutoffDate = new Date();
     cutoffDate.setDate(cutoffDate.getDate() - retentionDays);
 
-    // 从内存存储获取所有备份记录
-    const allBackups = backupHistoryStore.getAll();
-    
-    // 过滤出过期的定时备份
-    const oldBackups = allBackups.filter((backup: Record<string, unknown>) => {
-      const createdAt = new Date(backup.created_at as string);
-      return createdAt < cutoffDate && backup.backup_type === "scheduled";
-    });
+    // 获取过期备份记录
+    const { data: oldBackups, error } = await supabase
+      .from("backup_history")
+      .select("*")
+      .lt("created_at", cutoffDate.toISOString())
+      .eq("backup_type", "scheduled");
+
+    if (error || !oldBackups) {
+      console.error("[Auto Backup] 获取过期备份失败:", error);
+      return;
+    }
 
     if (oldBackups.length === 0) {
       console.log("[Auto Backup] 没有需要清理的过期备份");
       return;
     }
 
-    // 删除过期备份记录
-    oldBackups.forEach((backup: Record<string, unknown>) => {
-      backupHistoryStore.delete(backup.id as string);
-    });
+    // 删除数据库记录（S3文件会自动过期）
+    const idsToDelete = oldBackups.map((b) => b.id);
+    await supabase.from("backup_history").delete().in("id", idsToDelete);
 
     console.log(`[Auto Backup] 已清理 ${oldBackups.length} 个过期备份`);
   } catch (error) {
@@ -386,14 +340,24 @@ export async function triggerManualBackup(): Promise<{ success: boolean; url?: s
 // 初始化定时备份（应用启动时调用）
 export async function initScheduledBackup(): Promise<void> {
   try {
-    // 从内存存储读取备份配置
-    const configs = systemConfigStore.getAll();
-    const backupConfigRecord = configs.find((c: Record<string, unknown>) => c.config_key === "backup_config");
+    const supabase = getSupabaseClient();
+    
+    // 从数据库读取备份配置
+    const { data, error } = await supabase
+      .from("system_config")
+      .select("config_value")
+      .eq("config_key", "backup_config")
+      .single();
 
-    const config = backupConfigRecord?.config_value as BackupConfig | null;
+    if (error && error.code !== "PGRST116") {
+      console.error("[Auto Backup] 初始化失败，读取配置出错:", error);
+      return;
+    }
+
+    const config = data?.config_value as BackupConfig | null;
     
     if (config && config.enabled) {
-      console.log("[Auto Backup] 从存储加载配置，启动定时备份...");
+      console.log("[Auto Backup] 从数据库加载配置，启动定时备份...");
       startScheduledBackup(config);
     } else {
       console.log("[Auto Backup] 定时备份未启用");

@@ -1,38 +1,37 @@
-import { NextResponse } from "next/server";
-import { systemConfigStore } from "@/storage/database/memory-store";
+import { NextRequest, NextResponse } from "next/server";
+import { getSupabaseClient } from "@/storage/database/supabase-client";
 
-// 获取邮件通知配置
+// 获取邮件配置
 export async function GET() {
   try {
-    // 使用内存存储
-    const configs = systemConfigStore.getAll();
-    const emailConfig = configs.find((c: Record<string, unknown>) => c.id === "email_config" || c.config_key === "email_config");
+    const supabase = getSupabaseClient();
+    
+    const { data, error } = await supabase
+      .from("system_config")
+      .select("config_value")
+      .eq("config_key", "email_config")
+      .single();
 
-    if (emailConfig && emailConfig.config_value) {
-      const config = JSON.parse(emailConfig.config_value as string);
-      return NextResponse.json({
-        success: true,
-        config: {
-          enabled: config.enabled || false,
-          recipients: config.recipients || (config.recipient ? [config.recipient] : []),
-          smtpHost: config.smtpHost || "smtp.qq.com",
-          smtpPort: config.smtpPort || 465,
-          smtpUser: config.smtpUser || "",
-          smtpPass: "", // 不返回密码
-        },
-      });
+    if (error && error.code !== "PGRST116") {
+      throw error;
     }
+
+    const defaultConfig = {
+      enabled: false,
+      recipients: [],
+      recipient: "", // 保留兼容旧格式
+      smtpHost: "smtp.qq.com",
+      smtpPort: 465,
+      smtpUser: "",
+      smtpPass: "",
+    };
+
+    const config = data?.config_value || defaultConfig;
+    const parsedConfig = typeof config === "string" ? JSON.parse(config) : config;
 
     return NextResponse.json({
       success: true,
-      config: {
-        enabled: false,
-        recipients: [],
-        smtpHost: "smtp.qq.com",
-        smtpPort: 465,
-        smtpUser: "",
-        smtpPass: "",
-      },
+      config: parsedConfig,
     });
   } catch (error) {
     console.error("获取邮件配置失败:", error);
@@ -43,37 +42,43 @@ export async function GET() {
   }
 }
 
-// 保存邮件通知配置
-export async function POST(request: Request) {
+// 保存邮件配置
+export async function POST(request: NextRequest) {
   try {
+    const supabase = getSupabaseClient();
     const body = await request.json();
-    const { enabled, recipients, smtpHost, smtpPort, smtpUser, smtpPass } = body;
+    
+    // 支持新的 recipients 数组和旧的 recipient 字符串
+    const { enabled, recipients, recipient, smtpHost, smtpPort, smtpUser, smtpPass } = body;
+
+    // 如果传入了 recipients 数组则使用，否则使用旧的 recipient
+    const finalRecipients = recipients || (recipient ? [recipient] : []);
 
     const configValue = JSON.stringify({
-      enabled,
-      recipients: recipients || [],
+      enabled: enabled || false,
+      recipients: finalRecipients,
+      recipient: finalRecipients.join(","), // 兼容旧格式
       smtpHost: smtpHost || "smtp.qq.com",
       smtpPort: smtpPort || 465,
       smtpUser: smtpUser || "",
       smtpPass: smtpPass || "",
     });
 
-    // 使用内存存储
-    const existing = systemConfigStore.getAll().find((c: Record<string, unknown>) => c.id === "email_config");
-    
-    if (existing) {
-      systemConfigStore.update("email_config", {
-        config_value: configValue,
-        updated_at: new Date().toISOString(),
-      });
-    } else {
-      systemConfigStore.create({
-        id: "email_config",
-        config_key: "email_config",
-        config_value: configValue,
-        created_at: new Date().toISOString(),
-        updated_at: new Date().toISOString(),
-      });
+    // 使用 upsert 保存配置
+    const { error } = await supabase
+      .from("system_config")
+      .upsert(
+        {
+          id: "email_config",
+          config_key: "email_config",
+          config_value: configValue,
+          updated_at: new Date().toISOString(),
+        },
+        { onConflict: "id" }
+      );
+
+    if (error) {
+      throw error;
     }
 
     return NextResponse.json({

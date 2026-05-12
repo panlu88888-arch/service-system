@@ -18,7 +18,7 @@ interface BackupHistory {
 }
 
 export default function BackupSettingsPage() {
-  const [loading, setLoading] = useState(false); // 改为 false，避免 hydration 问题
+  const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<{ type: "success" | "error"; text: string } | null>(null);
   
@@ -60,10 +60,7 @@ export default function BackupSettingsPage() {
   // 获取备份配置
   const fetchBackupConfig = async () => {
     try {
-      const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 10000);
-      const res = await fetch("/api/backup/schedule", { signal: controller.signal });
-      clearTimeout(timeoutId);
+      const res = await fetch("/api/backup/schedule");
       const data = await res.json();
       if (data.success && data.config) {
         setBackupConfig({
@@ -85,10 +82,7 @@ export default function BackupSettingsPage() {
   const fetchBackupHistory = async () => {
     setHistoryLoading(true);
     try {
-      const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 10000);
-      const res = await fetch("/api/backup/history", { signal: controller.signal });
-      clearTimeout(timeoutId);
+      const res = await fetch("/api/backup/history");
       const data = await res.json();
       if (data.success) {
         setBackupHistory(data.history || []);
@@ -103,10 +97,7 @@ export default function BackupSettingsPage() {
   // 获取邮件配置
   const fetchEmailConfig = async () => {
     try {
-      const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 10000);
-      const res = await fetch("/api/backup/email-config", { signal: controller.signal });
-      clearTimeout(timeoutId);
+      const res = await fetch("/api/backup/email-config");
       const data = await res.json();
       if (data.success && data.config) {
         // 兼容旧的单个收件人格式

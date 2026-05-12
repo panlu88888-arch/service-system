@@ -15,9 +15,6 @@ if (!g.__replaceOrdersStore) {
 if (!g.__cashbackOrdersStore) {
   g.__cashbackOrdersStore = undefined;
 }
-if (!g.__invoiceOrdersStore) {
-  g.__invoiceOrdersStore = undefined;
-}
 if (!g.__systemConfigStore) {
   g.__systemConfigStore = undefined;
 }
@@ -216,26 +213,18 @@ if (!g.__replaceOrdersStore) {
 if (!g.__cashbackOrdersStore) {
   g.__cashbackOrdersStore = new SimpleStore();
 }
-if (!g.__invoiceOrdersStore) {
-  g.__invoiceOrdersStore = new SimpleStore();
-}
 if (!g.__salesStatsStore) {
   g.__salesStatsStore = new SimpleStore();
 }
 if (!g.__systemConfigStore) {
   g.__systemConfigStore = new SimpleStore();
 }
-if (!g.__backupHistoryStore) {
-  g.__backupHistoryStore = new SimpleStore();
-}
 export const afterSalesOrdersStore = g.__afterSalesOrdersStore;
 export const returnOrdersStore = g.__returnOrdersStore;
 export const replaceOrdersStore = g.__replaceOrdersStore;
 export const cashbackOrdersStore = g.__cashbackOrdersStore;
-export const invoiceOrdersStore = g.__invoiceOrdersStore;
 export const salesStatsStore = g.__salesStatsStore;
 export const systemConfigStore = g.__systemConfigStore;
-export const backupHistoryStore = g.__backupHistoryStore;
 
 // Helper functions for querying
 export async function queryTable<T = Record<string, unknown>>(
@@ -272,17 +261,11 @@ export async function queryTable<T = Record<string, unknown>>(
       case "cashback_orders":
         store = cashbackOrdersStore;
         break;
-      case "invoice_orders":
-        store = invoiceOrdersStore;
-        break;
       case "sales_stats":
         store = salesStatsStore;
         break;
       case "system_config":
         store = systemConfigStore;
-        break;
-      case "backup_history":
-        store = backupHistoryStore;
         break;
       default:
         return { data: null, error: new Error(`Unknown table: ${table}`) };
