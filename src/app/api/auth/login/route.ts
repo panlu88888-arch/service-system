@@ -44,48 +44,26 @@ export async function POST(request: NextRequest) {
 
   // 获取用户角色
   let roleName = "user"; // 默认角色
+
+  // 先从内存存储获取角色（更可靠）
+  const { data: memoryUserRoles } = await queryTable("user_roles");
+  console.log("[Login] memoryUserRoles:", memoryUserRoles);
+  const userRole = (memoryUserRoles || []).find(
+    (ur: Record<string, unknown>) => ur.user_id === user.id
+  );
+  console.log("[Login] userRole for", user.id, ":", userRole);
   
-  if (supabase && user.id) {
-    // 首先尝试从 user_roles 表获取角色
-    const { data: userRoles } = await supabase
-      .from("user_roles")
-      .select("role_id")
-      .eq("user_id", user.id)
-      .single();
-    
-    if (userRoles?.role_id) {
-      const { data: role } = await supabase
-        .from("roles")
-        .select("name")
-        .eq("id", userRoles.role_id)
-        .single();
-      if (role?.name) {
-        roleName = role.name;
-      }
-    } else if (user.role) {
-      // 如果 user_roles 没有记录，检查 users.role 是否是角色名称
-      const roleValue = user.role as string;
-      // 检查是否是 UUID 格式（role_id）
-      if (roleValue.includes("-") && roleValue.length > 30) {
-        // 是 role_id，查询角色名称
-        const { data: role } = await supabase
-          .from("roles")
-          .select("name")
-          .eq("id", roleValue)
-          .single();
-        if (role?.name) {
-          roleName = role.name;
-        }
-      } else if (["admin", "manager", "user"].includes(roleValue)) {
-        // 直接是角色名称
-        roleName = roleValue;
-      } else if (roleValue.startsWith("role-")) {
-        // 旧格式 role-xxx，提取角色名
-        roleName = roleValue.replace("role-", "");
-      }
+  if (userRole?.role_id) {
+    const { data: memoryRoles } = await queryTable("roles");
+    console.log("[Login] memoryRoles:", memoryRoles);
+    const role = (memoryRoles || []).find(
+      (r: Record<string, unknown>) => r.id === userRole.role_id
+    );
+    console.log("[Login] found role:", role);
+    if (role?.name) {
+      roleName = role.name as string;
     }
   } else if (user.role) {
-    // 没有 supabase，使用用户表的 role 字段
     const roleValue = user.role as string;
     if (["admin", "manager", "user"].includes(roleValue)) {
       roleName = roleValue;
@@ -93,6 +71,8 @@ export async function POST(request: NextRequest) {
       roleName = roleValue.replace("role-", "");
     }
   }
+  
+  console.log("[Login] Final roleName:", roleName);
 
   // 验证密码 (支持 bcrypt 加密或明文)
   let validPassword = false;
