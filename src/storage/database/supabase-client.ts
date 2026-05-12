@@ -7,11 +7,26 @@ const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.COZE_SUP
 const supabaseKey = process.env.SUPABASE_SERVICE_KEY || process.env.COZE_SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "";
 const isServiceRole = !!process.env.SUPABASE_SERVICE_KEY;
 
-// 创建 Supabase 客户端
+// 创建 Supabase 客户端（带超时配置）
 let supabase: SupabaseClient;
 
 try {
-  supabase = createClient(supabaseUrl, supabaseKey);
+  supabase = createClient(supabaseUrl, supabaseKey, {
+    global: {
+      fetch: (url, options = {}) => {
+        // 创建带超时的 fetch
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), 5000);
+        
+        return fetch(url, {
+          ...options,
+          signal: controller.signal,
+        }).finally(() => {
+          clearTimeout(timeoutId);
+        });
+      },
+    },
+  });
 } catch (error) {
   console.error("Failed to create Supabase client:", error);
   supabase = null as unknown as SupabaseClient;
