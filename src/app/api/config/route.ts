@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseClient } from "@/storage/database/supabase-client";
+import { startScheduledBackup, stopScheduledBackup } from "@/lib/backup-scheduler";
 
 // 默认配置数据（数组格式，前端期望的格式）
 const defaultConfig = {
@@ -21,7 +22,12 @@ const defaultConfig = {
     { name: "双键盘", children: ["黑色", "白色"] },
     { name: "耳机", children: ["黑色", "白色"] }
   ],
-  defectives: ["是", "否"]
+  defectives: ["是", "否"],
+  backupConfig: {
+    enabled: false,
+    backupTime: "03:00",
+    retentionDays: 30
+  }
 };
 
 // 对象转数组格式（数据库存储的是对象，前端需要数组格式）
@@ -83,6 +89,8 @@ export async function GET() {
         mergedConfig.models = convertModelsToArray(item.config_value as Record<string, unknown>);
       } else if (item.config_key === "defectives") {
         mergedConfig.defectives = item.config_value || defaultConfig.defectives;
+      } else if (item.config_key === "backupConfig") {
+        mergedConfig.backupConfig = item.config_value || defaultConfig.backupConfig;
       }
     }
 
@@ -116,7 +124,8 @@ export async function POST(request: NextRequest) {
       "afterSalesTypes",
       "afterSalesReasons",
       "models",
-      "defectives"
+      "defectives",
+      "backupConfig"
     ];
 
     for (const key of configKeys) {
@@ -140,6 +149,15 @@ export async function POST(request: NextRequest) {
         } else {
           console.log(`[Config POST] ${key} saved successfully`);
         }
+      }
+    }
+
+    // 如果备份配置有变化，重启定时任务
+    if (config.backupConfig) {
+      console.log("[Config POST] Restarting backup scheduler with new config");
+      stopScheduledBackup();
+      if (config.backupConfig.enabled) {
+        startScheduledBackup(config.backupConfig);
       }
     }
 

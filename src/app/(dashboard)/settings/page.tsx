@@ -40,12 +40,14 @@ export default function SettingsPage() {
   const [backing, setBacking] = useState(false);
   const [message, setMessage] = useState<{ type: "success" | "error"; text: string } | null>(null);
   const [backupConfig, setBackupConfig] = useState({
-    autoBackupEnabled: false,
-    backupFrequency: "daily",
+    enabled: false,
     backupTime: "03:00",
-    apiKey: "",
-    keepBackups: 7,
+    retentionDays: 7,
   });
+  const [scheduleInfo, setScheduleInfo] = useState<{
+    lastBackupTime?: string;
+    nextBackupTime?: string;
+  }>({});
   const [backupLoading, setBackupLoading] = useState(false);
   const [userRole, setUserRole] = useState<string>("");
   const isAdmin = userRole === "admin";
@@ -68,10 +70,24 @@ export default function SettingsPage() {
   // 获取备份配置
   const fetchBackupConfig = async () => {
     try {
-      const res = await fetch("/api/backup/config");
+      const res = await fetch("/api/backup/schedule");
       const data = await res.json();
       if (data.success && data.config) {
-        setBackupConfig(data.config);
+        // 解析 cron 表达式获取时间
+        const cronParts = data.config.cronExpression?.split(" ") || ["0", "3", "*", "*", "*"];
+        const hour = cronParts[1] || "3";
+        const minute = cronParts[0] || "0";
+        const backupTime = `${hour.padStart(2, "0")}:${minute.padStart(2, "0")}`;
+        
+        setBackupConfig({
+          enabled: data.config.enabled || false,
+          retentionDays: data.config.retentionDays || 7,
+          backupTime,
+        });
+        setScheduleInfo({
+          lastBackupTime: data.config.lastBackupTime,
+          nextBackupTime: data.config.nextBackupTime,
+        });
       }
     } catch (error) {
       console.error("Failed to fetch backup config:", error);
@@ -138,10 +154,19 @@ export default function SettingsPage() {
       const data = await res.json();
       
       // 保存备份配置
-      await fetch("/api/backup/config", {
+      const timeParts = backupConfig.backupTime.split(":");
+      const hour = parseInt(timeParts[0]) || 3;
+      const minute = parseInt(timeParts[1]) || 0;
+      const cronExpression = `${minute} ${hour} * * *`;
+      
+      await fetch("/api/backup/schedule", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(backupConfig)
+        body: JSON.stringify({
+          enabled: backupConfig.enabled,
+          cronExpression,
+          retentionDays: backupConfig.retentionDays,
+        })
       });
       
       if (data.success) {
@@ -356,12 +381,12 @@ export default function SettingsPage() {
                   <p className="text-sm text-gray-500">每天自动备份所有订单数据</p>
                 </div>
                 <Switch
-                  checked={backupConfig.autoBackupEnabled}
-                  onCheckedChange={(checked) => setBackupConfig((prev) => ({ ...prev, autoBackupEnabled: checked }))}
+                  checked={backupConfig.enabled}
+                  onCheckedChange={(checked) => setBackupConfig((prev) => ({ ...prev, enabled: checked }))}
                 />
               </div>
 
-              {backupConfig.autoBackupEnabled && (
+              {backupConfig.enabled && (
                 <>
                   <div>
                     <label className="text-sm font-medium">备份时间</label>
@@ -375,55 +400,34 @@ export default function SettingsPage() {
                   </div>
 
                   <div>
-                    <label className="text-sm font-medium">保留备份数量</label>
+                    <label className="text-sm font-medium">保留天数</label>
                     <Input
                       type="number"
                       min="1"
-                      max="30"
-                      value={backupConfig.keepBackups}
-                      onChange={(e) => setBackupConfig((prev) => ({ ...prev, keepBackups: parseInt(e.target.value) || 7 }))}
+                      max="90"
+                      value={backupConfig.retentionDays}
+                      onChange={(e) => setBackupConfig((prev) => ({ ...prev, retentionDays: parseInt(e.target.value) || 7 }))}
                       className="mt-1"
                     />
-                    <p className="text-xs text-gray-500 mt-1">保留最近N份备份，超出自动清理</p>
+                    <p className="text-xs text-gray-500 mt-1">超过保留天数的备份将自动清理</p>
                   </div>
 
-                  <div>
-                    <label className="text-sm font-medium">备份API密钥</label>
-                    <div className="flex gap-2 mt-1">
-                      <Input
-                        type="password"
-                        value={backupConfig.apiKey}
-                        onChange={(e) => setBackupConfig((prev) => ({ ...prev, apiKey: e.target.value }))}
-                        placeholder="设置定时任务调用密钥"
-                      />
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() => {
-                          const newKey = crypto.randomUUID();
-                          setBackupConfig((prev) => ({ ...prev, apiKey: newKey }));
-                        }}
-                      >
-                        生成
-                      </Button>
-                    </div>
-                    <p className="text-xs text-gray-500 mt-1">
-                      用于定时任务验证。请妥善保管，不要泄露
-                    </p>
-                  </div>
-
-                  {backupConfig.apiKey && (
-                    <div className="p-3 bg-gray-50 rounded-lg">
-                      <p className="text-xs font-medium text-gray-700 mb-2">定时任务调用地址：</p>
-                      <code className="text-xs break-all text-blue-600">
-                        {typeof window !== 'undefined' ? window.location.origin : ''}/api/backup/schedule?api_key={backupConfig.apiKey}
-                      </code>
-                      <p className="text-xs text-gray-500 mt-2">
-                        在定时任务服务中添加此URL，每天在设定时间自动触发备份
+                  {scheduleInfo.nextBackupTime && (
+                    <div className="p-3 bg-blue-50 rounded-lg">
+                      <p className="text-sm text-blue-700">
+                        下次备份时间：{new Date(scheduleInfo.nextBackupTime).toLocaleString("zh-CN", { timeZone: "Asia/Shanghai" })}
                       </p>
                     </div>
                   )}
                 </>
+              )}
+
+              {scheduleInfo.lastBackupTime && (
+                <div className="p-3 bg-gray-50 rounded-lg">
+                  <p className="text-sm text-gray-600">
+                    上次备份时间：{new Date(scheduleInfo.lastBackupTime).toLocaleString("zh-CN", { timeZone: "Asia/Shanghai" })}
+                  </p>
+                </div>
               )}
 
               <Button
