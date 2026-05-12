@@ -1,105 +1,49 @@
 import { NextRequest, NextResponse } from "next/server";
+import { LLMClient, Config, HeaderUtils, Message, ContentPart } from "coze-coding-dev-sdk";
 
-// 获取火山引擎 Access Token
-async function getVolcAccessToken(): Promise<string | null> {
-  // 优先使用 COZE_WORKLOAD_API_TOKEN (沙箱环境)
-  const cozeToken = process.env.COZE_WORKLOAD_API_TOKEN;
-  if (cozeToken) {
-    return cozeToken;
+// 将URL或Data URL转换为base64 Data URL
+async function convertToBase64DataUrl(url: string): Promise<string> {
+  console.log("[Invoice] Converting URL to base64:", url.substring(0, 100));
+  
+  // 如果已经是data URL，直接返回
+  if (url.startsWith("data:")) {
+    console.log("[Invoice] URL is already data URL");
+    return url;
   }
-  return null;
-}
-
-// 调用火山引擎 Vision API 进行图像识别
-async function recognizeWithVision(imageBase64: string, text: string): Promise<any> {
-  const token = await getVolcAccessToken();
-  if (!token) {
-    throw new Error("未配置 API Token");
-  }
-
-  // 使用火山引擎方舟 API
-  const response = await fetch("https://ark.cn-beijing.volces.com/api/v3/chat/completions", {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      "Authorization": `Bearer ${token}`
-    },
-    body: JSON.stringify({
-      model: "doubao-seed-1.5-thinking-pro",
-      messages: [
-        {
-          role: "user",
-          content: [
-            {
-              type: "text",
-              text: `你是一个专业的发票信息识别助手。请从以下文本或图片中提取发票申请信息。
-
-请提取以下字段（找不到的值填空字符串 ""）：
-- platform: 购货平台（如天猫、京东、抖音等）
-- orderNo: 订单编号
-- invoiceAmount: 发票金额（数字）
-- invoiceDate: 开票日期（YYYY-MM-DD格式）
-- invoiceTitle: 发票抬头（公司或个人姓名）
-- remark: 备注
-
-只返回 JSON 格式，不要其他内容。`
-            },
-            ...(imageBase64 ? [{
-              type: "image_url" as const,
-              image_url: {
-                url: `data:image/jpeg;base64,${imageBase64}`
-              }
-            }] : []),
-            ...(text ? [{
-              type: "text" as const,
-              text: `\n用户输入的文本：\n${text}`
-            }] : [])
-          ]
-        }
-      ],
-      max_tokens: 1000,
-      stream: false
-    })
-  });
-
-  if (!response.ok) {
-    const errorText = await response.text();
-    throw new Error(`API 请求失败: ${response.status} ${errorText}`);
-  }
-
-  const data = await response.json();
-  console.log("[Invoice Recognize] API response:", JSON.stringify(data).substring(0, 500));
-
-  // 解析返回内容
-  const content = data.choices?.[0]?.message?.content;
-  if (!content) {
-    throw new Error("API 返回内容为空");
-  }
-
-  // 尝试解析 JSON
+  
+  // 否则下载图片并转换为base64
   try {
-    // 移除可能的 markdown 代码块标记
-    let jsonStr = content;
-    if (content.includes("```json")) {
-      jsonStr = content.replace(/```json\n?/g, "").replace(/```\n?/g, "");
-    } else if (content.includes("```")) {
-      jsonStr = content.replace(/```\n?/g, "");
+    console.log("[Invoice] Fetching image from URL...");
+    const response = await fetch(url, {
+      method: 'GET',
+      headers: {
+        'Accept': 'image/*',
+      },
+    });
+    console.log("[Invoice] Fetch response status:", response.status, "ok:", response.ok);
+    
+    if (!response.ok) {
+      console.error("[Invoice] Fetch failed with status:", response.status);
+      throw new Error(`Failed to fetch image: ${response.status}`);
     }
     
-    // 尝试提取 JSON 对象
-    const jsonMatch = jsonStr.match(/\{[\s\S]*\}/);
-    if (jsonMatch) {
-      return JSON.parse(jsonMatch[0]);
-    }
+    const contentType = response.headers.get("content-type") || "image/png";
+    console.log("[Invoice] Content-Type:", contentType);
     
-    return JSON.parse(jsonStr);
-  } catch (e) {
-    console.error("[Invoice Recognize] JSON parse error:", e);
-    throw new Error("无法解析识别结果: " + content.substring(0, 100));
+    const arrayBuffer = await response.arrayBuffer();
+    console.log("[Invoice] ArrayBuffer size:", arrayBuffer.byteLength);
+    const buffer = Buffer.from(arrayBuffer);
+    const base64 = buffer.toString("base64");
+    const dataUrl = `data:${contentType};base64,${base64}`;
+    console.log("[Invoice] Generated data URL length:", dataUrl.length);
+    return dataUrl;
+  } catch (error) {
+    console.error("[Invoice] Failed to convert image to base64:", error);
+    throw error;
   }
 }
 
-// 纯文本识别
+// 从纯文本中识别发票信息（备用方案）
 function recognizeFromText(text: string): any {
   const result: any = {
     platform: "",
@@ -109,15 +53,12 @@ function recognizeFromText(text: string): any {
     invoiceTitle: "",
     remark: ""
   };
-
-  if (!text) return result;
-
-  // 提取订单号（多种模式）
+  
+  // 提取订单号
   const orderPatterns = [
-    /订单[号#：:]\s*([A-Za-z0-9]{10,30})/i,
-    /订单编号[：:]\s*([A-Za-z0-9]{10,30})/i,
-    /Order[_\s]?[Nn]o[.：:]\s*([A-Za-z0-9]{10,30})/i,
-    /([0-9]{15,25})/
+    /订单号[：:]\s*([A-Z0-9]{10,30})/i,
+    /订单[：:]\s*([A-Z0-9]{10,30})/i,
+    /(\d{15,25})/,
   ];
   for (const pattern of orderPatterns) {
     const match = text.match(pattern);
@@ -126,147 +67,220 @@ function recognizeFromText(text: string): any {
       break;
     }
   }
-
+  
   // 提取金额
   const amountPatterns = [
-    /发票?金额[：:]\s*[¥￥]?\s*([\d,]+\.?\d*)/,
-    /金额[：:]\s*[¥￥]?\s*([\d,]+\.?\d*)/,
-    /([\d,]+\.?\d*)\s*[元]/
+    /金额[：:]\s*([¥￥]?\s*[\d,]+\.?\d*)/,
+    /(?:总价|合计)[：:]\s*([¥￥]?\s*[\d,]+\.?\d*)/,
+    /([¥￥][\d,]+\.?\d{0,2})/,
   ];
   for (const pattern of amountPatterns) {
     const match = text.match(pattern);
     if (match) {
-      result.invoiceAmount = match[1].replace(/,/g, "");
+      result.invoiceAmount = match[1].replace(/[¥￥,\s]/g, "");
       break;
     }
   }
-
+  
   // 提取日期
   const datePatterns = [
     /(\d{4}[-/年]\d{1,2}[-/月]\d{1,2}[日]?)/,
-    /(\d{4})\s*[-/年]\s*(\d{1,2})\s*[-/月]\s*(\d{1,2})/
+    /(\d{4})\.(\d{1,2})\.(\d{1,2})/,
   ];
   for (const pattern of datePatterns) {
     const match = text.match(pattern);
     if (match) {
-      result.invoiceDate = match[0].replace(/[年月]/g, "-").replace(/日/g, "").replace(/--/g, "-");
+      result.invoiceDate = match[0].replace(/年|月|日/g, "-").replace(/^\-|\-$/g, "").replace(/\.{2,}/g, "-");
       break;
     }
   }
-
+  
   // 提取平台
-  const platforms = ["天猫", "京东", "抖音", "拼多多", "小红书", "快手", "得物", "淘宝"];
-  for (const p of platforms) {
-    if (text.includes(p)) {
-      result.platform = p;
+  const platformPatterns = [
+    /(天猫|淘宝|京东|抖音|拼多多|小红书|快手|得物|有品|微信|小红书)/,
+  ];
+  for (const pattern of platformPatterns) {
+    const match = text.match(pattern);
+    if (match) {
+      result.platform = match[1];
       break;
     }
   }
-
+  
   // 提取发票抬头
   const titlePatterns = [
-    /发票?抬头[：:]\s*([^\n\r,，,]{2,30})/,
+    /发票抬头[：:]\s*([^\n\r,，,]{2,30})/,
     /公司名称[：:]\s*([^\n\r,，,]{2,30})/,
-    /([\u4e00-\u9fa5]{2,10})(?:发票|$)/
+    /名称[：:]\s*([^\n\r,，,]{2,30})/,
+    /(刘\S{1,10}|王\S{1,10}|张\S{1,10}|李\S{1,10})发票/,
   ];
   for (const pattern of titlePatterns) {
     const match = text.match(pattern);
     if (match) {
-      result.invoiceTitle = match[1].trim();
+      result.invoiceTitle = match[1];
       break;
     }
   }
-
+  
   return result;
 }
 
 export async function POST(request: NextRequest) {
   try {
+    // 支持 multipart/form-data 和 application/json
     const contentType = request.headers.get("content-type") || "";
     
     let text = "";
-    let imageBase64 = "";
+    let imageUrl = "";
     
-    // 支持 multipart/form-data (File对象) 和 application/json (base64字符串)
     if (contentType.includes("multipart/form-data")) {
       const formData = await request.formData();
       text = formData.get("text") as string || "";
-      const image = formData.get("image");
-      
-      if (image) {
-        // 检查是否是 File 类型（有 arrayBuffer 方法）
-        if (typeof (image as any).arrayBuffer === 'function') {
-          const bytes = await (image as File).arrayBuffer();
-          imageBase64 = Buffer.from(bytes).toString("base64");
-        } else {
-          // 已经是 base64 字符串，移除 data:image/...;base64, 前缀
-          const base64Str = image as string;
-          imageBase64 = base64Str.replace(/^data:image\/\w+;base64,/, "");
-        }
-      }
+      imageUrl = formData.get("image") as string || "";
     } else {
-      // JSON 格式
       const body = await request.json();
       text = body.text || "";
-      imageBase64 = body.image || "";
+      imageUrl = body.imageUrl || body.image || "";
     }
 
-    console.log("[Invoice Recognize] Request received, has text:", !!text, "has image:", !!imageBase64);
+    console.log("[Invoice Recognize] Request received, has text:", !!text, "has imageUrl:", !!imageUrl);
 
-    // 如果有图片，进行图像识别
-    if (imageBase64) {
-      try {
-        const result = await recognizeWithVision(imageBase64, text);
-        console.log("[Invoice Recognize] Vision result:", JSON.stringify(result));
-        
-        return NextResponse.json({
-          success: true,
-          data: {
-            platform: result.platform || "",
-            orderNo: result.orderNo || result.order_no || "",
-            invoiceAmount: result.invoiceAmount || result.invoice_amount || "",
-            invoiceDate: result.invoiceDate || result.invoice_date || "",
-            invoiceTitle: result.invoiceTitle || result.invoice_title || "",
-            remark: result.remark || ""
-          }
-        });
-      } catch (visionError: any) {
-        console.error("[Invoice Recognize] Vision error:", visionError);
-        // 如果图像识别失败，回退到纯文本识别
-        if (text) {
-          const textResult = recognizeFromText(text);
-          return NextResponse.json({
-            success: true,
-            data: textResult,
-            fallback: true
-          });
-        }
-        return NextResponse.json({
-          success: false,
-          error: "图像识别失败: " + visionError.message
-        }, { status: 500 });
-      }
+    if (!text && !imageUrl) {
+      return NextResponse.json(
+        { success: false, error: "请提供文本内容或图片URL" },
+        { status: 400 }
+      );
     }
 
-    // 纯文本识别
+    // 使用 SDK 的 LLMClient（与 smart-input 相同的方式）
+    const customHeaders = HeaderUtils.extractForwardHeaders(request.headers);
+    const config = new Config();
+    const client = new LLMClient(config, customHeaders);
+
+    // Build content parts
+    const contentParts: ContentPart[] = [];
+
     if (text) {
-      const result = recognizeFromText(text);
-      return NextResponse.json({
-        success: true,
-        data: result
+      contentParts.push({
+        type: "text",
+        text: `${text}\n\n请提取上述内容中的发票信息，返回JSON格式。`,
       });
     }
 
-    return NextResponse.json({
-      success: false,
-      error: "请提供图片或文本内容"
-    }, { status: 400 });
+    if (imageUrl) {
+      // 将图片URL转换为base64 Data URL
+      try {
+        imageUrl = await convertToBase64DataUrl(imageUrl);
+        console.log("[Invoice] Converted image URL (first 100 chars):", imageUrl.substring(0, 100));
+      } catch (error) {
+        return NextResponse.json(
+          { success: false, error: "图片加载失败，请检查图片链接是否有效" },
+          { status: 400 }
+        );
+      }
+      
+      contentParts.push({
+        type: "image_url",
+        image_url: {
+          url: imageUrl,
+          detail: "high",
+        },
+      });
+    }
 
-  } catch (error: any) {
-    console.error("[Invoice Recognize] Error:", error);
+    const systemPrompt = `你是一个专业的发票信息识别助手。请从以下文本或图片中提取发票申请信息。
+
+需要提取的字段：
+- platform: 购货平台（如天猫、京东、抖音等）
+- orderNo: 订单编号
+- invoiceAmount: 发票金额（数字，如 499.00）
+- invoiceDate: 开票日期（YYYY-MM-DD格式）
+- invoiceTitle: 发票抬头（公司或个人姓名）
+- remark: 备注
+
+请以JSON格式返回，只返回JSON，不要有其他文字。
+如果某个字段无法确定，请使用空字符串""。`;
+
+    const messages: Message[] = [
+      { role: "user", content: contentParts },
+    ];
+
+    // Call LLM for extraction
+    const response = await client.invoke(
+      [
+        { role: "system", content: systemPrompt },
+        ...messages,
+      ],
+      {
+        model: "doubao-seed-1-8-251228",
+        temperature: 0.3,
+      }
+    );
+
+    // Parse the response
+    let extractedData;
+    const rawContent = response.content.trim();
+    console.log("[Invoice] LLM raw response:", rawContent);
+    
+    try {
+      // Try to extract JSON from the response
+      const jsonMatch = rawContent.match(/\{[\s\S]*\}/);
+      if (jsonMatch) {
+        extractedData = JSON.parse(jsonMatch[0]);
+      } else {
+        // Try to parse the whole content as JSON
+        extractedData = JSON.parse(rawContent);
+      }
+    } catch {
+      // 如果 JSON 解析失败，回退到纯文本识别
+      console.log("[Invoice] JSON parse failed, using text recognition");
+      if (text) {
+        extractedData = recognizeFromText(text);
+      } else {
+        return NextResponse.json({
+          success: false,
+          error: "无法从图片中识别发票信息，请尝试输入文本描述",
+        }, { status: 400 });
+      }
+    }
+    
+    console.log("[Invoice] Parsed data:", extractedData);
+
+    // 标准化字段名
     return NextResponse.json({
-      success: false,
-      error: error.message || "识别失败"
-    }, { status: 500 });
+      success: true,
+      data: {
+        platform: extractedData.platform || "",
+        orderNo: extractedData.orderNo || "",
+        invoiceAmount: extractedData.invoiceAmount || extractedData.amount || "",
+        invoiceDate: extractedData.invoiceDate || extractedData.date || "",
+        invoiceTitle: extractedData.invoiceTitle || extractedData.title || "",
+        remark: extractedData.remark || ""
+      }
+    });
+  } catch (error: any) {
+    console.error("[Invoice] Smart input error:", error);
+    
+    // 检测特定错误类型
+    const errorMessage = error?.message || '';
+    
+    if (errorMessage.includes('Image dimensions are too small')) {
+      return NextResponse.json(
+        { success: false, error: "图片尺寸太小，请使用尺寸大于14x14像素的图片" },
+        { status: 400 }
+      );
+    }
+    
+    if (errorMessage.includes('Invalid base64')) {
+      return NextResponse.json(
+        { success: false, error: "图片格式无效，请确保图片清晰且可正常加载" },
+        { status: 400 }
+      );
+    }
+    
+    return NextResponse.json(
+      { success: false, error: "智能识别失败，请重试" },
+      { status: 500 }
+    );
   }
 }
