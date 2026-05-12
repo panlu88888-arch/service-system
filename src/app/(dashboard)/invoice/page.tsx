@@ -311,7 +311,10 @@ export default function InvoicePage() {
         resetForm();
         setEditOrder(null);
         setIsDialogOpen(false);
-        fetchOrders();
+        // 强制刷新数据
+        await fetchOrders();
+        // 显示成功提示
+        alert(editOrder ? "编辑成功" : "新增成功");
       } else {
         alert(data.error || "操作失败");
       }
