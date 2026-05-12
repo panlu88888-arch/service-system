@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseClient } from "@/storage/database/supabase-client";
 import ExcelJS from "exceljs";
 
-interface ReturnOrder {
+interface DbReturnOrder {
   id: string;
   date: string | null;
   platform: string | null;
@@ -25,9 +25,36 @@ interface ReturnOrder {
   defective: string | null;
   sn_code: string | null;
   customer_service_note: string | null;
+  refund_date: string | null;
   user_id: string | null;
   created_at: string;
   updated_at: string;
+}
+
+// 数据库字段映射到前端字段（与前端页面一致）
+function mapToFrontend(record: DbReturnOrder) {
+  return {
+    refundDate: record.date || record.refund_date || "",  // 退款日期
+    platform: record.platform || "",
+    orderNo: record.order_no || "",
+    customerName: record.customer_name || "",
+    phone: record.phone || "",
+    address: record.address || "",
+    price: record.price || "",
+    refundAmount: record.refund_amount || record.price || "",
+    afterSalesType: record.after_sales_type || "退货",
+    afterSalesReason: record.return_reason || "",  // 售后原因
+    remark: record.remark || "",
+    returnLogisticsNo: record.return_logistics_no || "",
+    arrivalDate: record.arrival_date || "",
+    model: record.model || "",
+    snCode: record.sn_code || "",
+    defective: record.defective || "",
+    refundStatus: record.refund_status || "待处理",
+    recorder: record.recorder || "",
+    specialNote: record.special_note || "",
+    customerServiceNote: record.customer_service_note || "",
+  };
 }
 
 export async function GET(request: NextRequest) {
@@ -54,9 +81,9 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ success: false, error: "查询失败" }, { status: 500 });
     }
 
-    let orderList: ReturnOrder[] = (orders || []) as ReturnOrder[];
+    let orderList: DbReturnOrder[] = (orders || []) as DbReturnOrder[];
 
-    // Apply filters
+    // Apply filters (与列表API一致)
     if (search) {
       const lowerSearch = search.toLowerCase();
       orderList = orderList.filter(
@@ -88,9 +115,12 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ success: false, error: "没有数据可导出" });
     }
 
+    // 映射到前端字段名
+    const mappedOrders = orderList.map(mapToFrontend);
+
     // 按平台分组
-    const platformGroups: Record<string, ReturnOrder[]> = {};
-    orderList.forEach((order) => {
+    const platformGroups: Record<string, typeof mappedOrders> = {};
+    mappedOrders.forEach((order) => {
       const platformName = order.platform || "未分类";
       if (!platformGroups[platformName]) {
         platformGroups[platformName] = [];
@@ -125,7 +155,7 @@ export async function GET(request: NextRequest) {
     // 添加各平台汇总数据
     Object.entries(platformGroups).forEach(([platformName, orders]) => {
       const platformTotal = orders.reduce(
-        (sum, o) => sum + (parseFloat(o.refund_amount || "0") || 0),
+        (sum, o) => sum + (parseFloat(o.refundAmount) || 0),
         0
       );
       summarySheet.addRow({
@@ -149,28 +179,27 @@ export async function GET(request: NextRequest) {
     Object.entries(platformGroups).forEach(([platformName, orders]) => {
       const sheet = workbook.addWorksheet(platformName.substring(0, 31)); // Excel sheet 名称最多31个字符
       
-      // 设置列
+      // 设置列（与前端页面显示一致）
       sheet.columns = [
-        { header: "退款日期", key: "date", width: 12 },
+        { header: "退款日期", key: "refundDate", width: 12 },
         { header: "购货平台", key: "platform", width: 15 },
-        { header: "订单号", key: "order_no", width: 20 },
-        { header: "客户姓名", key: "customer_name", width: 12 },
+        { header: "订单编号", key: "orderNo", width: 20 },
+        { header: "客户姓名", key: "customerName", width: 12 },
         { header: "电话", key: "phone", width: 15 },
         { header: "地址", key: "address", width: 30 },
         { header: "价格", key: "price", width: 12 },
-        { header: "退款金额", key: "refund_amount", width: 12 },
-        { header: "售后类型", key: "after_sales_type", width: 12 },
-        { header: "售后原因", key: "after_sales_reason", width: 20 },
-        { header: "退货原因", key: "return_reason", width: 20 },
+        { header: "退款金额", key: "refundAmount", width: 12 },
+        { header: "售后类型", key: "afterSalesType", width: 12 },
+        { header: "售后原因", key: "afterSalesReason", width: 20 },
         { header: "备注", key: "remark", width: 20 },
-        { header: "特殊备注", key: "special_note", width: 20 },
-        { header: "客服备注", key: "customer_service_note", width: 20 },
-        { header: "退回物流单号", key: "return_logistics_no", width: 20 },
-        { header: "到仓日期", key: "arrival_date", width: 12 },
+        { header: "特殊备注", key: "specialNote", width: 20 },
+        { header: "客服备注", key: "customerServiceNote", width: 20 },
+        { header: "退回物流单号", key: "returnLogisticsNo", width: 20 },
+        { header: "到仓日期", key: "arrivalDate", width: 12 },
         { header: "型号", key: "model", width: 15 },
-        { header: "SN码", key: "sn_code", width: 20 },
+        { header: "SN码", key: "snCode", width: 20 },
         { header: "副品", key: "defective", width: 8 },
-        { header: "退款状态", key: "refund_status", width: 10 },
+        { header: "退款状态", key: "refundStatus", width: 10 },
         { header: "录入员", key: "recorder", width: 10 },
       ];
 
@@ -184,39 +213,17 @@ export async function GET(request: NextRequest) {
 
       // 添加数据
       orders.forEach((order) => {
-        sheet.addRow({
-          date: order.date || "",
-          platform: order.platform || "",
-          order_no: order.order_no || "",
-          customer_name: order.customer_name || "",
-          phone: order.phone || "",
-          address: order.address || "",
-          price: order.price || "",
-          refund_amount: order.refund_amount || "",
-          after_sales_type: order.after_sales_type || "",
-          after_sales_reason: order.after_sales_reason || "",
-          return_reason: order.return_reason || "",
-          remark: order.remark || "",
-          special_note: order.special_note || "",
-          customer_service_note: order.customer_service_note || "",
-          return_logistics_no: order.return_logistics_no || "",
-          arrival_date: order.arrival_date || "",
-          model: order.model || "",
-          sn_code: order.sn_code || "",
-          defective: order.defective || "",
-          refund_status: order.refund_status || "",
-          recorder: order.recorder || "",
-        });
+        sheet.addRow(order);
       });
 
       // 添加合计行
       const platformTotal = orders.reduce(
-        (sum, o) => sum + (parseFloat(o.refund_amount || "0") || 0),
+        (sum, o) => sum + (parseFloat(o.refundAmount) || 0),
         0
       );
       sheet.addRow({
-        order_no: "合计",
-        refund_amount: platformTotal.toFixed(2),
+        orderNo: "合计",
+        refundAmount: platformTotal.toFixed(2),
       });
       sheet.getRow(sheet.rowCount).font = { bold: true };
     });
