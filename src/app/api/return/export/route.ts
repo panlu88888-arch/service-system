@@ -187,11 +187,9 @@ export async function GET(request: NextRequest) {
         { header: "客户姓名", key: "customerName", width: 12 },
         { header: "电话", key: "phone", width: 15 },
         { header: "地址", key: "address", width: 30 },
-        { header: "价格", key: "price", width: 12 },
         { header: "退款金额", key: "refundAmount", width: 12 },
         { header: "售后类型", key: "afterSalesType", width: 12 },
         { header: "售后原因", key: "afterSalesReason", width: 20 },
-        { header: "备注", key: "remark", width: 20 },
         { header: "特殊备注", key: "specialNote", width: 20 },
         { header: "客服备注", key: "customerServiceNote", width: 20 },
         { header: "退回物流单号", key: "returnLogisticsNo", width: 20 },
@@ -211,9 +209,28 @@ export async function GET(request: NextRequest) {
         fgColor: { argb: "FFE0E0E0" },
       };
 
-      // 添加数据
+      // 添加数据（只添加columns中定义的列）
       orders.forEach((order) => {
-        sheet.addRow(order);
+        sheet.addRow({
+          refundDate: order.refundDate,
+          platform: order.platform,
+          orderNo: order.orderNo,
+          customerName: order.customerName,
+          phone: order.phone,
+          address: order.address,
+          refundAmount: order.refundAmount,
+          afterSalesType: order.afterSalesType,
+          afterSalesReason: order.afterSalesReason,
+          specialNote: order.specialNote,
+          customerServiceNote: order.customerServiceNote,
+          returnLogisticsNo: order.returnLogisticsNo,
+          arrivalDate: order.arrivalDate,
+          model: order.model,
+          snCode: order.snCode,
+          defective: order.defective,
+          refundStatus: order.refundStatus,
+          recorder: order.recorder,
+        });
       });
 
       // 添加合计行
