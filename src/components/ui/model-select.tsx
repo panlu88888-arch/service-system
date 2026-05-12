@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useRef } from "react";
+import { createPortal } from "react-dom";
 import { Input } from "@/components/ui/input";
 import { Search, X, ChevronRight, ChevronDown } from "lucide-react";
 
@@ -84,6 +85,117 @@ export function ModelSelect({
     setExpandedGroup(expandedGroup === groupValue ? null : groupValue);
   };
 
+  // 计算下拉面板位置
+  const getDropdownStyle = (): React.CSSProperties => {
+    if (typeof window === 'undefined' || !containerRef.current) {
+      return { position: 'fixed', top: 0, left: 0, width: '100%', zIndex: 9999 };
+    }
+    const rect = containerRef.current.getBoundingClientRect();
+    return {
+      position: 'fixed' as const,
+      top: rect.bottom + 4,
+      left: rect.left,
+      width: rect.width,
+      zIndex: 9999,
+    };
+  };
+
+  // 下拉面板内容
+  const dropdownContent = isOpen && (
+    <div 
+      className="bg-white border border-gray-200 rounded-lg shadow-xl max-h-80 overflow-y-auto"
+      style={getDropdownStyle()}
+    >
+      {search ? (
+        // 搜索模式
+        <div className="py-1">
+          {filteredFlat.length === 0 ? (
+            <div className="px-4 py-6 text-sm text-gray-500 text-center">
+              未找到匹配的选项
+            </div>
+          ) : (
+            filteredFlat.map((val) => (
+              <button
+                key={val}
+                type="button"
+                onClick={() => handleSelect(val)}
+                className={`block w-full text-left px-4 py-2.5 text-sm hover:bg-blue-50 transition-colors ${
+                  val === value ? "bg-blue-100 text-blue-700 font-medium" : "text-gray-700"
+                }`}
+              >
+                {val}
+              </button>
+            ))
+          )}
+          {/* 自定义输入 */}
+          {search && !flatValues.some(v => v.toLowerCase() === search.toLowerCase()) && (
+            <button
+              type="button"
+              onClick={() => handleSelect(search)}
+              className="block w-full text-left px-4 py-2.5 text-sm text-blue-600 hover:bg-blue-50 border-t border-gray-100 font-medium"
+            >
+              + 使用自定义："{search}"
+            </button>
+          )}
+        </div>
+      ) : (
+        // 分类模式
+        <div className="py-1">
+          {options.length === 0 ? (
+            <div className="px-4 py-6 text-sm text-gray-500 text-center">
+              暂无选项，请先在系统设置中配置型号
+            </div>
+          ) : (
+            options.map((group, groupIndex) => (
+              <div key={group.value} className={`px-3 py-1 ${groupIndex > 0 ? 'border-t border-gray-100' : ''}`}>
+                {/* 父级标题 */}
+                <button
+                  type="button"
+                  onClick={() => handleGroupClick(group.value)}
+                  className={`flex items-center justify-between w-full px-3 py-2.5 text-sm font-medium rounded-md transition-colors ${
+                    expandedGroup === group.value 
+                      ? "bg-blue-50 text-blue-700" 
+                      : "bg-gray-50 text-gray-600 hover:bg-gray-100"
+                  }`}
+                >
+                  <span>{group.label}</span>
+                  {expandedGroup === group.value ? (
+                    <ChevronDown className="w-4 h-4" />
+                  ) : (
+                    <ChevronRight className="w-4 h-4" />
+                  )}
+                </button>
+                
+                {/* 子选项 */}
+                {expandedGroup === group.value && group.children && (
+                  <div className="mt-1 ml-2 space-y-0.5">
+                    {group.children.map((child) => (
+                      <button
+                        key={child.value}
+                        type="button"
+                        onClick={() => handleSelect(child.value)}
+                        className={`block w-full text-left px-3 py-2.5 text-sm rounded-md transition-colors ${
+                          child.value === value 
+                            ? "bg-blue-100 text-blue-700 font-medium" 
+                            : "text-gray-600 hover:bg-blue-50"
+                        }`}
+                      >
+                        <span className="flex items-center gap-2">
+                          <span className="w-1.5 h-1.5 rounded-full bg-gray-300 flex-shrink-0"></span>
+                          <span className="truncate">{child.label}</span>
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            ))
+          )}
+        </div>
+      )}
+    </div>
+  );
+
   return (
     <div ref={containerRef} className={`relative ${className}`}>
       <div className="flex gap-1">
@@ -113,94 +225,7 @@ export function ModelSelect({
         )}
       </div>
 
-      {isOpen && (
-        <div 
-          className="absolute z-[9999] left-0 right-0 mt-1 bg-white border border-gray-200 rounded-lg shadow-xl max-h-80 overflow-y-auto"
-          style={{ minWidth: "100%" }}
-        >
-          {search ? (
-            // 搜索模式
-            <div className="py-1">
-              {filteredFlat.length === 0 ? (
-                <div className="px-4 py-6 text-sm text-gray-500 text-center">
-                  未找到匹配的选项
-                </div>
-              ) : (
-                filteredFlat.map((val) => (
-                  <button
-                    key={val}
-                    type="button"
-                    onClick={() => handleSelect(val)}
-                    className={`block w-full text-left px-4 py-2.5 text-sm hover:bg-blue-50 transition-colors ${
-                      val === value ? "bg-blue-100 text-blue-700 font-medium" : "text-gray-700"
-                    }`}
-                  >
-                    {val}
-                  </button>
-                ))
-              )}
-              {/* 自定义输入 */}
-              {search && !flatValues.some(v => v.toLowerCase() === search.toLowerCase()) && (
-                <button
-                  type="button"
-                  onClick={() => handleSelect(search)}
-                  className="block w-full text-left px-4 py-2.5 text-sm text-blue-600 hover:bg-blue-50 border-t border-gray-100 font-medium"
-                >
-                  + 使用自定义："{search}"
-                </button>
-              )}
-            </div>
-          ) : (
-            // 分类模式
-            <div className="py-1">
-              {options.map((group, groupIndex) => (
-                <div key={group.value} className={`px-3 py-1 ${groupIndex > 0 ? 'border-t border-gray-100' : ''}`}>
-                  {/* 父级标题 */}
-                  <button
-                    type="button"
-                    onClick={() => handleGroupClick(group.value)}
-                    className={`flex items-center justify-between w-full px-3 py-2.5 text-sm font-medium rounded-md transition-colors ${
-                      expandedGroup === group.value 
-                        ? "bg-blue-50 text-blue-700" 
-                        : "bg-gray-50 text-gray-600 hover:bg-gray-100"
-                    }`}
-                  >
-                    <span>{group.label}</span>
-                    {expandedGroup === group.value ? (
-                      <ChevronDown className="w-4 h-4" />
-                    ) : (
-                      <ChevronRight className="w-4 h-4" />
-                    )}
-                  </button>
-                  
-                  {/* 子选项 */}
-                  {expandedGroup === group.value && group.children && (
-                    <div className="mt-1 ml-2 space-y-0.5">
-                      {group.children.map((child) => (
-                        <button
-                          key={child.value}
-                          type="button"
-                          onClick={() => handleSelect(child.value)}
-                          className={`block w-full text-left px-3 py-2.5 text-sm rounded-md transition-colors ${
-                            child.value === value 
-                              ? "bg-blue-100 text-blue-700 font-medium" 
-                              : "text-gray-600 hover:bg-blue-50"
-                          }`}
-                        >
-                          <span className="flex items-center gap-2">
-                            <span className="w-1.5 h-1.5 rounded-full bg-gray-300 flex-shrink-0"></span>
-                            <span className="truncate">{child.label}</span>
-                          </span>
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-      )}
+      {typeof window !== 'undefined' && createPortal(dropdownContent, document.body)}
     </div>
   );
 }
