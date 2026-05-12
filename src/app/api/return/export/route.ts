@@ -157,16 +157,21 @@ export async function GET(request: NextRequest) {
         { header: "客户姓名", key: "customer_name", width: 12 },
         { header: "电话", key: "phone", width: 15 },
         { header: "地址", key: "address", width: 30 },
+        { header: "价格", key: "price", width: 12 },
         { header: "退款金额", key: "refund_amount", width: 12 },
         { header: "售后类型", key: "after_sales_type", width: 12 },
         { header: "售后原因", key: "after_sales_reason", width: 20 },
+        { header: "退货原因", key: "return_reason", width: 20 },
         { header: "备注", key: "remark", width: 20 },
+        { header: "特殊备注", key: "special_note", width: 20 },
+        { header: "客服备注", key: "customer_service_note", width: 20 },
         { header: "退回物流单号", key: "return_logistics_no", width: 20 },
         { header: "到仓日期", key: "arrival_date", width: 12 },
         { header: "型号", key: "model", width: 15 },
         { header: "SN码", key: "sn_code", width: 20 },
         { header: "副品", key: "defective", width: 8 },
         { header: "退款状态", key: "refund_status", width: 10 },
+        { header: "录入员", key: "recorder", width: 10 },
       ];
 
       // 设置表头样式
@@ -186,16 +191,21 @@ export async function GET(request: NextRequest) {
           customer_name: order.customer_name || "",
           phone: order.phone || "",
           address: order.address || "",
+          price: order.price || "",
           refund_amount: order.refund_amount || "",
           after_sales_type: order.after_sales_type || "",
           after_sales_reason: order.after_sales_reason || "",
+          return_reason: order.return_reason || "",
           remark: order.remark || "",
+          special_note: order.special_note || "",
+          customer_service_note: order.customer_service_note || "",
           return_logistics_no: order.return_logistics_no || "",
           arrival_date: order.arrival_date || "",
           model: order.model || "",
           sn_code: order.sn_code || "",
           defective: order.defective || "",
           refund_status: order.refund_status || "",
+          recorder: order.recorder || "",
         });
       });
 
