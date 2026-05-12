@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useRef, useCallback } from "react";
-import { Search, ChevronRight, ChevronDown, X } from "lucide-react";
+import { Search, X } from "lucide-react";
 import { Input } from "./input";
 import { createPortal } from "react-dom";
 
@@ -38,7 +38,6 @@ export function ModelSelect({
 }: ModelSelectProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [search, setSearch] = useState("");
-  const [expandedGroup, setExpandedGroup] = useState<string | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const dropdownRef = useRef<HTMLDivElement>(null);
@@ -58,10 +57,11 @@ export function ModelSelect({
           if (typeof child === "string") {
             return { value: child, label: child, children: [] };
           }
-          const childVal = child.value ?? child.name ?? "";
+          // 支持多种格式：{value, label}, {name}, {label, value}
+          const childVal = child.value ?? child.name ?? child.label ?? "";
           return {
             value: childVal,
-            label: child.label ?? childVal,
+            label: child.label ?? child.value ?? child.name ?? childVal,
             children: [],
           };
         });
@@ -85,27 +85,14 @@ export function ModelSelect({
     ? flatValues.filter(v => v.toLowerCase().includes(search.toLowerCase()))
     : [];
 
-  // 获取显示文本
-  const getDisplayText = useCallback(() => {
-    if (search) return search;
-    if (value) return value;
-    return "";
-  }, [search, value]);
-
   // 选择值
   const handleSelect = useCallback((val: string) => {
     setSearch("");
     setIsOpen(false);
-    setExpandedGroup(null);
     if (onChange) {
       onChange(val);
     }
   }, [onChange]);
-
-  // 点击分组标题
-  const handleGroupClick = useCallback((groupValue: string) => {
-    setExpandedGroup(prev => prev === groupValue ? null : groupValue);
-  }, []);
 
   // 点击外部关闭
   useEffect(() => {
@@ -119,7 +106,6 @@ export function ModelSelect({
       ) {
         setIsOpen(false);
         setSearch("");
-        setExpandedGroup(null);
       }
     };
 
@@ -202,7 +188,7 @@ export function ModelSelect({
             )}
           </div>
         ) : (
-          // 分类模式
+          // 分类模式 - 直接显示所有选项，按分组显示
           <div className="py-1">
             {normalizedOptions.length === 0 ? (
               <div className="px-4 py-6 text-sm text-gray-500 text-center">
@@ -210,46 +196,42 @@ export function ModelSelect({
               </div>
             ) : (
               normalizedOptions.map((group, groupIndex) => (
-                <div key={group.value} className={`px-3 py-1 ${groupIndex > 0 ? "border-t border-gray-100" : ""}`}>
-                  {/* 父级标题 */}
-                  <button
-                    type="button"
-                    onClick={() => handleGroupClick(group.value)}
-                    className={`flex items-center justify-between w-full px-3 py-2.5 text-sm font-medium rounded-md transition-colors ${
-                      expandedGroup === group.value 
-                        ? "bg-blue-50 text-blue-700" 
-                        : "bg-gray-50 text-gray-600 hover:bg-gray-100"
-                    }`}
-                  >
-                    <span>{group.label}</span>
-                    {expandedGroup === group.value ? (
-                      <ChevronDown className="w-4 h-4" />
-                    ) : (
-                      <ChevronRight className="w-4 h-4" />
-                    )}
-                  </button>
-                  
-                  {/* 子选项 */}
-                  {expandedGroup === group.value && group.children.length > 0 && (
-                    <div className="mt-1 ml-2 space-y-0.5">
+                <div key={group.value} className={`${groupIndex > 0 ? "border-t border-gray-100" : ""}`}>
+                  {/* 分组标题 */}
+                  <div className="px-3 py-1.5 text-xs font-semibold text-gray-400 bg-gray-50 uppercase tracking-wide">
+                    {group.label}
+                  </div>
+                  {/* 子选项 - 直接显示，不需要展开 */}
+                  {group.children.length > 0 ? (
+                    <div className="py-1">
                       {group.children.map((child) => (
                         <button
                           key={child.value}
                           type="button"
                           onClick={() => handleSelect(child.value)}
-                          className={`block w-full text-left px-3 py-2.5 text-sm rounded-md transition-colors ${
+                          className={`block w-full text-left px-4 py-2 text-sm hover:bg-blue-50 transition-colors ${
                             child.value === value 
                               ? "bg-blue-100 text-blue-700 font-medium" 
-                              : "text-gray-600 hover:bg-blue-50"
+                              : "text-gray-600"
                           }`}
                         >
-                          <span className="flex items-center gap-2">
-                            <span className="w-1.5 h-1.5 rounded-full bg-gray-300 flex-shrink-0"></span>
-                            <span className="truncate">{child.label}</span>
-                          </span>
+                          {child.label}
                         </button>
                       ))}
                     </div>
+                  ) : (
+                    // 没有子选项时显示父选项
+                    <button
+                      type="button"
+                      onClick={() => handleSelect(group.value)}
+                      className={`block w-full text-left px-4 py-2 text-sm hover:bg-blue-50 transition-colors ${
+                        group.value === value 
+                          ? "bg-blue-100 text-blue-700 font-medium" 
+                          : "text-gray-600"
+                      }`}
+                    >
+                      {group.label}
+                    </button>
                   )}
                 </div>
               ))
