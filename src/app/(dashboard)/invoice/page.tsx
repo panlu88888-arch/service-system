@@ -13,6 +13,7 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { CopyableCell } from "@/components/ui/copyable-cell";
+import { ModelSelect } from "@/components/ui/model-select";
 import {
   Tooltip,
   TooltipContent,
@@ -29,6 +30,7 @@ import {
   X,
   Sparkles,
 } from "lucide-react";
+import { useConfig } from "@/contexts/config-context";
 
 // 默认每页条数
 const DEFAULT_PAGE_SIZE = 20;
@@ -55,6 +57,7 @@ interface Statistics {
 }
 
 export default function InvoicePage() {
+  const config = useConfig();
   const [orders, setOrders] = useState<Order[]>([]);
   const [statistics, setStatistics] = useState<Statistics>({
     totalOrders: 0,
@@ -77,6 +80,16 @@ export default function InvoicePage() {
   const smartInputFileRef = useRef<HTMLInputElement>(null);
   const smartInputPasteRef = useRef<HTMLTextAreaElement>(null);
   const [smartInputDragging, setSmartInputDragging] = useState(false);
+
+  // 将 config.models 转换为 ModelSelect 需要的格式
+  const modelOptions = config?.models?.map(item => ({
+    label: item.name,
+    value: item.name,
+    children: item.children?.map(child => ({
+      label: child,
+      value: child
+    }))
+  })) || [];
 
   // 表单状态
   const [formData, setFormData] = useState({
@@ -796,10 +809,11 @@ export default function InvoicePage() {
                   </div>
                   <div>
                     <label className="block text-sm font-medium text-gray-700 mb-1">型号</label>
-                    <Input
-                      value={formData.model}
-                      onChange={(e) => setFormData({ ...formData, model: e.target.value })}
-                      placeholder="请输入产品型号"
+                    <ModelSelect
+                      value={formData.model || ""}
+                      onChange={(value) => setFormData({ ...formData, model: value })}
+                      options={modelOptions}
+                      placeholder="搜索或选择型号"
                     />
                   </div>
                   <div>
