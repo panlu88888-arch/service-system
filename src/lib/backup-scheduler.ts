@@ -1,6 +1,15 @@
 import cron from "node-cron";
 import ExcelJS from "exceljs";
-import { getSupabaseClient } from "@/storage/database/supabase-client";
+import { 
+  backupHistoryStore, 
+  systemConfigStore,
+  salesStatsStore,
+  afterSalesOrdersStore,
+  returnOrdersStore,
+  replaceOrdersStore,
+  cashbackOrdersStore,
+  invoiceOrdersStore
+} from "@/storage/database/memory-store";
 import { S3Storage } from "coze-coding-dev-sdk";
 import { sendBackupEmail, EmailConfig } from "./email-sender";
 
@@ -102,17 +111,13 @@ async function executeBackup(): Promise<void> {
   console.log(`[Auto Backup] 开始备份... 时间: ${backupTime.toISOString()}`);
 
   try {
-    const supabase = getSupabaseClient();
-    
-    // 获取所有数据
-    const [salesStats, afterSales, returnOrders, replaceOrders, cashbackOrders, invoiceOrders] = await Promise.all([
-      supabase.from("sales_stats").select("*").then((r) => r.data || []),
-      supabase.from("after_sales_orders").select("*").then((r) => r.data || []),
-      supabase.from("return_orders").select("*").then((r) => r.data || []),
-      supabase.from("replace_orders").select("*").then((r) => r.data || []),
-      supabase.from("cashback_orders").select("*").then((r) => r.data || []),
-      supabase.from("invoice_orders").select("*").then((r) => r.data || []),
-    ]);
+    // 从内存存储获取所有数据
+    const salesStats = salesStatsStore.getAll();
+    const afterSales = afterSalesOrdersStore.getAll();
+    const returnOrders = returnOrdersStore.getAll();
+    const replaceOrders = replaceOrdersStore.getAll();
+    const cashbackOrders = cashbackOrdersStore.getAll();
+    const invoiceOrders = invoiceOrdersStore.getAll();
 
     // 创建 Excel
     const workbook = new ExcelJS.Workbook();
@@ -239,13 +244,16 @@ async function executeBackup(): Promise<void> {
       expireTime: 604800, // 7天
     });
 
-    // 保存备份记录到数据库
-    await supabase.from("backup_history").insert({
+    // 保存备份记录到内存存储
+    const backupId = `backup_${Date.now()}`;
+    backupHistoryStore.create({
+      id: backupId,
       file_name: fileName,
       file_path: fileKey,
       download_url: downloadUrl,
       file_size: buffer.length,
       backup_type: "scheduled",
+      created_at: new Date().toISOString(),
     });
 
     // 清理过期备份
@@ -264,16 +272,13 @@ async function executeBackup(): Promise<void> {
 
     // 发送邮件通知
     try {
-      const { data: emailConfigData } = await supabase
-        .from("system_config")
-        .select("config_value")
-        .eq("config_key", "email_config")
-        .single();
+      const configs = systemConfigStore.getAll();
+      const emailConfigRecord = configs.find((c: Record<string, unknown>) => c.config_key === "email_config" || c.id === "email_config");
       
-      if (emailConfigData?.config_value) {
-        const emailConfig = typeof emailConfigData.config_value === 'string' 
-          ? JSON.parse(emailConfigData.config_value) 
-          : emailConfigData.config_value;
+      if (emailConfigRecord?.config_value) {
+        const emailConfig = typeof emailConfigRecord.config_value === 'string' 
+          ? JSON.parse(emailConfigRecord.config_value) 
+          : emailConfigRecord.config_value;
         
         // 支持多个收件人（recipients数组）或单个收件人（recipient）
         const recipients = emailConfig.recipients && emailConfig.recipients.length > 0
@@ -340,30 +345,27 @@ function addSheet(workbook: ExcelJS.Workbook, name: string, data: Record<string,
 // 清理过期备份
 async function cleanOldBackups(retentionDays: number): Promise<void> {
   try {
-    const supabase = getSupabaseClient();
     const cutoffDate = new Date();
     cutoffDate.setDate(cutoffDate.getDate() - retentionDays);
 
-    // 获取过期备份记录
-    const { data: oldBackups, error } = await supabase
-      .from("backup_history")
-      .select("*")
-      .lt("created_at", cutoffDate.toISOString())
-      .eq("backup_type", "scheduled");
-
-    if (error || !oldBackups) {
-      console.error("[Auto Backup] 获取过期备份失败:", error);
-      return;
-    }
+    // 从内存存储获取所有备份记录
+    const allBackups = backupHistoryStore.getAll();
+    
+    // 过滤出过期的定时备份
+    const oldBackups = allBackups.filter((backup: Record<string, unknown>) => {
+      const createdAt = new Date(backup.created_at as string);
+      return createdAt < cutoffDate && backup.backup_type === "scheduled";
+    });
 
     if (oldBackups.length === 0) {
       console.log("[Auto Backup] 没有需要清理的过期备份");
       return;
     }
 
-    // 删除数据库记录（S3文件会自动过期）
-    const idsToDelete = oldBackups.map((b) => b.id);
-    await supabase.from("backup_history").delete().in("id", idsToDelete);
+    // 删除过期备份记录
+    oldBackups.forEach((backup: Record<string, unknown>) => {
+      backupHistoryStore.delete(backup.id as string);
+    });
 
     console.log(`[Auto Backup] 已清理 ${oldBackups.length} 个过期备份`);
   } catch (error) {
@@ -384,24 +386,14 @@ export async function triggerManualBackup(): Promise<{ success: boolean; url?: s
 // 初始化定时备份（应用启动时调用）
 export async function initScheduledBackup(): Promise<void> {
   try {
-    const supabase = getSupabaseClient();
-    
-    // 从数据库读取备份配置
-    const { data, error } = await supabase
-      .from("system_config")
-      .select("config_value")
-      .eq("config_key", "backup_config")
-      .single();
+    // 从内存存储读取备份配置
+    const configs = systemConfigStore.getAll();
+    const backupConfigRecord = configs.find((c: Record<string, unknown>) => c.config_key === "backup_config");
 
-    if (error && error.code !== "PGRST116") {
-      console.error("[Auto Backup] 初始化失败，读取配置出错:", error);
-      return;
-    }
-
-    const config = data?.config_value as BackupConfig | null;
+    const config = backupConfigRecord?.config_value as BackupConfig | null;
     
     if (config && config.enabled) {
-      console.log("[Auto Backup] 从数据库加载配置，启动定时备份...");
+      console.log("[Auto Backup] 从存储加载配置，启动定时备份...");
       startScheduledBackup(config);
     } else {
       console.log("[Auto Backup] 定时备份未启用");

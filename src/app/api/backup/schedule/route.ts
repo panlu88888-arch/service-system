@@ -1,24 +1,15 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getSupabaseClient } from "@/storage/database/supabase-client";
+import { systemConfigStore } from "@/storage/database/memory-store";
 import { startScheduledBackup, getBackupConfig, BackupConfig } from "@/lib/backup-scheduler";
 
 // 获取备份配置
 export async function GET() {
   try {
-    const supabase = getSupabaseClient();
-    
-    // 从数据库获取配置
-    const { data, error } = await supabase
-      .from("system_config")
-      .select("*")
-      .eq("config_key", "backup_config")
-      .single();
+    // 从内存存储获取配置
+    const configs = systemConfigStore.getAll();
+    const backupConfigRecord = configs.find((c: Record<string, unknown>) => c.config_key === "backup_config");
 
-    if (error && error.code !== "PGRST116") {
-      console.error("获取备份配置失败:", error);
-    }
-
-    const dbConfig = data?.config_value as { enabled?: boolean; backupTime?: string; retentionDays?: number } | null;
+    const dbConfig = backupConfigRecord?.config_value as { enabled?: boolean; backupTime?: string; retentionDays?: number } | null;
     
     // 合并数据库配置和内存配置
     const memoryConfig = getBackupConfig();
@@ -67,22 +58,22 @@ export async function POST(request: NextRequest) {
       retentionDays: retentionDays || 7,
     };
 
-    // 保存到数据库
-    const supabase = getSupabaseClient();
-    const { error } = await supabase
-      .from("system_config")
-      .upsert(
-        {
-          config_key: "backup_config",
-          config_value: config,
-          updated_at: new Date().toISOString(),
-        },
-        { onConflict: "config_key" }
-      );
-
-    if (error) {
-      console.error("保存备份配置失败:", error);
-      return NextResponse.json({ success: false, error: "保存失败" }, { status: 500 });
+    // 保存到内存存储
+    const existing = systemConfigStore.getAll().find((c: Record<string, unknown>) => c.config_key === "backup_config");
+    
+    if (existing) {
+      systemConfigStore.update(existing.id as string, {
+        config_value: config,
+        updated_at: new Date().toISOString(),
+      });
+    } else {
+      systemConfigStore.create({
+        id: `backup_config_${Date.now()}`,
+        config_key: "backup_config",
+        config_value: config,
+        created_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+      });
     }
 
     // 启动/停止定时任务

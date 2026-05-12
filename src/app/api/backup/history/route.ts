@@ -1,34 +1,28 @@
 import { NextResponse } from "next/server";
-import { getSupabaseClient } from "@/storage/database/supabase-client";
+import { backupHistoryStore } from "@/storage/database/memory-store";
 
 // 获取备份历史记录
 export async function GET() {
   try {
-    const supabase = getSupabaseClient();
-
-    const { data, error } = await supabase
-      .from("backup_history")
-      .select("*")
-      .order("created_at", { ascending: false })
-      .limit(50);
-
-    if (error) {
-      console.error("获取备份历史失败:", error);
-      return NextResponse.json(
-        { success: false, error: "获取备份历史失败" },
-        { status: 500 }
-      );
-    }
+    // 使用内存存储
+    const records = backupHistoryStore.getAll();
+    
+    // 按创建时间降序排序
+    const sortedRecords = records.sort((a: Record<string, unknown>, b: Record<string, unknown>) => {
+      const timeA = new Date(a.created_at as string || 0).getTime();
+      const timeB = new Date(b.created_at as string || 0).getTime();
+      return timeB - timeA;
+    }).slice(0, 50);
 
     // 格式化数据
-    const history = (data || []).map((record) => ({
-      id: record.id,
-      fileName: record.file_name,
-      filePath: record.file_path,
-      downloadUrl: record.download_url,
-      fileSize: record.file_size,
-      backupType: record.backup_type,
-      createdAt: record.created_at,
+    const history = sortedRecords.map((record: Record<string, unknown>) => ({
+      id: record.id as string,
+      fileName: record.file_name as string,
+      filePath: record.file_path as string,
+      downloadUrl: record.download_url as string,
+      fileSize: record.file_size as number,
+      backupType: record.backup_type as string,
+      createdAt: record.created_at as string,
     }));
 
     return NextResponse.json({ success: true, data: history });
@@ -54,36 +48,13 @@ export async function DELETE(request: Request) {
       );
     }
 
-    const supabase = getSupabaseClient();
+    // 使用内存存储删除
+    const deleted = backupHistoryStore.delete(id);
 
-    // 获取备份记录
-    const { data: backup, error: fetchError } = await supabase
-      .from("backup_history")
-      .select("*")
-      .eq("id", id)
-      .single();
-
-    if (fetchError || !backup) {
+    if (!deleted) {
       return NextResponse.json(
         { success: false, error: "备份记录不存在" },
         { status: 404 }
-      );
-    }
-
-    // 删除文件（如果需要的话，可以调用 S3 删除 API）
-    // 目前只删除数据库记录
-
-    // 删除数据库记录
-    const { error: deleteError } = await supabase
-      .from("backup_history")
-      .delete()
-      .eq("id", id);
-
-    if (deleteError) {
-      console.error("删除备份记录失败:", deleteError);
-      return NextResponse.json(
-        { success: false, error: "删除备份记录失败" },
-        { status: 500 }
       );
     }
 
