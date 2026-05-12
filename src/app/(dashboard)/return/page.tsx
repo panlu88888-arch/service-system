@@ -331,11 +331,23 @@ export default function ReturnPage() {
       return match ? match[0] : "";
     };
 
+    // 匹配平台名称（忽略大小写）
+    const matchPlatform = (platform: string | null | undefined): string => {
+      if (!platform) return "";
+      const platforms = config?.platforms || [];
+      // 先尝试精确匹配
+      if (platforms.includes(platform)) return platform;
+      // 再尝试忽略大小写匹配
+      const lowerPlatform = platform.toLowerCase();
+      const matched = platforms.find(p => p.toLowerCase() === lowerPlatform);
+      return matched || platform; // 如果没匹配到，返回原值
+    };
+
     // 设置导入数据并打开新增对话框
     // 退款金额默认原订单价格，售后类型和售后原因默认原订单数据（可手动修改）
     const importDataObj: Record<string, string> = {
       date: afterSalesOrder.date || "",
-      platform: afterSalesOrder.platform || "",
+      platform: matchPlatform(afterSalesOrder.platform),
       orderNo: afterSalesOrder.order_no || "",
       customerName: afterSalesOrder.customer_name || "",
       phone: afterSalesOrder.phone || "",
@@ -359,9 +371,21 @@ export default function ReturnPage() {
 
   // 智能录入成功回调
   const handleSmartInputSuccess = (data: Record<string, string>) => {
+    // 匹配平台名称（忽略大小写）
+    const matchPlatform = (platform: string | null | undefined): string => {
+      if (!platform) return "";
+      const platforms = config?.platforms || [];
+      // 先尝试精确匹配
+      if (platforms.includes(platform)) return platform;
+      // 再尝试忽略大小写匹配
+      const lowerPlatform = platform.toLowerCase();
+      const matched = platforms.find(p => p.toLowerCase() === lowerPlatform);
+      return matched || platform; // 如果没匹配到，返回原值
+    };
+
     setImportData({
       date: data.date || new Date().toISOString().split("T")[0],
-      platform: data.platform || "",
+      platform: matchPlatform(data.platform),
       orderNo: data.orderNo || "",
       customerName: data.customerName || "",
       phone: data.phone || "",

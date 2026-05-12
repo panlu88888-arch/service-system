@@ -194,7 +194,25 @@ export default function AddOrderDialog({ open, onOpenChange, onSuccess, defaultD
       });
       const data = await res.json();
       if (data.success && data.data) {
-        setFormData(prev => ({ ...prev, ...data.data }));
+        // 匹配平台名称（忽略大小写）
+        const matchPlatform = (platform: string | null | undefined): string => {
+          if (!platform) return "";
+          const platforms = config?.platforms || [];
+          // 先尝试精确匹配
+          if (platforms.includes(platform)) return platform;
+          // 再尝试忽略大小写匹配
+          const lowerPlatform = platform.toLowerCase();
+          const matched = platforms.find(p => p.toLowerCase() === lowerPlatform);
+          return matched || platform; // 如果没匹配到，返回原值
+        };
+
+        // 匹配后的数据
+        const matchedData = {
+          ...data.data,
+          platform: matchPlatform(data.data.platform),
+        };
+
+        setFormData(prev => ({ ...prev, ...matchedData }));
         setSmartInputText("");
         setSmartInputImage("");
         setSmartInputLocalImage("");

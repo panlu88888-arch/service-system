@@ -214,10 +214,22 @@ export default function InvoicePage() {
       });
       const data = await res.json();
       if (data.success && data.data) {
+        // 匹配平台名称（忽略大小写）
+        const matchPlatform = (platform: string | null | undefined): string => {
+          if (!platform) return "";
+          const platforms = configData?.platforms || [];
+          // 先尝试精确匹配
+          if (platforms.includes(platform)) return platform;
+          // 再尝试忽略大小写匹配
+          const lowerPlatform = platform.toLowerCase();
+          const matched = platforms.find((p: string) => p.toLowerCase() === lowerPlatform);
+          return matched || platform; // 如果没匹配到，返回原值
+        };
+
         setFormData((prev) => ({
           ...prev,
           date: data.data.date || prev.date,
-          platform: data.data.platform || prev.platform,
+          platform: matchPlatform(data.data.platform),
           orderNo: data.data.orderNo || prev.orderNo,
           model: data.data.model || prev.model,
           invoiceAmount: data.data.invoiceAmount || prev.invoiceAmount,
