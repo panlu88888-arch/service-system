@@ -81,6 +81,7 @@ export default function InvoicePage() {
   const smartInputFileRef = useRef<HTMLInputElement>(null);
   const smartInputPasteRef = useRef<HTMLTextAreaElement>(null);
   const [smartInputDragging, setSmartInputDragging] = useState(false);
+  const [exportLoading, setExportLoading] = useState(false);
 
   // 将 config.models 转换为 ModelSelect 需要的格式
   // 使用 useMemo 确保当 config 更新时 modelOptions 也更新
@@ -355,7 +356,7 @@ export default function InvoicePage() {
 
   // 导出汇总
   const handleExport = async () => {
-    setLoading(true);
+    setExportLoading(true);
     try {
       const params = new URLSearchParams();
       if (searchInput) params.append("search", searchInput);
@@ -377,7 +378,7 @@ export default function InvoicePage() {
       console.error("Export failed:", error);
       alert("导出失败，请重试");
     } finally {
-      setLoading(false);
+      setExportLoading(false);
     }
   };
 
@@ -431,7 +432,7 @@ export default function InvoicePage() {
                 variant="outline"
                 className="bg-white/20 border-white/30 text-white hover:bg-white/30"
                 onClick={handleExport}
-                disabled={loading}
+                disabled={exportLoading}
               >
                 <Download className="w-4 h-4 mr-1" />
                 导出汇总
