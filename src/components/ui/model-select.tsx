@@ -1,24 +1,14 @@
 "use client";
 
-import React, { useState, useEffect, useRef, useCallback } from "react";
-import { Search, X } from "lucide-react";
-import { Input } from "./input";
-import { createPortal } from "react-dom";
+import { useState, useCallback, useRef, useEffect } from "react";
+import { Input } from "@/components/ui/input";
+import { Search, X, ChevronDown } from "lucide-react";
 
-// 支持两种数据格式：
-// 1. {value, label, children: {value, label}[]}
-// 2. {name, children: string[]}
 interface ModelOption {
+  name?: string;
   value?: string;
   label?: string;
-  name?: string;
-  children?: ModelOption[] | string[];
-}
-
-interface NormalizedOption {
-  value: string;
-  label: string;
-  children: NormalizedOption[];
+  children?: (string | { name?: string; value?: string; label?: string })[];
 }
 
 interface ModelSelectProps {
@@ -32,226 +22,80 @@ interface ModelSelectProps {
 export function ModelSelect({
   value,
   onChange,
-  options,
+  options = [],
   placeholder = "搜索或选择型号",
   className = "",
 }: ModelSelectProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [search, setSearch] = useState("");
   const containerRef = useRef<HTMLDivElement>(null);
-  const inputRef = useRef<HTMLInputElement>(null);
-  const dropdownRef = useRef<HTMLDivElement>(null);
 
-  // 标准化选项格式
-  const normalizeOptions = useCallback((opts: ModelOption[] | undefined): NormalizedOption[] => {
-    if (!opts || opts.length === 0) return [];
-    
-    return opts.map(opt => {
-      // 支持 {value, label} 和 {name} 两种格式
-      const val = opt.value ?? opt.name ?? "";
-      const lbl = opt.label ?? val;
-      
-      let normalizedChildren: NormalizedOption[] = [];
-      if (Array.isArray(opt.children) && opt.children.length > 0) {
-        normalizedChildren = opt.children.map(child => {
-          if (typeof child === "string") {
-            return { value: child, label: child, children: [] };
-          }
-          // 支持多种格式：{value, label}, {name}, {label, value}
-          const childVal = child.value ?? child.name ?? child.label ?? "";
-          return {
-            value: childVal,
-            label: child.label ?? child.value ?? child.name ?? childVal,
-            children: [],
-          };
-        });
-      }
-      
-      return { value: val, label: lbl, children: normalizedChildren };
-    });
-  }, []);
+  // 规范化选项格式：统一转换为 { name, children: string[] }
+  const normalizedOptions = options.map((group) => {
+    const groupName = group.name || group.value || group.label || "";
+    const children: string[] = [];
 
-  const normalizedOptions = normalizeOptions(options);
+    if (group.children && Array.isArray(group.children)) {
+      group.children.forEach((child) => {
+        if (typeof child === "string") {
+          children.push(child);
+        } else if (child && (child.name || child.value || child.label)) {
+          children.push(child.name || child.value || child.label || "");
+        }
+      });
+    }
 
-  // 扁平化所有值用于搜索
-  const flatValues = normalizedOptions.flatMap(group => 
-    group.children.length > 0 
-      ? group.children.map(c => c.value)
-      : [group.value]
-  );
+    return { name: groupName, children };
+  });
+
+  // 展平所有子选项值
+  const flatValues = normalizedOptions.flatMap((group) => group.children);
 
   // 过滤搜索结果
   const filteredFlat = search
-    ? flatValues.filter(v => v.toLowerCase().includes(search.toLowerCase()))
+    ? flatValues.filter((v) => v.toLowerCase().includes(search.toLowerCase()))
     : [];
 
   // 选择值
-  const handleSelect = useCallback((val: string) => {
-    setSearch("");
-    setIsOpen(false);
-    if (onChange) {
+  const handleSelect = useCallback(
+    (val: string) => {
       onChange(val);
-    }
+      setSearch("");
+      setIsOpen(false);
+    },
+    [onChange]
+  );
+
+  // 清除值
+  const handleClear = useCallback(() => {
+    onChange("");
   }, [onChange]);
 
   // 点击外部关闭
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
-      const target = event.target as Node;
-      // 使用 setTimeout 确保 click 事件先执行
-      setTimeout(() => {
-        if (
-          containerRef.current &&
-          !containerRef.current.contains(target) &&
-          dropdownRef.current &&
-          !dropdownRef.current.contains(target)
-        ) {
-          setIsOpen(false);
-          setSearch("");
-        }
-      }, 0);
+      if (
+        containerRef.current &&
+        !containerRef.current.contains(event.target as Node)
+      ) {
+        setIsOpen(false);
+        setSearch("");
+      }
     };
 
     if (isOpen) {
-      // 使用 click 而不是 mousedown，避免阻止按钮点击
-      document.addEventListener("click", handleClickOutside);
+      document.addEventListener("mousedown", handleClickOutside);
     }
     return () => {
-      document.removeEventListener("click", handleClickOutside);
+      document.removeEventListener("mousedown", handleClickOutside);
     };
   }, [isOpen]);
-
-  // 计算下拉面板位置
-  const getDropdownStyle = (): React.CSSProperties => {
-    if (!inputRef.current || typeof window === "undefined") {
-      return { position: "absolute", top: "100%", left: 0, width: "100%", zIndex: 9999 };
-    }
-    
-    const rect = inputRef.current.getBoundingClientRect();
-    return {
-      position: "fixed",
-      top: rect.bottom + 4,
-      left: rect.left,
-      width: Math.max(rect.width, 280),
-      zIndex: 9999,
-    };
-  };
-
-  // 清除选择
-  const handleClear = useCallback((e: React.MouseEvent) => {
-    e.stopPropagation();
-    setSearch("");
-    setIsOpen(false);
-    if (onChange) {
-      onChange("");
-    }
-  }, [onChange]);
-
-  // 渲染下拉面板内容
-  const renderDropdownContent = () => {
-    if (!isOpen) return null;
-
-    const style = getDropdownStyle();
-
-    return (
-      <div 
-        ref={dropdownRef}
-        className="bg-white border border-gray-200 rounded-lg shadow-xl max-h-80 overflow-y-auto"
-        style={style}
-      >
-        {search ? (
-          // 搜索模式
-          <div className="py-1">
-            {filteredFlat.length === 0 ? (
-              <div className="px-4 py-6 text-sm text-gray-500 text-center">
-                未找到匹配的选项
-              </div>
-            ) : (
-              filteredFlat.map((val) => (
-                <button
-                  key={val}
-                  type="button"
-                  onClick={() => handleSelect(val)}
-                  className={`block w-full text-left px-4 py-2.5 text-sm hover:bg-blue-50 transition-colors ${
-                    val === value ? "bg-blue-100 text-blue-700 font-medium" : "text-gray-700"
-                  }`}
-                >
-                  {val}
-                </button>
-              ))
-            )}
-            {/* 自定义输入 */}
-            {search && !flatValues.some(v => v.toLowerCase() === search.toLowerCase()) && (
-              <button
-                type="button"
-                onClick={() => handleSelect(search)}
-                className="block w-full text-left px-4 py-2.5 text-sm text-blue-600 hover:bg-blue-50 border-t border-gray-100 font-medium"
-              >
-                + 使用自定义："{search}"
-              </button>
-            )}
-          </div>
-        ) : (
-          // 分类模式 - 直接显示所有选项，按分组显示
-          <div className="py-1">
-            {normalizedOptions.length === 0 ? (
-              <div className="px-4 py-6 text-sm text-gray-500 text-center">
-                暂无选项，请先在系统设置中配置型号
-              </div>
-            ) : (
-              normalizedOptions.map((group, groupIndex) => (
-                <div key={group.value} className={`${groupIndex > 0 ? "border-t border-gray-100" : ""}`}>
-                  {/* 分组标题 */}
-                  <div className="px-3 py-1.5 text-xs font-semibold text-gray-400 bg-gray-50 uppercase tracking-wide">
-                    {group.label}
-                  </div>
-                  {/* 子选项 - 直接显示，不需要展开 */}
-                  {group.children.length > 0 ? (
-                    <div className="py-1">
-                      {group.children.map((child) => (
-                        <button
-                          key={child.value}
-                          type="button"
-                          onClick={() => handleSelect(child.value)}
-                          className={`block w-full text-left px-4 py-2 text-sm hover:bg-blue-50 transition-colors ${
-                            child.value === value 
-                              ? "bg-blue-100 text-blue-700 font-medium" 
-                              : "text-gray-600"
-                          }`}
-                        >
-                          {child.label}
-                        </button>
-                      ))}
-                    </div>
-                  ) : (
-                    // 没有子选项时显示父选项
-                    <button
-                      type="button"
-                      onClick={() => handleSelect(group.value)}
-                      className={`block w-full text-left px-4 py-2 text-sm hover:bg-blue-50 transition-colors ${
-                        group.value === value 
-                          ? "bg-blue-100 text-blue-700 font-medium" 
-                          : "text-gray-600"
-                      }`}
-                    >
-                      {group.label}
-                    </button>
-                  )}
-                </div>
-              ))
-            )}
-          </div>
-        )}
-      </div>
-    );
-  };
 
   return (
     <div ref={containerRef} className={`relative ${className}`}>
       <div className="relative">
         <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
         <Input
-          ref={inputRef}
           value={isOpen ? search : value}
           onChange={(e) => {
             setSearch(e.target.value);
@@ -272,6 +116,7 @@ export function ModelSelect({
         {value && !isOpen && (
           <button
             type="button"
+            onMouseDown={(e) => e.preventDefault()}
             onClick={handleClear}
             className="absolute right-2 top-1/2 -translate-y-1/2 p-1 hover:bg-gray-100 rounded"
           >
@@ -279,11 +124,73 @@ export function ModelSelect({
           </button>
         )}
       </div>
-      
-      {/* 使用 Portal 渲染下拉面板 */}
-      {isOpen && typeof document !== "undefined" && createPortal(
-        renderDropdownContent(),
-        document.body
+
+      {/* 下拉面板 - 不使用 Portal */}
+      {isOpen && (
+        <div className="absolute top-full left-0 w-full mt-1 bg-white border border-gray-200 rounded-lg shadow-xl max-h-80 overflow-y-auto z-50">
+          {search ? (
+            // 搜索模式
+            <div className="py-1">
+              {filteredFlat.length === 0 ? (
+                <div className="px-4 py-6 text-sm text-gray-500 text-center">
+                  未找到匹配的选项
+                </div>
+              ) : (
+                filteredFlat.map((val) => (
+                  <button
+                    key={val}
+                    type="button"
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => handleSelect(val)}
+                    className="w-full px-4 py-2 text-left text-sm hover:bg-blue-50 hover:text-blue-600 transition-colors"
+                  >
+                    {val}
+                  </button>
+                ))
+              )}
+              {search && !flatValues.includes(search) && (
+                <button
+                  type="button"
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => handleSelect(search)}
+                  className="w-full px-4 py-2 text-left text-sm text-blue-600 hover:bg-blue-50 border-t"
+                >
+                  + 使用自定义值: {search}
+                </button>
+              )}
+            </div>
+          ) : (
+            // 分组模式
+            <div className="py-1">
+              {normalizedOptions.length === 0 ? (
+                <div className="px-4 py-6 text-sm text-gray-500 text-center">
+                  暂无选项，请先在系统设置中配置型号
+                </div>
+              ) : (
+                normalizedOptions.map((group) => (
+                  <div key={group.name}>
+                    {group.name && (
+                      <div className="px-4 py-1.5 text-xs font-medium text-gray-500 bg-gray-50 border-b border-gray-100">
+                        {group.name}
+                      </div>
+                    )}
+                    {group.children.map((child) => (
+                      <button
+                        key={child}
+                        type="button"
+                        onMouseDown={(e) => e.preventDefault()}
+                        onClick={() => handleSelect(child)}
+                        className="w-full px-4 py-2 text-left text-sm hover:bg-blue-50 hover:text-blue-600 transition-colors"
+                      >
+                        {child}
+                      </button>
+                    ))}
+                  </div>
+                ))
+              )}
+            </div>
+          )}
+        </div>
       )}
     </div>
   );
