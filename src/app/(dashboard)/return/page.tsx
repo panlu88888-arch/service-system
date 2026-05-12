@@ -580,37 +580,33 @@ export default function ReturnPage() {
     return value;
   };
 
-  const handleExport = () => {
-    // 导出列名与表格列顺序一致
-    const headers = ["退款日期", "平台", "订单编号", "客户姓名", "电话", "地址", "退款金额", "售后类型", "售后原因", "备注", "退回物流单号", "到仓日期", "型号", "副品", "客服备注", "SN码", "退款状态"];
-    const rows = orders.map(order => [
-      order.refundDate || "",
-      order.platform || "",
-      order.orderNo || "",
-      order.customerName || "",
-      order.phone || "",
-      order.address || "",
-      order.refundAmount || "",
-      order.afterSalesType || "",
-      order.returnReason || "",
-      order.remark || "",
-      order.returnLogisticsNo || "",
-      order.arrivalDate || "",
-      order.model || "",
-      order.defective || "",
-      order.customerServiceNote || "",
-      order.snCode || "",
-      order.refundStatus || "",
-    ].map(cell => escapeCSV(cell)));
+  const [exportLoading, setExportLoading] = useState(false);
 
-    const csvContent = [headers.join(","), ...rows.map(row => row.join(","))].join("\n");
-    const blob = new Blob(["\ufeff" + csvContent], { type: "text/csv;charset=utf-8;" });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = `退货订单汇总_${new Date().toISOString().split("T")[0]}.csv`;
-    link.click();
-    URL.revokeObjectURL(url);
+  const handleExport = async () => {
+    setExportLoading(true);
+    try {
+      const params = new URLSearchParams();
+      if (searchInput) params.append("search", searchInput);
+      if (filters.platform && filters.platform !== "all") params.append("platform", filters.platform);
+      if (filters.startDate) params.append("startDate", filters.startDate);
+      if (filters.endDate) params.append("endDate", filters.endDate);
+
+      const response = await fetch(`/api/return/export?${params.toString()}`);
+      if (!response.ok) throw new Error("导出失败");
+
+      const blob = await response.blob();
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `退货订单汇总_${new Date().toISOString().split("T")[0]}.xlsx`;
+      link.click();
+      URL.revokeObjectURL(url);
+    } catch (error) {
+      console.error("导出失败:", error);
+      alert("导出失败，请重试");
+    } finally {
+      setExportLoading(false);
+    }
   };
 
   const stats = {
@@ -718,8 +714,9 @@ export default function ReturnPage() {
               variant="outline"
               className="bg-white/20 border-white/30 text-white hover:bg-white/30"
               onClick={handleExport}
+              disabled={exportLoading}
             >
-              <Download className="w-4 h-4 mr-1" /> 导出汇总
+              <Download className="w-4 h-4 mr-1" /> {exportLoading ? "导出中..." : "导出汇总"}
             </Button>
           </div>
         </div>
