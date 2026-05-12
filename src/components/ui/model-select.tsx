@@ -11,6 +11,24 @@ interface ModelOption {
   children?: ModelOption[];
 }
 
+// 支持 API 返回的 {name, children: string[]} 格式或 {value, children: ModelOption[]} 格式
+function normalizeOptions(opts: any[]): ModelOption[] {
+  if (!opts || !Array.isArray(opts)) return [];
+  return opts.map(opt => {
+    // 兼容两种格式
+    const value = opt.value || opt.name || '';
+    const label = opt.label || value;
+    let children = opt.children;
+    
+    // 如果 children 是字符串数组，转换为 ModelOption 数组
+    if (Array.isArray(children) && children.length > 0 && typeof children[0] === 'string') {
+      children = children.map((c: string) => ({ value: c, label: c }));
+    }
+    
+    return { value, label, children };
+  });
+}
+
 interface ModelSelectProps {
   value: string;
   onChange: (value: string) => void;
@@ -32,6 +50,9 @@ export function ModelSelect({
   const [expandedGroup, setExpandedGroup] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
+
+  // 标准化 options 格式
+  const normalizedOptions = normalizeOptions(options);
 
   useEffect(() => {
     if (isOpen && inputRef.current) {
@@ -55,7 +76,7 @@ export function ModelSelect({
   const flattenOptions = (opts: ModelOption[]): string[] => {
     const result: string[] = [];
     opts.forEach(opt => {
-      if (!opt.children) {
+      if (!opt.children || opt.children.length === 0) {
         result.push(opt.value);
       } else {
         opt.children.forEach(child => result.push(child.value));
@@ -64,7 +85,7 @@ export function ModelSelect({
     return result;
   };
 
-  const flatValues = flattenOptions(options);
+  const flatValues = flattenOptions(normalizedOptions);
   const filteredFlat = flatValues.filter(v => 
     v.toLowerCase().includes(search.toLowerCase())
   );
@@ -141,12 +162,12 @@ export function ModelSelect({
       ) : (
         // 分类模式
         <div className="py-1">
-          {options.length === 0 ? (
+          {normalizedOptions.length === 0 ? (
             <div className="px-4 py-6 text-sm text-gray-500 text-center">
               暂无选项，请先在系统设置中配置型号
             </div>
           ) : (
-            options.map((group, groupIndex) => (
+            normalizedOptions.map((group, groupIndex) => (
               <div key={group.value} className={`px-3 py-1 ${groupIndex > 0 ? 'border-t border-gray-100' : ''}`}>
                 {/* 父级标题 */}
                 <button
@@ -226,7 +247,7 @@ export function ModelSelect({
       </div>
 
       {typeof window !== 'undefined' && isOpen && createPortal(
-        <div key={`dropdown-${options.length}`}>{dropdownContent}</div>, 
+        <div key={`dropdown-${normalizedOptions.length}`}>{dropdownContent}</div>, 
         document.body
       )}
     </div>
