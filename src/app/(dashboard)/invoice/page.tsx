@@ -31,7 +31,7 @@ import {
   Sparkles,
   Download,
 } from "lucide-react";
-import { useConfig } from "@/contexts/config-context";
+import { useConfig, defaultConfig } from "@/contexts/config-context";
 
 // 默认每页条数
 const DEFAULT_PAGE_SIZE = 20;
@@ -58,7 +58,7 @@ interface Statistics {
 }
 
 export default function InvoicePage() {
-  const config = useConfig();
+  const { config: configData, refresh: refreshConfig } = useConfig();
   const [orders, setOrders] = useState<Order[]>([]);
   const [statistics, setStatistics] = useState<Statistics>({
     totalOrders: 0,
@@ -84,12 +84,16 @@ export default function InvoicePage() {
   const [exportLoading, setExportLoading] = useState(false);
 
   // 将 config.models 转换为 ModelSelect 需要的格式
-  // 使用 useMemo 确保当 config 更新时 modelOptions 也更新
+  // 使用 config 或 defaultConfig 中的 models
   const modelOptions = (() => {
-    if (!config?.models || config.models.length === 0) {
+    const models = (configData?.models && configData.models.length > 0) 
+      ? configData.models 
+      : defaultConfig.models;
+    
+    if (!models || models.length === 0) {
       return [];
     }
-    return config.models.map(item => ({
+    return models.map(item => ({
       label: item.name,
       value: item.name,
       children: item.children?.map(child => ({
@@ -187,10 +191,10 @@ export default function InvoicePage() {
 
   // 当 Dialog 打开时，强制刷新 config 确保 ModelSelect 获取最新数据
   useEffect(() => {
-    if (isDialogOpen && config?.refresh) {
-      config.refresh();
+    if (isDialogOpen) {
+      refreshConfig();
     }
-  }, [isDialogOpen, config?.refresh]);
+  }, [isDialogOpen, refreshConfig]);
 
   const handleSmartInput = async () => {
     if (!smartInputText.trim() && !smartInputImage) {
