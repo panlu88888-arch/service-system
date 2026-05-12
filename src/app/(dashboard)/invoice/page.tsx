@@ -693,7 +693,7 @@ export default function InvoicePage() {
                       {/* 图片URL输入 */}
                       <input
                         type="text"
-                        value=""
+                        value={smartInputLocalImage?.startsWith('http') ? smartInputLocalImage : ''}
                         onChange={(e) => {
                           const url = e.target.value;
                           if (url) {
