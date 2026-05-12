@@ -96,8 +96,10 @@ export default function InvoicePage() {
 
   // 重置表单
   const resetForm = () => {
+    // 获取当天日期（YYYY-MM-DD格式）
+    const today = new Date().toISOString().split('T')[0];
     setFormData({
-      date: "",
+      date: today,
       platform: "",
       orderNo: "",
       model: "",
