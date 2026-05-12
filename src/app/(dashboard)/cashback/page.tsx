@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { useConfig } from "@/contexts/config-context";
 import {
   Table,
@@ -82,6 +82,8 @@ export default function CashbackPage() {
   const [importFile, setImportFile] = useState<File | null>(null);
   const [importing, setImporting] = useState(false);
   const [importResult, setImportResult] = useState<{ success: number; error: number; message: string; errors?: { row: number; order_no: string; reason: string }[] } | null>(null);
+  const [screenshotDragging, setScreenshotDragging] = useState(false);
+  const screenshotFileRef = useRef<HTMLInputElement>(null);
 
   // Form state
   const [formData, setFormData] = useState({
@@ -400,6 +402,57 @@ export default function CashbackPage() {
       reader.readAsDataURL(file);
     }
   };
+
+  // 处理文件上传（通用）
+  const handleFileUpload = (file: File) => {
+    if (file && file.type.startsWith("image/")) {
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        setFormData({ ...formData, chat_screenshot: reader.result as string });
+      };
+      reader.readAsDataURL(file);
+    }
+  };
+
+  // 拖拽相关事件处理
+  const handleScreenshotDragOver = (e: React.DragEvent) => {
+    e.preventDefault();
+    setScreenshotDragging(true);
+  };
+
+  const handleScreenshotDragLeave = (e: React.DragEvent) => {
+    e.preventDefault();
+    setScreenshotDragging(false);
+  };
+
+  const handleScreenshotDrop = async (e: React.DragEvent) => {
+    e.preventDefault();
+    setScreenshotDragging(false);
+    const file = e.dataTransfer.files[0];
+    if (file && file.type.startsWith("image/")) {
+      handleFileUpload(file);
+    }
+  };
+
+  // 监听粘贴事件
+  useEffect(() => {
+    const handlePaste = (e: ClipboardEvent) => {
+      if (!dialogOpen) return;
+      const items = e.clipboardData?.items;
+      if (!items) return;
+      for (const item of items) {
+        if (item.type.startsWith("image/")) {
+          const file = item.getAsFile();
+          if (file) {
+            handleFileUpload(file);
+          }
+          break;
+        }
+      }
+    };
+    document.addEventListener("paste", handlePaste);
+    return () => document.removeEventListener("paste", handlePaste);
+  }, [dialogOpen]);
 
   const totalPages = Math.ceil(total / pageSize);
 
@@ -740,34 +793,49 @@ export default function CashbackPage() {
             </div>
             <div className="col-span-2 space-y-2">
               <Label>聊天凭证</Label>
-              <div className="flex items-center gap-4">
-                <Button asChild variant="outline">
-                  <label>
-                    <Upload className="w-4 h-4 mr-2" />
-                    上传截图
-                    <input
-                      type="file"
-                      accept="image/*"
-                      className="hidden"
-                      onChange={handleImageUpload}
-                    />
-                  </label>
-                </Button>
-                {formData.chat_screenshot && (
-                  <div className="relative">
+              <div
+                onDragOver={handleScreenshotDragOver}
+                onDragLeave={handleScreenshotDragLeave}
+                onDrop={handleScreenshotDrop}
+                onClick={() => screenshotFileRef.current?.click()}
+                className={`border-2 border-dashed rounded-lg p-4 text-center transition-colors cursor-pointer ${
+                  screenshotDragging ? "border-blue-500 bg-blue-50" : "border-gray-300 hover:border-blue-400"
+                }`}
+              >
+                <input
+                  type="file"
+                  accept="image/*"
+                  ref={screenshotFileRef}
+                  className="hidden"
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    if (file) handleFileUpload(file);
+                    e.target.value = "";
+                  }}
+                />
+                {formData.chat_screenshot ? (
+                  <div className="relative inline-block">
                     <img
                       src={formData.chat_screenshot}
                       alt="聊天凭证预览"
-                      className="h-16 w-16 object-cover rounded border"
+                      className="max-h-32 mx-auto rounded"
                     />
                     <Button
                       variant="destructive"
                       size="icon"
                       className="absolute -top-2 -right-2 h-6 w-6"
-                      onClick={() => setFormData({ ...formData, chat_screenshot: "" })}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setFormData({ ...formData, chat_screenshot: "" });
+                      }}
                     >
                       <X className="h-4 w-4" />
                     </Button>
+                  </div>
+                ) : (
+                  <div className="flex flex-col items-center gap-1 text-gray-500">
+                    <ImageIcon className="w-8 h-8" />
+                    <span className="text-sm">点击上传 / 拖拽上传 / Ctrl+V 粘贴截图</span>
                   </div>
                 )}
               </div>
