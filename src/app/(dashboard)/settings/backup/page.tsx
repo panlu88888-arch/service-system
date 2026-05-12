@@ -18,7 +18,7 @@ interface BackupHistory {
 }
 
 export default function BackupSettingsPage() {
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(false); // 改为 false，避免 hydration 问题
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<{ type: "success" | "error"; text: string } | null>(null);
   
