@@ -7,6 +7,22 @@ export async function GET() {
   try {
     const supabase = getSupabaseClient();
     
+    // 默认配置
+    const defaultConfig: BackupConfig = {
+      enabled: false,
+      backupTime: "03:00",
+      retentionDays: 7,
+    };
+    
+    // 如果数据库不可用，返回内存配置或默认配置
+    if (!supabase) {
+      const memoryConfig = getBackupConfig();
+      return NextResponse.json({
+        success: true,
+        config: { ...defaultConfig, ...memoryConfig },
+      });
+    }
+    
     // 从数据库获取配置
     const { data, error } = await supabase
       .from("system_config")
@@ -14,8 +30,14 @@ export async function GET() {
       .eq("config_key", "backup_config")
       .single();
 
-    if (error && error.code !== "PGRST116") {
-      console.error("获取备份配置失败:", error);
+    // 网络错误时返回内存配置
+    if (error) {
+      console.log("[Backup Schedule] Error fetching config:", error.message);
+      const memoryConfig = getBackupConfig();
+      return NextResponse.json({
+        success: true,
+        config: { ...defaultConfig, ...memoryConfig },
+      });
     }
 
     const dbConfig = data?.config_value as { enabled?: boolean; backupTime?: string; retentionDays?: number } | null;
@@ -36,7 +58,12 @@ export async function GET() {
     });
   } catch (error) {
     console.error("获取备份配置失败:", error);
-    return NextResponse.json({ success: false, error: "获取配置失败" }, { status: 500 });
+    // 网络错误时返回内存配置
+    const memoryConfig = getBackupConfig();
+    return NextResponse.json({
+      success: true,
+      config: memoryConfig,
+    });
   }
 }
 

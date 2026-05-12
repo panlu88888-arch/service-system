@@ -6,18 +6,21 @@ export async function GET() {
   try {
     const supabase = getSupabaseClient();
 
+    // 如果数据库不可用，返回空数组
+    if (!supabase) {
+      return NextResponse.json({ success: true, data: [] });
+    }
+
     const { data, error } = await supabase
       .from("backup_history")
       .select("*")
       .order("created_at", { ascending: false })
       .limit(50);
 
+    // 网络错误时返回空数组
     if (error) {
-      console.error("获取备份历史失败:", error);
-      return NextResponse.json(
-        { success: false, error: "获取备份历史失败" },
-        { status: 500 }
-      );
+      console.log("[Backup History] Error fetching history:", error.message);
+      return NextResponse.json({ success: true, data: [] });
     }
 
     // 格式化数据
@@ -34,10 +37,8 @@ export async function GET() {
     return NextResponse.json({ success: true, data: history });
   } catch (error) {
     console.error("获取备份历史失败:", error);
-    return NextResponse.json(
-      { success: false, error: "获取备份历史失败" },
-      { status: 500 }
-    );
+    // 网络错误时返回空数组
+    return NextResponse.json({ success: true, data: [] });
   }
 }
 

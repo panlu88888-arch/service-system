@@ -60,12 +60,14 @@ export async function GET() {
     
     const { data: configs, error } = await supabase
       .from("system_config")
-      .select("config_key, config_value");
+      .select("config_key, config_value")
+      .abortSignal(AbortSignal.timeout(5000)); // 5秒超时
     
     console.log("[Config GET] query result - data:", configs?.length, "error:", error);
 
     if (error) {
       console.error("Get config error:", error);
+      // 网络错误时返回默认配置
       return NextResponse.json({ success: true, data: defaultConfig });
     }
 

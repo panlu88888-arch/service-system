@@ -5,16 +5,6 @@ import { getSupabaseClient } from "@/storage/database/supabase-client";
 export async function GET() {
   try {
     const supabase = getSupabaseClient();
-    
-    const { data, error } = await supabase
-      .from("system_config")
-      .select("config_value")
-      .eq("config_key", "email_config")
-      .single();
-
-    if (error && error.code !== "PGRST116") {
-      throw error;
-    }
 
     const defaultConfig = {
       enabled: false,
@@ -26,6 +16,29 @@ export async function GET() {
       smtpPass: "",
     };
 
+    // 如果数据库不可用，返回默认配置
+    if (!supabase) {
+      return NextResponse.json({
+        success: true,
+        config: defaultConfig,
+      });
+    }
+
+    const { data, error } = await supabase
+      .from("system_config")
+      .select("config_value")
+      .eq("config_key", "email_config")
+      .single();
+
+    // 网络错误或找不到记录时返回默认配置
+    if (error) {
+      console.log("[Email Config] Error fetching config:", error.message);
+      return NextResponse.json({
+        success: true,
+        config: defaultConfig,
+      });
+    }
+
     const config = data?.config_value || defaultConfig;
     const parsedConfig = typeof config === "string" ? JSON.parse(config) : config;
 
@@ -35,10 +48,19 @@ export async function GET() {
     });
   } catch (error) {
     console.error("获取邮件配置失败:", error);
-    return NextResponse.json(
-      { success: false, error: "获取失败" },
-      { status: 500 }
-    );
+    // 网络错误时返回默认配置
+    return NextResponse.json({
+      success: true,
+      config: {
+        enabled: false,
+        recipients: [],
+        recipient: "",
+        smtpHost: "smtp.qq.com",
+        smtpPort: 465,
+        smtpUser: "",
+        smtpPass: "",
+      },
+    });
   }
 }
 
