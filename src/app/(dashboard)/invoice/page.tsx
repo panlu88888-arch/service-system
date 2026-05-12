@@ -215,7 +215,7 @@ export default function InvoicePage() {
           orderNo: data.data.orderNo || prev.orderNo,
           model: data.data.model || prev.model,
           invoiceAmount: data.data.invoiceAmount || prev.invoiceAmount,
-          invoiceInfo: data.data.invoiceInfo || prev.invoiceInfo,
+          invoiceInfo: data.data.invoiceTitle || data.data.invoiceInfo || prev.invoiceInfo,
           email: data.data.email || prev.email,
           invoiceDate: data.data.invoiceDate || prev.invoiceDate,
         }));
