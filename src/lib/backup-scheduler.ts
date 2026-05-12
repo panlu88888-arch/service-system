@@ -120,59 +120,103 @@ async function executeBackup(): Promise<void> {
     workbook.created = backupTime;
 
     // 添加各数据表
+    // 销售订单 - 使用数据库字段名（下划线命名）
     addSheet(workbook, "销售订单", salesStats, [
       { header: "日期", key: "date" },
       { header: "平台", key: "platform" },
       { header: "型号", key: "model" },
       { header: "数量", key: "quantity" },
-      { header: "均价", key: "avgPrice" },
-      { header: "总价", key: "totalPrice" },
+      { header: "均价", key: "avg_price" },
+      { header: "总价", key: "total_price" },
       { header: "仓库", key: "warehouse" },
-      { header: "客服备注", key: "customerServiceNote" },
+      { header: "客服备注", key: "customer_service_note" },
     ]);
 
+    // 售后订单 - 使用数据库字段名（下划线命名）
     addSheet(workbook, "售后订单", afterSales, [
       { header: "日期", key: "date" },
-      { header: "订单编号", key: "orderNo" },
-      { header: "客户姓名", key: "customerName" },
+      { header: "订单编号", key: "order_no" },
+      { header: "客户姓名", key: "customer_name" },
       { header: "电话", key: "phone" },
       { header: "地址", key: "address" },
       { header: "价格", key: "price" },
-      { header: "售后类型", key: "afterSalesType" },
-      { header: "售后原因", key: "afterSalesReason" },
+      { header: "售后类型", key: "after_sales_type" },
+      { header: "售后原因", key: "after_sales_reason" },
+      { header: "退回物流单号", key: "return_logistics_no" },
+      { header: "备注", key: "special_note" },
+      { header: "型号", key: "model" },
+      { header: "副品", key: "defective" },
+      { header: "客服备注", key: "customer_service_note" },
+      { header: "录入员", key: "recorder" },
       { header: "平台", key: "platform" },
     ]);
 
+    // 退货订单 - 使用数据库字段名（下划线命名）
     addSheet(workbook, "退货订单", returnOrders, [
-      { header: "退款日期", key: "refundDate" },
+      { header: "退款日期", key: "date" },
       { header: "购货平台", key: "platform" },
-      { header: "订单号", key: "orderNo" },
-      { header: "客户姓名", key: "customerName" },
-      { header: "退款金额", key: "refundAmount" },
-      { header: "退款状态", key: "refundStatus" },
+      { header: "订单号", key: "order_no" },
+      { header: "客户姓名", key: "customer_name" },
+      { header: "电话", key: "phone" },
+      { header: "地址", key: "address" },
+      { header: "退款金额", key: "refund_amount" },
+      { header: "售后类型", key: "after_sales_type" },
+      { header: "售后原因", key: "after_sales_reason" },
+      { header: "备注", key: "remark" },
+      { header: "退回物流单号", key: "return_logistics_no" },
+      { header: "到仓日期", key: "arrival_date" },
+      { header: "型号", key: "model" },
+      { header: "SN码", key: "sn_code" },
+      { header: "副品", key: "defective" },
+      { header: "客服备注", key: "customer_service_note" },
+      { header: "退款状态", key: "refund_status" },
     ]);
 
+    // 补发订单 - 使用数据库字段名（下划线命名）
     addSheet(workbook, "补发订单", replaceOrders, [
       { header: "日期", key: "date" },
-      { header: "订单编号", key: "orderNo" },
-      { header: "客户姓名", key: "customerName" },
+      { header: "订单编号", key: "order_no" },
+      { header: "客户姓名", key: "customer_name" },
+      { header: "电话", key: "phone" },
+      { header: "地址", key: "address" },
+      { header: "原产品型号", key: "original_model" },
+      { header: "换货产品型号", key: "replace_model" },
+      { header: "换货数量", key: "replace_quantity" },
+      { header: "售后原因", key: "replace_reason" },
+      { header: "特殊备注", key: "special_note" },
       { header: "平台", key: "platform" },
+      { header: "录入员", key: "recorder" },
+      { header: "客服备注", key: "customer_service_note" },
+      { header: "出库日期", key: "delivery_date" },
+      { header: "寄出快递单号", key: "new_logistics_no" },
     ]);
 
+    // 返现订单 - 使用数据库字段名（下划线命名）
     addSheet(workbook, "返现订单", cashbackOrders, [
-      { header: "登记日期", key: "registerDate" },
+      { header: "登记日期", key: "date" },
       { header: "平台", key: "platform" },
-      { header: "订单号", key: "orderNo" },
-      { header: "姓名", key: "name" },
-      { header: "返现金额", key: "cashbackAmount" },
+      { header: "订单号", key: "order_no" },
+      { header: "客户姓名", key: "customer_name" },
+      { header: "订单金额", key: "price" },
+      { header: "返现原因", key: "cashback_reason" },
+      { header: "返现金额", key: "cashback_amount" },
+      { header: "返现账号", key: "cashback_account" },
+      { header: "返现日期", key: "cashback_date" },
+      { header: "录入员", key: "recorder" },
     ]);
 
+    // 发票订单 - 使用数据库字段名（下划线命名）
     addSheet(workbook, "发票订单", invoiceOrders, [
-      { header: "登记日期", key: "registerDate" },
+      { header: "登记日期", key: "date" },
       { header: "平台", key: "platform" },
-      { header: "订单号", key: "orderNo" },
-      { header: "开票金额", key: "invoiceAmount" },
-      { header: "发票抬头", key: "invoiceTitle" },
+      { header: "订单号", key: "order_no" },
+      { header: "型号", key: "model" },
+      { header: "开票金额", key: "invoice_amount" },
+      { header: "发票抬头", key: "invoice_info" },
+      { header: "邮箱号", key: "email" },
+      { header: "开票日期", key: "invoice_date" },
+      { header: "客服备注", key: "customer_service_note" },
+      { header: "录入员", key: "recorder" },
     ]);
 
     // 生成文件名
