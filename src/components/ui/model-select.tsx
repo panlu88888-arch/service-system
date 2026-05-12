@@ -98,22 +98,26 @@ export function ModelSelect({
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
       const target = event.target as Node;
-      if (
-        containerRef.current &&
-        !containerRef.current.contains(target) &&
-        dropdownRef.current &&
-        !dropdownRef.current.contains(target)
-      ) {
-        setIsOpen(false);
-        setSearch("");
-      }
+      // 使用 setTimeout 确保 click 事件先执行
+      setTimeout(() => {
+        if (
+          containerRef.current &&
+          !containerRef.current.contains(target) &&
+          dropdownRef.current &&
+          !dropdownRef.current.contains(target)
+        ) {
+          setIsOpen(false);
+          setSearch("");
+        }
+      }, 0);
     };
 
     if (isOpen) {
-      document.addEventListener("mousedown", handleClickOutside);
+      // 使用 click 而不是 mousedown，避免阻止按钮点击
+      document.addEventListener("click", handleClickOutside);
     }
     return () => {
-      document.removeEventListener("mousedown", handleClickOutside);
+      document.removeEventListener("click", handleClickOutside);
     };
   }, [isOpen]);
 
