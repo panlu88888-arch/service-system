@@ -29,7 +29,7 @@ import { ReasonSelect } from "@/components/ui/reason-select";
 import { ModelSelect } from "@/components/ui/model-select";
 import { DefectiveSelect } from "@/components/ui/defective-select";
 import { useConfig } from "@/contexts/config-context";
-import type { ReasonChild, ReasonGrandChild } from "@/contexts/config-context";
+
 import { convertDefectivesToOptions } from "@/config/options";
 import { AfterSalesOrder } from "@/types";
 
@@ -131,17 +131,26 @@ export default function ReplacePage() {
   const reasonOptions = config?.afterSalesReasons?.map(item => ({
     label: item.name,
     value: item.name,
-    children: item.children?.map((child: ReasonChild) => {
+    children: item.children?.map((child: { name: string; children?: (string | { name: string })[] }) => {
       // 检查是否有三级分类
-      const hasChildren = child.children && Array.isArray(child.children) && child.children.length > 0;
-      return {
-        label: child.name,
-        value: child.name,
-        children: hasChildren ? child.children?.map((subChild: ReasonGrandChild) => ({
-          label: subChild.name,
-          value: subChild.name
-        })) : undefined
-      };
+      if (child.children && Array.isArray(child.children) && child.children.length > 0) {
+        // 三级分类结构 - children 可能是字符串数组或对象数组
+        return {
+          label: child.name,
+          value: child.name,
+          children: child.children.map((subChild) => ({
+            // 兼容字符串和对象两种格式
+            label: typeof subChild === 'string' ? subChild : subChild.name,
+            value: typeof subChild === 'string' ? subChild : subChild.name
+          }))
+        };
+      } else {
+        // 兼容旧的二级分类结构
+        return {
+          label: child.name,
+          value: child.name
+        };
+      }
     })
   })) || [];
 
@@ -983,17 +992,26 @@ function ReplaceOrderDialog({ open, onOpenChange, order, onSuccess, initialData 
   const reasonOptions = config?.afterSalesReasons?.map(item => ({
     label: item.name,
     value: item.name,
-    children: item.children?.map((child: ReasonChild) => {
+    children: item.children?.map((child: { name: string; children?: (string | { name: string })[] }) => {
       // 检查是否有三级分类
-      const hasChildren = child.children && Array.isArray(child.children) && child.children.length > 0;
-      return {
-        label: child.name,
-        value: child.name,
-        children: hasChildren ? child.children?.map((subChild: ReasonGrandChild) => ({
-          label: subChild.name,
-          value: subChild.name
-        })) : undefined
-      };
+      if (child.children && Array.isArray(child.children) && child.children.length > 0) {
+        // 三级分类结构 - children 可能是字符串数组或对象数组
+        return {
+          label: child.name,
+          value: child.name,
+          children: child.children.map((subChild) => ({
+            // 兼容字符串和对象两种格式
+            label: typeof subChild === 'string' ? subChild : subChild.name,
+            value: typeof subChild === 'string' ? subChild : subChild.name
+          }))
+        };
+      } else {
+        // 兼容旧的二级分类结构
+        return {
+          label: child.name,
+          value: child.name
+        };
+      }
     })
   })) || [];
 

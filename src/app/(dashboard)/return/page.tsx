@@ -308,18 +308,31 @@ export default function ReturnPage() {
     }))
   })) || [];
 
-  // 将 config.afterSalesReasons 转换为 ReasonSelect 需要的格式
+  // 将 config.afterSalesReasons 转换为 ReasonSelect 需要的格式（支持三级分类）
   const reasonOptions = config?.afterSalesReasons?.map(item => ({
     label: item.name,
     value: item.name,
-    children: item.children?.map(child => ({
-      label: child.name,
-      value: child.name,
-      children: child.children?.map(grandChild => ({
-        label: grandChild.name,
-        value: grandChild.name
-      }))
-    }))
+    children: item.children?.map((child: { name: string; children?: (string | { name: string })[] }) => {
+      // 检查 child 是否有 children 属性（三级分类）
+      if (child.children && Array.isArray(child.children) && child.children.length > 0) {
+        // 三级分类结构 - children 可能是字符串数组或对象数组
+        return {
+          label: child.name,
+          value: child.name,
+          children: child.children.map((grandChild) => ({
+            // 兼容字符串和对象两种格式
+            label: typeof grandChild === 'string' ? grandChild : grandChild.name,
+            value: typeof grandChild === 'string' ? grandChild : grandChild.name
+          }))
+        };
+      } else {
+        // 兼容旧的二级分类结构
+        return {
+          label: child.name,
+          value: child.name
+        };
+      }
+    })
   })) || [];
 
   // 将 config.defectives 转换为 DefectiveSelect 需要的格式
@@ -1389,18 +1402,31 @@ function ReturnOrderDialog({ open, onOpenChange, order, onSuccess, initialData }
   const smartInputPasteRef = useRef<HTMLDivElement>(null);
   const [smartInputDragging, setSmartInputDragging] = useState(false);
 
-  // 将 config.afterSalesReasons 转换为 ReasonSelect 需要的格式
+  // 将 config.afterSalesReasons 转换为 ReasonSelect 需要的格式（支持三级分类）
   const reasonOptions = config?.afterSalesReasons?.map(item => ({
     label: item.name,
     value: item.name,
-    children: item.children?.map(child => ({
-      label: child.name,
-      value: child.name,
-      children: child.children?.map(grandChild => ({
-        label: grandChild.name,
-        value: grandChild.name
-      }))
-    }))
+    children: item.children?.map((child: { name: string; children?: (string | { name: string })[] }) => {
+      // 检查 child 是否有 children 属性（三级分类）
+      if (child.children && Array.isArray(child.children) && child.children.length > 0) {
+        // 三级分类结构 - children 可能是字符串数组或对象数组
+        return {
+          label: child.name,
+          value: child.name,
+          children: child.children.map((grandChild) => ({
+            // 兼容字符串和对象两种格式
+            label: typeof grandChild === 'string' ? grandChild : grandChild.name,
+            value: typeof grandChild === 'string' ? grandChild : grandChild.name
+          }))
+        };
+      } else {
+        // 兼容旧的二级分类结构
+        return {
+          label: child.name,
+          value: child.name
+        };
+      }
+    })
   })) || [];
 
   // 将 config.models 转换为 ModelSelect 需要的格式
@@ -1924,18 +1950,31 @@ function AddReturnDialog({ open, onOpenChange, onSuccess, initialData }: {
   const [formData, setFormData] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
 
-  // 将 config.afterSalesReasons 转换为 ReasonSelect 需要的格式
+  // 将 config.afterSalesReasons 转换为 ReasonSelect 需要的格式（支持三级分类）
   const reasonOptions = config?.afterSalesReasons?.map(item => ({
     label: item.name,
     value: item.name,
-    children: item.children?.map(child => ({
-      label: child.name,
-      value: child.name,
-      children: child.children?.map(grandChild => ({
-        label: grandChild.name,
-        value: grandChild.name
-      }))
-    }))
+    children: item.children?.map((child: { name: string; children?: (string | { name: string })[] }) => {
+      // 检查 child 是否有 children 属性（三级分类）
+      if (child.children && Array.isArray(child.children) && child.children.length > 0) {
+        // 三级分类结构 - children 可能是字符串数组或对象数组
+        return {
+          label: child.name,
+          value: child.name,
+          children: child.children.map((grandChild) => ({
+            // 兼容字符串和对象两种格式
+            label: typeof grandChild === 'string' ? grandChild : grandChild.name,
+            value: typeof grandChild === 'string' ? grandChild : grandChild.name
+          }))
+        };
+      } else {
+        // 兼容旧的二级分类结构
+        return {
+          label: child.name,
+          value: child.name
+        };
+      }
+    })
   })) || [];
 
   // 将 config.models 转换为 ModelSelect 需要的格式
