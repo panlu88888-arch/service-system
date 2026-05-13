@@ -46,9 +46,21 @@ export default function QualityReportPage() {
   const [summary, setSummary] = useState<Summary | null>(null);
   const [loading, setLoading] = useState(true);
 
-  // 筛选条件
-  const [startDate, setStartDate] = useState('');
-  const [endDate, setEndDate] = useState('');
+  // 获取当月第一天
+  const getFirstDayOfMonth = () => {
+    const now = new Date();
+    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-01`;
+  };
+
+  // 获取今天日期
+  const getToday = () => {
+    const now = new Date();
+    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+  };
+
+  // 筛选条件 - 默认当月
+  const [startDate, setStartDate] = useState(getFirstDayOfMonth());
+  const [endDate, setEndDate] = useState(getToday());
 
   // 获取报表数据
   const fetchData = async () => {
@@ -220,8 +232,8 @@ export default function QualityReportPage() {
             <Button
               variant="outline"
               onClick={() => {
-                setStartDate('');
-                setEndDate('');
+                setStartDate(getFirstDayOfMonth());
+                setEndDate(getToday());
               }}
             >
               重置
