@@ -57,8 +57,8 @@ export default function QualityReportPage() {
   // 筛选条件
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
-  const [selectedPlatform, setSelectedPlatform] = useState('');
-  const [selectedModel, setSelectedModel] = useState('');
+  const [selectedPlatform, setSelectedPlatform] = useState('all');
+  const [selectedModel, setSelectedModel] = useState('all');
 
   // 获取配置数据
   useEffect(() => {
@@ -97,8 +97,8 @@ export default function QualityReportPage() {
       const params = new URLSearchParams();
       if (startDate) params.append('startDate', startDate);
       if (endDate) params.append('endDate', endDate);
-      if (selectedPlatform) params.append('platform', selectedPlatform);
-      if (selectedModel) params.append('model', selectedModel);
+      if (selectedPlatform && selectedPlatform !== 'all') params.append('platform', selectedPlatform);
+      if (selectedModel && selectedModel !== 'all') params.append('model', selectedModel);
 
       const res = await fetch(`/api/reports/quality?${params.toString()}`);
       const result = await res.json();
@@ -247,7 +247,7 @@ export default function QualityReportPage() {
                   <SelectValue placeholder="全部平台" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="">全部平台</SelectItem>
+                  <SelectItem value="all">全部平台</SelectItem>
                   {platforms.map((p) => (
                     <SelectItem key={p} value={p}>{p}</SelectItem>
                   ))}
@@ -261,7 +261,7 @@ export default function QualityReportPage() {
                   <SelectValue placeholder="全部型号" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="">全部型号</SelectItem>
+                  <SelectItem value="all">全部型号</SelectItem>
                   {models.map((m) => (
                     <SelectItem key={m} value={m}>{m}</SelectItem>
                   ))}
@@ -277,8 +277,8 @@ export default function QualityReportPage() {
               onClick={() => {
                 setStartDate('');
                 setEndDate('');
-                setSelectedPlatform('');
-                setSelectedModel('');
+                setSelectedPlatform('all');
+                setSelectedModel('all');
               }}
             >
               重置
