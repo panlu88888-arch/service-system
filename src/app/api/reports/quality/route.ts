@@ -77,7 +77,7 @@ export async function GET(request: NextRequest) {
 
     // 处理换货不良数据
     for (const item of replaceResult.data || []) {
-      const modelName = item.model || '未知型号';
+      const modelName = item.original_model || '未知型号';
       if (model && model !== 'all' && modelName !== model) continue;
       
       const existing = modelStats.get(modelName) || {
@@ -106,8 +106,32 @@ export async function GET(request: NextRequest) {
       };
     });
 
-    // 按销售数量降序排序
-    results.sort((a, b) => b.salesQuantity - a.salesQuantity);
+    // 按默认顺序排序
+    const modelOrder = [
+      '黑色双键盘',
+      '白色双键盘',
+      '黑色双键盘+黑色音箱',
+      '白色双键盘+白色音箱',
+      '黑色鼓棒',
+      '白色鼓棒',
+      'M1白色',
+      'M1黑色加振'
+    ];
+    
+    results.sort((a, b) => {
+      const indexA = modelOrder.indexOf(a.model);
+      const indexB = modelOrder.indexOf(b.model);
+      
+      // 如果都在排序列表中，按列表顺序
+      if (indexA !== -1 && indexB !== -1) {
+        return indexA - indexB;
+      }
+      // 如果只有一个在列表中，在列表的排前面
+      if (indexA !== -1) return -1;
+      if (indexB !== -1) return 1;
+      // 都不在列表中，按销售数量降序
+      return b.salesQuantity - a.salesQuantity;
+    });
 
     // 计算汇总
     const summary = {
@@ -176,7 +200,7 @@ async function fetchReturnDefective(supabase: any, startDate: string, endDate: s
 async function fetchReplaceDefective(supabase: any, startDate: string, endDate: string, model: string) {
   let query = supabase
     .from('replace_orders')
-    .select('model');
+    .select('original_model');
 
   // 按出库日期筛选
   if (startDate) {
@@ -186,7 +210,7 @@ async function fetchReplaceDefective(supabase: any, startDate: string, endDate: 
     query = query.lte('delivery_date', endDate);
   }
   if (model && model !== 'all') {
-    query = query.eq('model', model);
+    query = query.eq('original_model', model);
   }
 
   return await query;
