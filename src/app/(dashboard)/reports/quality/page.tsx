@@ -27,20 +27,24 @@ import {
   TrendingUp,
   Package,
   AlertTriangle,
+  RotateCcw,
+  RefreshCw,
 } from 'lucide-react';
 import * as XLSX from 'xlsx';
 
 interface QualityReportItem {
   model: string;
   salesQuantity: number;
-  defectiveQuantity: number;
+  returnDefective: number;
+  replaceDefective: number;
   yieldRate: string;
   yieldRateNum: number;
 }
 
 interface Summary {
   totalSales: number;
-  totalDefective: number;
+  totalReturnDefective: number;
+  totalReplaceDefective: number;
   totalYieldRate: string;
 }
 
@@ -93,9 +97,13 @@ export default function QualityReportPage() {
       const res = await fetch(`/api/reports/quality?${params.toString()}`);
       const result = await res.json();
 
-      if (result.success) {
-        setData(result.data.list);
-        setSummary(result.data.summary);
+      if (result.data) {
+        const processedData = result.data.map((item: any) => ({
+          ...item,
+          yieldRateNum: parseFloat(item.yieldRate) / 100
+        }));
+        setData(processedData);
+        setSummary(result.summary);
       } else {
         console.error('获取数据失败:', result.error);
       }
@@ -115,7 +123,8 @@ export default function QualityReportPage() {
     const exportData = data.map(item => ({
       '型号': item.model,
       '销售数量': item.salesQuantity,
-      '不良数量': item.defectiveQuantity,
+      '退货-不良数量': item.returnDefective,
+      '换货-不良数量': item.replaceDefective,
       '良品率': item.yieldRate
     }));
 
@@ -124,7 +133,8 @@ export default function QualityReportPage() {
       exportData.push({
         '型号': '合计',
         '销售数量': summary.totalSales,
-        '不良数量': summary.totalDefective,
+        '退货-不良数量': summary.totalReturnDefective,
+        '换货-不良数量': summary.totalReplaceDefective,
         '良品率': summary.totalYieldRate
       });
     }
@@ -137,7 +147,8 @@ export default function QualityReportPage() {
     ws['!cols'] = [
       { wch: 20 },
       { wch: 12 },
-      { wch: 12 },
+      { wch: 14 },
+      { wch: 14 },
       { wch: 10 }
     ];
 
@@ -168,7 +179,7 @@ export default function QualityReportPage() {
 
       {/* 汇总卡片 */}
       {summary && (
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
           <Card>
             <CardContent className="pt-6">
               <div className="flex items-center justify-between">
@@ -184,10 +195,21 @@ export default function QualityReportPage() {
             <CardContent className="pt-6">
               <div className="flex items-center justify-between">
                 <div>
-                  <p className="text-sm text-gray-500">总不良数量</p>
-                  <p className="text-2xl font-bold text-red-600">{summary.totalDefective.toLocaleString()}</p>
+                  <p className="text-sm text-gray-500">退货-不良数量</p>
+                  <p className="text-2xl font-bold text-orange-600">{summary.totalReturnDefective.toLocaleString()}</p>
                 </div>
-                <AlertTriangle className="h-8 w-8 text-red-400" />
+                <RotateCcw className="h-8 w-8 text-orange-400" />
+              </div>
+            </CardContent>
+          </Card>
+          <Card>
+            <CardContent className="pt-6">
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="text-sm text-gray-500">换货-不良数量</p>
+                  <p className="text-2xl font-bold text-purple-600">{summary.totalReplaceDefective.toLocaleString()}</p>
+                </div>
+                <RefreshCw className="h-8 w-8 text-purple-400" />
               </div>
             </CardContent>
           </Card>
@@ -279,7 +301,8 @@ export default function QualityReportPage() {
                   <TableHead className="w-16">序号</TableHead>
                   <TableHead>型号</TableHead>
                   <TableHead className="text-right">销售数量</TableHead>
-                  <TableHead className="text-right">不良数量</TableHead>
+                  <TableHead className="text-right">退货-不良数量</TableHead>
+                  <TableHead className="text-right">换货-不良数量</TableHead>
                   <TableHead className="text-right">良品率</TableHead>
                 </TableRow>
               </TableHeader>
@@ -291,8 +314,11 @@ export default function QualityReportPage() {
                     <TableCell className="text-right font-medium">
                       {item.salesQuantity.toLocaleString()}
                     </TableCell>
-                    <TableCell className="text-right font-medium text-red-600">
-                      {item.defectiveQuantity.toLocaleString()}
+                    <TableCell className="text-right font-medium text-orange-600">
+                      {item.returnDefective.toLocaleString()}
+                    </TableCell>
+                    <TableCell className="text-right font-medium text-purple-600">
+                      {item.replaceDefective.toLocaleString()}
                     </TableCell>
                     <TableCell className="text-right">
                       <Badge className={getYieldRateColor(item.yieldRateNum)}>
@@ -308,8 +334,11 @@ export default function QualityReportPage() {
                     <TableCell className="text-right">
                       {summary.totalSales.toLocaleString()}
                     </TableCell>
-                    <TableCell className="text-right text-red-600">
-                      {summary.totalDefective.toLocaleString()}
+                    <TableCell className="text-right text-orange-600">
+                      {summary.totalReturnDefective.toLocaleString()}
+                    </TableCell>
+                    <TableCell className="text-right text-purple-600">
+                      {summary.totalReplaceDefective.toLocaleString()}
                     </TableCell>
                     <TableCell className="text-right">
                       <Badge className="bg-blue-100 text-blue-800">

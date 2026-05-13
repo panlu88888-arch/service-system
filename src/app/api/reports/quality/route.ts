@@ -17,122 +17,177 @@ export async function GET(request: NextRequest) {
 
     const supabase = createClient(supabaseUrl, supabaseKey);
 
-    // 1. 获取销售数据 - 按型号分组
-    let salesQuery = supabase
-      .from('sales_stats')
-      .select('model, quantity');
+    // 并行查询三个数据源
+    const [salesResult, returnResult, replaceResult] = await Promise.all([
+      // 1. 销售数据 - 按日期筛选
+      fetchSalesData(supabase, startDate, endDate, model),
+      // 2. 退货不良数据 - 按到仓日期筛选
+      fetchReturnDefective(supabase, startDate, endDate, model),
+      // 3. 换货不良数据 - 按出库日期筛选
+      fetchReplaceDefective(supabase, startDate, endDate, model)
+    ]);
 
-    if (startDate) {
-      salesQuery = salesQuery.gte('date', startDate);
-    }
-    if (endDate) {
-      salesQuery = salesQuery.lte('date', endDate);
-    }
-    if (model && model !== 'all') {
-      salesQuery = salesQuery.eq('model', model);
-    }
-
-    const { data: salesData, error: salesError } = await salesQuery;
-
-    if (salesError) {
-      console.error('Sales query error:', salesError);
+    if (salesResult.error) {
       return NextResponse.json({ error: '查询销售数据失败' }, { status: 500 });
     }
-
-    // 2. 获取退货数据 - 按型号分组
-    let returnQuery = supabase
-      .from('return_orders')
-      .select('model');
-
-    if (startDate) {
-      returnQuery = returnQuery.gte('arrival_date', startDate);
-    }
-    if (endDate) {
-      returnQuery = returnQuery.lte('arrival_date', endDate);
-    }
-    if (model && model !== 'all') {
-      returnQuery = returnQuery.eq('model', model);
-    }
-
-    const { data: returnData, error: returnError } = await returnQuery;
-
-    if (returnError) {
-      console.error('Return query error:', returnError);
+    if (returnResult.error) {
       return NextResponse.json({ error: '查询退货数据失败' }, { status: 500 });
     }
+    if (replaceResult.error) {
+      return NextResponse.json({ error: '查询换货数据失败' }, { status: 500 });
+    }
 
-    // 3. 汇总销售数据 - 按型号
-    const salesMap = new Map<string, number>();
-    salesData?.forEach((item: { model: string; quantity: number | string }) => {
-      const key = item.model || '未知';
-      const current = salesMap.get(key) || 0;
-      const qty = typeof item.quantity === 'string' ? parseInt(item.quantity, 10) : (item.quantity || 0);
-      salesMap.set(key, current + qty);
-    });
-
-    // 4. 汇总退货数据（不良数量）- 按型号
-    const returnMap = new Map<string, number>();
-    returnData?.forEach((item: { model: string }) => {
-      const key = item.model || '未知';
-      const current = returnMap.get(key) || 0;
-      returnMap.set(key, current + 1);
-    });
-
-    // 5. 合并数据计算良品率
-    const allKeys = new Set([...salesMap.keys(), ...returnMap.keys()]);
-    const reportData: Array<{
+    // 合并数据 - 按型号统计
+    const modelStats = new Map<string, {
       model: string;
       salesQuantity: number;
-      defectiveQuantity: number;
-      yieldRate: string;
-      yieldRateNum: number;
-    }> = [];
+      returnDefective: number;
+      replaceDefective: number;
+    }>();
 
-    allKeys.forEach((modelName) => {
-      const salesQuantity = salesMap.get(modelName) || 0;
-      const defectiveQuantity = returnMap.get(modelName) || 0;
-
-      // 计算良品率
-      let yieldRateNum = 0;
-      if (salesQuantity > 0) {
-        yieldRateNum = (salesQuantity - defectiveQuantity) / salesQuantity;
-      }
-
-      const yieldRate = (yieldRateNum * 100).toFixed(2) + '%';
-
-      reportData.push({
+    // 处理销售数据
+    for (const item of salesResult.data || []) {
+      const modelName = item.model || '未知型号';
+      if (model && model !== 'all' && modelName !== model) continue;
+      
+      const existing = modelStats.get(modelName) || {
         model: modelName,
-        salesQuantity,
-        defectiveQuantity,
-        yieldRate,
-        yieldRateNum
-      });
+        salesQuantity: 0,
+        returnDefective: 0,
+        replaceDefective: 0
+      };
+      existing.salesQuantity += Number(item.quantity) || 0;
+      modelStats.set(modelName, existing);
+    }
+
+    // 处理退货不良数据
+    for (const item of returnResult.data || []) {
+      const modelName = item.model || '未知型号';
+      if (model && model !== 'all' && modelName !== model) continue;
+      
+      const existing = modelStats.get(modelName) || {
+        model: modelName,
+        salesQuantity: 0,
+        returnDefective: 0,
+        replaceDefective: 0
+      };
+      existing.returnDefective += 1;
+      modelStats.set(modelName, existing);
+    }
+
+    // 处理换货不良数据
+    for (const item of replaceResult.data || []) {
+      const modelName = item.model || '未知型号';
+      if (model && model !== 'all' && modelName !== model) continue;
+      
+      const existing = modelStats.get(modelName) || {
+        model: modelName,
+        salesQuantity: 0,
+        returnDefective: 0,
+        replaceDefective: 0
+      };
+      existing.replaceDefective += 1;
+      modelStats.set(modelName, existing);
+    }
+
+    // 计算良品率并生成结果
+    const results = Array.from(modelStats.values()).map(item => {
+      const totalDefective = item.returnDefective + item.replaceDefective;
+      const yieldRate = item.salesQuantity > 0
+        ? ((item.salesQuantity - totalDefective) / item.salesQuantity * 100).toFixed(2)
+        : '0.00';
+      
+      return {
+        model: item.model,
+        salesQuantity: item.salesQuantity,
+        returnDefective: item.returnDefective,
+        replaceDefective: item.replaceDefective,
+        yieldRate: `${yieldRate}%`
+      };
     });
 
     // 按销售数量降序排序
-    reportData.sort((a, b) => b.salesQuantity - a.salesQuantity);
+    results.sort((a, b) => b.salesQuantity - a.salesQuantity);
 
-    // 6. 计算汇总数据
-    const totalSales = reportData.reduce((sum, item) => sum + item.salesQuantity, 0);
-    const totalDefective = reportData.reduce((sum, item) => sum + item.defectiveQuantity, 0);
-    const totalYieldRate = totalSales > 0 
-      ? ((totalSales - totalDefective) / totalSales * 100).toFixed(2) + '%'
-      : '0.00%';
+    // 计算汇总
+    const summary = {
+      totalSales: results.reduce((sum, item) => sum + item.salesQuantity, 0),
+      totalReturnDefective: results.reduce((sum, item) => sum + item.returnDefective, 0),
+      totalReplaceDefective: results.reduce((sum, item) => sum + item.replaceDefective, 0),
+      totalYieldRate: '0.00%'
+    };
+
+    const totalDefective = summary.totalReturnDefective + summary.totalReplaceDefective;
+    if (summary.totalSales > 0) {
+      summary.totalYieldRate = ((summary.totalSales - totalDefective) / summary.totalSales * 100).toFixed(2) + '%';
+    }
 
     return NextResponse.json({
-      success: true,
-      data: {
-        list: reportData,
-        summary: {
-          totalSales,
-          totalDefective,
-          totalYieldRate
-        }
-      }
+      data: results,
+      summary
     });
 
   } catch (error) {
     console.error('Quality report error:', error);
-    return NextResponse.json({ error: '生成质量报告失败' }, { status: 500 });
+    return NextResponse.json({ error: '服务器错误' }, { status: 500 });
   }
+}
+
+// 获取销售数据
+async function fetchSalesData(supabase: any, startDate: string, endDate: string, model: string) {
+  let query = supabase
+    .from('sales_stats')
+    .select('model, quantity');
+
+  if (startDate) {
+    query = query.gte('date', startDate);
+  }
+  if (endDate) {
+    query = query.lte('date', endDate);
+  }
+  if (model && model !== 'all') {
+    query = query.eq('model', model);
+  }
+
+  return await query;
+}
+
+// 获取退货不良数据 - 按到仓日期筛选
+async function fetchReturnDefective(supabase: any, startDate: string, endDate: string, model: string) {
+  let query = supabase
+    .from('return_orders')
+    .select('model');
+
+  // 按到仓日期筛选
+  if (startDate) {
+    query = query.gte('arrival_date', startDate);
+  }
+  if (endDate) {
+    query = query.lte('arrival_date', endDate);
+  }
+  if (model && model !== 'all') {
+    query = query.eq('model', model);
+  }
+
+  return await query;
+}
+
+// 获取换货不良数据 - 按出库日期筛选
+async function fetchReplaceDefective(supabase: any, startDate: string, endDate: string, model: string) {
+  let query = supabase
+    .from('replace_orders')
+    .select('model');
+
+  // 按出库日期筛选
+  if (startDate) {
+    query = query.gte('delivery_date', startDate);
+  }
+  if (endDate) {
+    query = query.lte('delivery_date', endDate);
+  }
+  if (model && model !== 'all') {
+    query = query.eq('model', model);
+  }
+
+  return await query;
 }
