@@ -90,12 +90,8 @@ async function executeBackup(): Promise<void> {
   console.log(`[Auto Backup] 开始备份... 时间: ${backupTime.toISOString()}`);
 
   try {
-    // 调用备份API生成Excel
-    const baseUrl = process.env.COZE_PROJECT_DOMAIN_DEFAULT 
-      ? `https://${process.env.COZE_PROJECT_DOMAIN_DEFAULT}` 
-      : `http://localhost:${process.env.DEPLOY_RUN_PORT || 5000}`;
-    
-    const response = await fetch(`${baseUrl}/api/backup`, {
+    // 调用备份API生成Excel - 始终使用内部地址
+    const response = await fetch(`http://127.0.0.1:${process.env.DEPLOY_RUN_PORT || 5000}/api/backup`, {
       method: 'GET',
       headers: {
         'Content-Type': 'application/json',
