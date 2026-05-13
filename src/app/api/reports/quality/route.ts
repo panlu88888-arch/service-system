@@ -99,7 +99,7 @@ export async function GET(request: NextRequest) {
 
     // 处理换货不良数据 - 只统计允许的型号
     for (const item of replaceResult.data || []) {
-      const modelName = item.original_model || '';
+      const modelName = item.model || '';
       if (!ALLOWED_MODELS.includes(modelName)) continue;
       
       const existing = modelStats.get(modelName);
@@ -188,11 +188,12 @@ async function fetchReturnDefective(supabase: any, startDate: string, endDate: s
   return await query;
 }
 
-// 获取换货不良数据 - 按出库日期筛选
+// 获取换货不良数据 - 按出库日期筛选，只统计售后类型为"换货"的订单
 async function fetchReplaceDefective(supabase: any, startDate: string, endDate: string) {
   let query = supabase
     .from('replace_orders')
-    .select('original_model');
+    .select('model')
+    .eq('after_sales_type', '换货');
 
   // 按出库日期筛选
   if (startDate) {
