@@ -128,14 +128,30 @@ export async function GET(request: NextRequest) {
     const mappedOrders = orderList.map(mapToFrontend);
     console.log("[Return Export] 映射后数据示例:", mappedOrders[0]);
 
-    // 按平台分组（规范化平台名称，去除前后空格）
+    // 按平台分组（规范化平台名称，去除前后空格，统一大小写处理）
     const platformGroups: Record<string, typeof mappedOrders> = {};
+    const platformNameMap: Record<string, string> = {}; // 用于跟踪已存在的平台名称（不区分大小写）
+    
     mappedOrders.forEach((order) => {
-      const platformName = (order.platform || "未分类").trim();
-      if (!platformGroups[platformName]) {
-        platformGroups[platformName] = [];
+      const originalName = (order.platform || "未分类").trim();
+      const lowerName = originalName.toLowerCase();
+      
+      // 检查是否已有相同名称（不区分大小写）
+      if (platformNameMap[lowerName]) {
+        // 使用已存在的平台名称
+        const existingName = platformNameMap[lowerName];
+        if (!platformGroups[existingName]) {
+          platformGroups[existingName] = [];
+        }
+        platformGroups[existingName].push(order);
+      } else {
+        // 新平台名称
+        platformNameMap[lowerName] = originalName;
+        if (!platformGroups[originalName]) {
+          platformGroups[originalName] = [];
+        }
+        platformGroups[originalName].push(order);
       }
-      platformGroups[platformName].push(order);
     });
 
     // 创建工作簿
@@ -185,18 +201,18 @@ export async function GET(request: NextRequest) {
     });
     summarySheet.getRow(summarySheet.rowCount).font = { bold: true };
 
-    // 为每个平台创建 sheet（确保名称唯一）
+    // 为每个平台创建 sheet（确保名称唯一，不区分大小写）
     const usedSheetNames = new Set<string>();
     Object.entries(platformGroups).forEach(([platformName, orders]) => {
       let sheetName = platformName.trim().substring(0, 31);
-      // 如果工作表名称已存在，添加后缀
+      // 如果工作表名称已存在（不区分大小写），添加后缀
       let suffix = 1;
-      while (usedSheetNames.has(sheetName)) {
+      while (usedSheetNames.has(sheetName.toLowerCase())) {
         const baseName = platformName.trim().substring(0, 28);
         sheetName = `${baseName}_${suffix}`;
         suffix++;
       }
-      usedSheetNames.add(sheetName);
+      usedSheetNames.add(sheetName.toLowerCase());
       
       const sheet = workbook.addWorksheet(sheetName);
       
