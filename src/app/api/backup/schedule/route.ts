@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseClient } from "@/storage/database/supabase-client";
-import { startScheduledBackup, getBackupConfig, BackupConfig, getNextRunTime } from "@/lib/backup-scheduler";
+import { startScheduledBackup, stopScheduledBackup, getBackupConfig, BackupConfig, getNextRunTime } from "@/lib/backup-scheduler";
 
 // 获取备份配置
 export async function GET() {
@@ -122,7 +122,7 @@ export async function POST(request: NextRequest) {
     if (enabled) {
       startScheduledBackup(config);
     } else {
-      config.enabled = false;
+      stopScheduledBackup();
     }
 
     // 返回更新后的配置

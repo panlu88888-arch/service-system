@@ -185,17 +185,24 @@ async function sendEmailNotification(downloadUrl: string, stats: any): Promise<v
 export async function initBackupScheduler(): Promise<void> {
   try {
     const supabase = getSupabaseClient();
+    console.log("[Auto Backup] 开始初始化，从数据库加载配置...");
     
     const { data, error } = await supabase
       .from("system_config")
       .select("config_value")
-      .eq("config_key", "backup_schedule")
+      .eq("config_key", "backup_config")
       .single();
+    
+    if (error) {
+      console.log("[Auto Backup] 数据库查询错误:", error.message);
+    }
     
     if (data?.config_value) {
       const config = typeof data.config_value === 'string' 
         ? JSON.parse(data.config_value) 
         : data.config_value;
+      
+      console.log("[Auto Backup] 数据库配置:", JSON.stringify(config));
       
       if (config.enabled) {
         startScheduledBackup({
@@ -203,8 +210,12 @@ export async function initBackupScheduler(): Promise<void> {
           backupTime: config.backupTime,
           retentionDays: config.retentionDays || 7,
         });
-        console.log("[Auto Backup] 从数据库恢复定时备份配置");
+        console.log("[Auto Backup] 从数据库恢复定时备份配置成功");
+      } else {
+        console.log("[Auto Backup] 定时备份未启用");
       }
+    } else {
+      console.log("[Auto Backup] 数据库中无备份配置");
     }
   } catch (error) {
     console.error("[Auto Backup] 初始化失败:", error);
