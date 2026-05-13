@@ -128,10 +128,10 @@ export async function GET(request: NextRequest) {
     const mappedOrders = orderList.map(mapToFrontend);
     console.log("[Return Export] 映射后数据示例:", mappedOrders[0]);
 
-    // 按平台分组
+    // 按平台分组（规范化平台名称，去除前后空格）
     const platformGroups: Record<string, typeof mappedOrders> = {};
     mappedOrders.forEach((order) => {
-      const platformName = order.platform || "未分类";
+      const platformName = (order.platform || "未分类").trim();
       if (!platformGroups[platformName]) {
         platformGroups[platformName] = [];
       }
@@ -185,9 +185,20 @@ export async function GET(request: NextRequest) {
     });
     summarySheet.getRow(summarySheet.rowCount).font = { bold: true };
 
-    // 为每个平台创建 sheet
+    // 为每个平台创建 sheet（确保名称唯一）
+    const usedSheetNames = new Set<string>();
     Object.entries(platformGroups).forEach(([platformName, orders]) => {
-      const sheet = workbook.addWorksheet(platformName.substring(0, 31)); // Excel sheet 名称最多31个字符
+      let sheetName = platformName.trim().substring(0, 31);
+      // 如果工作表名称已存在，添加后缀
+      let suffix = 1;
+      while (usedSheetNames.has(sheetName)) {
+        const baseName = platformName.trim().substring(0, 28);
+        sheetName = `${baseName}_${suffix}`;
+        suffix++;
+      }
+      usedSheetNames.add(sheetName);
+      
+      const sheet = workbook.addWorksheet(sheetName);
       
       // 设置列（与前端页面显示一致）
       sheet.columns = [
