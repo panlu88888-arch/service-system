@@ -37,16 +37,61 @@ export async function GET(request: NextRequest) {
       orders = data || [];
     }
 
+    // 解析图片数据（支持URL和base64格式）
+    function parseImageData(data: string): { buffer: Buffer | null; extension: string } | null {
+      if (!data) return null;
+      
+      // base64格式: data:image/jpeg;base64,xxxxx
+      if (data.startsWith('data:image/')) {
+        try {
+          const matches = data.match(/^data:image\/(\w+);base64,(.+)$/);
+          if (matches) {
+            const extension = matches[1] === 'jpeg' ? 'jpeg' : matches[1];
+            const buffer = Buffer.from(matches[2], 'base64') as Buffer;
+            return { buffer, extension };
+          }
+        } catch (e) {
+          console.error('解析base64图片失败:', e);
+        }
+        return null;
+      }
+      
+      // URL格式
+      return null; // URL格式需要异步处理
+    }
+
     // 下载图片并转为buffer
-    async function fetchImageAsBuffer(url: string): Promise<Buffer | null> {
-      if (!url) return null;
+    async function fetchImageAsBuffer(url: string): Promise<{ buffer: Buffer | null; extension: string }> {
+      if (!url) return { buffer: null, extension: 'png' };
+      
+      // 先尝试解析base64格式
+      const parsed = parseImageData(url);
+      if (parsed && parsed.buffer) {
+        return parsed;
+      }
+      
+      // URL格式，尝试下载
       try {
         const response = await fetch(url);
-        if (!response.ok) return null;
+        if (!response.ok) return { buffer: null, extension: 'png' };
+        
+        // 尝试从Content-Type获取图片格式
+        const contentType = response.headers.get('content-type') || '';
+        let extension = 'png';
+        if (contentType.includes('jpeg') || contentType.includes('jpg')) {
+          extension = 'jpeg';
+        } else if (contentType.includes('png')) {
+          extension = 'png';
+        } else if (contentType.includes('gif')) {
+          extension = 'gif';
+        } else if (contentType.includes('webp')) {
+          extension = 'webp';
+        }
+        
         const arrayBuffer = await response.arrayBuffer();
-        return Buffer.from(arrayBuffer) as Buffer;
+        return { buffer: Buffer.from(arrayBuffer) as Buffer, extension };
       } catch {
-        return null;
+        return { buffer: null, extension: 'png' };
       }
     }
 
@@ -143,17 +188,21 @@ export async function GET(request: NextRequest) {
     // 嵌入图片
     for (const [rowIndex, imageUrl] of imageDataMap.entries()) {
       try {
-        const buffer = await fetchImageAsBuffer(imageUrl);
+        const { buffer, extension } = await fetchImageAsBuffer(imageUrl);
         if (buffer) {
           const base64 = buffer.toString("base64");
+          // ExcelJS 只支持 png, jpeg, gif 格式
+          const ext = extension === 'webp' ? 'png' : extension as 'png' | 'jpeg' | 'gif';
           const imageId = workbook.addImage({
             base64: base64,
-            extension: "png"
+            extension: ext
           });
           
+          // 聊天凭证在第11列（索引10）
+          // 图片嵌入到单元格内，使用固定尺寸
           worksheet.addImage(imageId, {
-            tl: { col: 10, row: rowIndex - 1 }, // 聊天凭证在L列(索引10)
-            ext: { width: 60, height: 60 },
+            tl: { col: 10, row: rowIndex - 1 },
+            ext: { width: 80, height: 60 },
             editAs: "one-cell"
           });
         }
