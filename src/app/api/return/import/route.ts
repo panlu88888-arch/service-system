@@ -158,7 +158,7 @@ function normalizeRecord(record: Record<string, unknown>): Record<string, string
       normalized["date"] = v;
     }
     // 到仓日期 -> arrival_date
-    else if (k === "到仓日期" || k === "到仓时间") {
+    else if (k === "到仓日期" || k === "到仓时间" || k === "到仓" || k === "入库日期" || k === "入库时间" || k === "签收日期" || k === "签收时间") {
       normalized["arrival_date"] = v;
     }
     // 平台 / 购货平台 -> platform
@@ -209,10 +209,6 @@ function normalizeRecord(record: Record<string, unknown>): Record<string, string
     else if (k === "退款状态" || k === "状态") {
       normalized["refund_status"] = v;
     }
-    // 到仓日期 / 到仓时间 -> arrival_date
-    else if (k === "到仓日期" || k === "到仓时间") {
-      normalized["arrival_date"] = v;
-    }
     // 副品 -> defective
     else if (k === "副品") {
       normalized["defective"] = v;
@@ -222,8 +218,13 @@ function normalizeRecord(record: Record<string, unknown>): Record<string, string
       normalized["sn_code"] = v;
     }
     // 客服备注 -> customer_service_note
-    else if (k === "客服备注") {
+    else if (k === "客服备注" || k === "客服" || k === "客服批注" || k === "备注（客服）" || k === "客服说明" || k === "客服留言") {
       normalized["customer_service_note"] = v;
+    }
+    // 未识别的字段也记录，便于调试
+    else {
+      // 保留原始字段名和值，方便调试
+      normalized[k] = v;
     }
   }
   
@@ -261,8 +262,17 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ success: false, error: "文件中没有数据" }, { status: 400 });
     }
 
+    // 输出识别到的列名，便于调试
+    const detectedColumns = Object.keys(records[0] || {});
+    console.log("[Import] 检测到的列名:", detectedColumns.join(", "));
+
     // 标准化所有记录
     const normalizedRecords = records.map(record => normalizeRecord(record));
+    
+    // 检查到仓日期和客服备注字段的识别情况
+    const arrivalDateCount = normalizedRecords.filter(r => r.arrival_date).length;
+    const customerServiceNoteCount = normalizedRecords.filter(r => r.customer_service_note).length;
+    console.log(`[Import] 识别到到仓日期: ${arrivalDateCount}条, 客服备注: ${customerServiceNoteCount}条`);
     
     // 过滤掉没有订单号的记录
     const validRecords = normalizedRecords.filter(record => record.order_no && record.order_no.trim());
