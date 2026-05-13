@@ -294,6 +294,26 @@ export async function GET(request: NextRequest) {
       invoiceOrders: invoiceOrders?.length || 0,
     };
 
+    // 保存备份历史到数据库
+    const url = new URL(request.url);
+    const backupType = url.searchParams.get('backupType') || 'manual';
+    const historyFileName = backupType === 'scheduled' 
+      ? `auto_backup_${dateStr}_${Date.now()}.xlsx`
+      : `manual_backup_${dateStr}_${Date.now()}.xlsx`;
+    
+    try {
+      await supabase.from("backup_history").insert({
+        file_name: historyFileName,
+        file_path: fileKey,
+        file_size: buffer.byteLength,
+        backup_type: backupType,
+        download_url: downloadUrl,
+      });
+      console.log(`[Backup] 已保存备份历史: ${historyFileName}`);
+    } catch (historyError) {
+      console.error("[Backup] 保存历史记录失败:", historyError);
+    }
+
     return NextResponse.json({
       success: true,
       message: `备份成功，共 ${stats.salesStats + stats.afterSales + stats.returnOrders + stats.replaceOrders + stats.cashbackOrders + stats.invoiceOrders} 条数据`,
