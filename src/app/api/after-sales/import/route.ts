@@ -14,9 +14,10 @@ function normalizeDate(value: string | number | undefined): string {
   // 如果是纯数字（Excel 日期序列号）
   if (/^\d+$/.test(str)) {
     const num = parseInt(str, 10);
-    // Excel 日期序列号从 1900-01-01 开始，但有个 bug 要处理
-    if (num > 25569 && num < 50000) {
-      // 转换为 JavaScript 日期（Excel 序列号从 1900-01-01 开始）
+    // Excel 日期序列号：2020年约44000，2025年约46000，2030年约48000
+    // 支持范围：2000年(36526) 到 2050年(54787)
+    if (num > 36526 && num < 55000) {
+      // 转换为 JavaScript 日期（Excel 序列号从 1900-01-01 开始，但Excel有个bug把1900年当闰年）
       const excelEpoch = new Date(Date.UTC(1899, 11, 30));
       const date = new Date(excelEpoch.getTime() + num * 24 * 60 * 60 * 1000);
       return date.toISOString().split("T")[0];
@@ -29,13 +30,23 @@ function normalizeDate(value: string | number | undefined): string {
     return date.toISOString().split("T")[0];
   }
   
+  // 处理 Excel 自动转换后的日期格式：5/8/26 或 5/8/2026（月/日/年）
+  const usDateMatch = str.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})$/);
+  if (usDateMatch) {
+    let year = parseInt(usDateMatch[3], 10);
+    if (year < 100) year += 2000;
+    const month = String(parseInt(usDateMatch[1], 10)).padStart(2, "0");
+    const day = String(parseInt(usDateMatch[2], 10)).padStart(2, "0");
+    return `${year}-${month}-${day}`;
+  }
+  
   // 处理中文日期格式：2026年5月8日, 26年5月8日
   const chineseMatch = str.match(/(\d{2,4})年(\d{1,2})月(\d{1,2})日/);
   if (chineseMatch) {
     let year = parseInt(chineseMatch[1], 10);
     if (year < 100) year += 2000;
-    const month = String(year).padStart(2, "0");
-    const day = String(year).padStart(2, "0");
+    const month = String(parseInt(chineseMatch[2], 10)).padStart(2, "0");
+    const day = String(parseInt(chineseMatch[3], 10)).padStart(2, "0");
     return `${year}-${month}-${day}`;
   }
   
@@ -54,6 +65,10 @@ function normalizeDate(value: string | number | undefined): string {
 // 字段映射（支持多种列名格式）
 const fieldMapping: Record<string, string> = {
   "日期": "date",
+  "登记日期": "date",
+  "创建日期": "date",
+  "录入日期": "date",
+  "下单日期": "date",
   "平台": "platform",
   "订单编号": "order_no",
   "订单号": "order_no",

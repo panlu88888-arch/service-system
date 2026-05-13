@@ -129,7 +129,7 @@ function normalizeRecord(record: Record<string, unknown>): Record<string, string
     let v = "";
     
     // 处理日期数字（Excel序列号）- 只有日期相关字段才解析
-    const isDateField = k === "退款" || k === "日期" || k === "退款日期" || k === "申请日期" || k === "到仓日期" || k === "到仓时间";
+    const isDateField = k === "退款" || k === "日期" || k === "退款日期" || k === "申请日期" || k === "登记日期" || k === "到仓日期" || k === "到仓时间";
     
     if (typeof value === 'number') {
       if (isDateField) {
@@ -154,7 +154,7 @@ function normalizeRecord(record: Record<string, unknown>): Record<string, string
     }
     
     // 退款日期 -> date
-    if (k === "退款" || k === "日期" || k === "退款日期" || k === "申请日期") {
+    if (k === "退款" || k === "日期" || k === "退款日期" || k === "申请日期" || k === "登记日期") {
       normalized["date"] = v;
     }
     // 到仓日期 -> arrival_date
