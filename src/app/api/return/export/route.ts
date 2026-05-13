@@ -73,7 +73,7 @@ export async function GET(request: NextRequest) {
 
     if (!supabase) {
       console.error("[Return Export] 数据库未初始化");
-      return NextResponse.json({ success: false, error: "Database not initialized" }, { status: 500 });
+      return NextResponse.json({ success: false, error: "数据库未初始化" }, { status: 500 });
     }
 
     const { data: orders, error } = await supabase
@@ -119,7 +119,7 @@ export async function GET(request: NextRequest) {
 
     if (orderList.length === 0) {
       console.log("[Return Export] 筛选后无数据");
-      return NextResponse.json({ success: false, error: "没有数据可导出" });
+      return NextResponse.json({ success: false, error: "没有数据可导出" }, { status: 400 });
     }
 
     console.log("[Return Export] 筛选后订单数量:", orderList.length);
