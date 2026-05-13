@@ -24,11 +24,16 @@ function timeToCron(time: string): string {
   return `${minute} ${hour} * * *`; // 每天 hour:minute 执行
 }
 
-// 计算下次执行时间
-function getNextRunTime(cronExpression: string): Date {
-  const now = new Date();
-  const [minute, hour] = cronExpression.split(" ").map(Number);
+// 计算下次执行时间（使用 Asia/Shanghai 时区）
+function getNextRunTime(backupTime: string): Date {
+  const [hour, minute] = backupTime.split(":").map(Number);
   
+  // 获取当前时间
+  const now = new Date();
+  
+  // 创建一个表示北京时间指定时间的 Date 对象
+  // 由于 cron 使用 Asia/Shanghai 时区，我们需要返回一个正确的时间戳
+  // 直接使用本地时间计算（服务器已设置为 Asia/Shanghai）
   const next = new Date();
   next.setHours(hour, minute, 0, 0);
   
@@ -64,7 +69,7 @@ export function startScheduledBackup(config: BackupConfig): void {
     timezone: "Asia/Shanghai"
   });
 
-  currentConfig.nextBackupTime = getNextRunTime(cronExpression).toISOString();
+  currentConfig.nextBackupTime = getNextRunTime(config.backupTime).toISOString();
   console.log(`[Auto Backup] 定时备份已启动，时间: ${config.backupTime}`);
   console.log(`[Auto Backup] 下次备份时间: ${currentConfig.nextBackupTime}`);
 }
@@ -115,8 +120,7 @@ async function executeBackup(): Promise<void> {
     
     // 计算下次备份时间
     if (currentConfig.enabled && currentConfig.backupTime) {
-      const cronExpression = timeToCron(currentConfig.backupTime);
-      currentConfig.nextBackupTime = getNextRunTime(cronExpression).toISOString();
+      currentConfig.nextBackupTime = getNextRunTime(currentConfig.backupTime).toISOString();
     }
 
     // 发送邮件通知
