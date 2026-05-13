@@ -18,7 +18,7 @@ interface ReasonSelectProps {
   className?: string;
 }
 
-// 支持二级分类的售后原因选择器
+// 支持三级分类的售后原因选择器
 export function ReasonSelect({ 
   value, 
   onChange, 
@@ -29,6 +29,7 @@ export function ReasonSelect({
   const [isOpen, setIsOpen] = useState(false);
   const [search, setSearch] = useState("");
   const [expandedGroup, setExpandedGroup] = useState<string | null>(null);
+  const [expandedSubGroup, setExpandedSubGroup] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
 
@@ -44,20 +45,30 @@ export function ReasonSelect({
         setIsOpen(false);
         setSearch("");
         setExpandedGroup(null);
+        setExpandedSubGroup(null);
       }
     };
     document.addEventListener("mousedown", handleClickOutside);
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
 
-  // 展平所有选项用于搜索
+  // 展平所有选项用于搜索（包括三级分类）
   const flattenOptions = (opts: ReasonOption[]): string[] => {
     const result: string[] = [];
     opts.forEach(opt => {
       if (!opt.children || opt.children.length === 0) {
         result.push(opt.value);
       } else {
-        opt.children.forEach(child => result.push(child.value));
+        opt.children.forEach(child => {
+          if (!child.children || child.children.length === 0) {
+            result.push(child.value);
+          } else {
+            // 三级分类：显示为"二级-三级"
+            child.children.forEach(subChild => {
+              result.push(subChild.value);
+            });
+          }
+        });
       }
     });
     return result;
@@ -73,6 +84,7 @@ export function ReasonSelect({
     setIsOpen(false);
     setSearch("");
     setExpandedGroup(null);
+    setExpandedSubGroup(null);
   };
 
   const handleClear = () => {
@@ -82,6 +94,11 @@ export function ReasonSelect({
 
   const handleGroupClick = (groupValue: string) => {
     setExpandedGroup(expandedGroup === groupValue ? null : groupValue);
+    setExpandedSubGroup(null);
+  };
+
+  const handleSubGroupClick = (subGroupValue: string) => {
+    setExpandedSubGroup(expandedSubGroup === subGroupValue ? null : subGroupValue);
   };
 
   return (
@@ -96,6 +113,7 @@ export function ReasonSelect({
               setSearch(e.target.value);
               setIsOpen(true);
               setExpandedGroup(null);
+              setExpandedSubGroup(null);
             }}
             onFocus={() => setIsOpen(true)}
             placeholder={value || placeholder}
@@ -148,7 +166,7 @@ export function ReasonSelect({
               )}
             </div>
           ) : (
-            // 分类模式
+            // 分类模式（支持三级分类）
             <div className="py-1">
               {options.map((group) => (
                 <div key={group.value}>
@@ -170,16 +188,52 @@ export function ReasonSelect({
                       {expandedGroup === group.value && (
                         <div className="ml-6">
                           {group.children.map((child) => (
-                            <button
-                              key={child.value}
-                              type="button"
-                              onClick={() => handleSelect(child.value)}
-                              className={`block w-full text-left px-4 py-2 text-sm hover:bg-blue-50 transition-colors ${
-                                child.value === value ? "bg-blue-100 text-blue-700 font-medium" : "text-gray-600"
-                              }`}
-                            >
-                              {child.label}
-                            </button>
+                            <div key={child.value}>
+                              {child.children && child.children.length > 0 ? (
+                                // 有三级分类
+                                <div>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleSubGroupClick(child.value)}
+                                    className="flex items-center w-full px-3 py-2 text-sm text-gray-500 hover:bg-gray-50 transition-colors"
+                                  >
+                                    {expandedSubGroup === child.value ? (
+                                      <ChevronDown className="w-3 h-3 mr-1 text-gray-400" />
+                                    ) : (
+                                      <ChevronRight className="w-3 h-3 mr-1 text-gray-400" />
+                                    )}
+                                    <span>{child.label}</span>
+                                  </button>
+                                  {expandedSubGroup === child.value && (
+                                    <div className="ml-6">
+                                      {child.children.map((subChild) => (
+                                        <button
+                                          key={subChild.value}
+                                          type="button"
+                                          onClick={() => handleSelect(subChild.value)}
+                                          className={`block w-full text-left px-4 py-2 text-sm hover:bg-blue-50 transition-colors ${
+                                            subChild.value === value ? "bg-blue-100 text-blue-700 font-medium" : "text-gray-600"
+                                          }`}
+                                        >
+                                          {subChild.label}
+                                        </button>
+                                      ))}
+                                    </div>
+                                  )}
+                                </div>
+                              ) : (
+                                // 无三级分类，直接选择二级分类
+                                <button
+                                  type="button"
+                                  onClick={() => handleSelect(child.value)}
+                                  className={`block w-full text-left px-4 py-2 text-sm hover:bg-blue-50 transition-colors ${
+                                    child.value === value ? "bg-blue-100 text-blue-700 font-medium" : "text-gray-600"
+                                  }`}
+                                >
+                                  {child.label}
+                                </button>
+                              )}
+                            </div>
                           ))}
                         </div>
                       )}
@@ -204,4 +258,50 @@ export function ReasonSelect({
       )}
     </div>
   );
+}
+
+// 工具函数：将配置数据转换为选择器选项格式
+// 支持三级分类，三级分类的 value 为 "二级分类-三级分类"
+export function convertReasonsToOptions(reasons: { name: string; children: { name: string; children: string[] }[] }[]): ReasonOption[] {
+  if (!reasons || reasons.length === 0) return [];
+  
+  return reasons.map(item => ({
+    label: item.name,
+    value: item.name,
+    children: item.children?.map(child => {
+      // 检查是否有三级分类
+      if (child.children && child.children.length > 0) {
+        // 有三级分类
+        return {
+          label: child.name,
+          value: child.name,
+          children: child.children.map(subChild => ({
+            // 三级分类显示为 "二级分类-三级分类"
+            label: `${child.name}-${subChild}`,
+            value: `${child.name}-${subChild}`
+          }))
+        };
+      } else {
+        // 无三级分类
+        return {
+          label: child.name,
+          value: child.name
+        };
+      }
+    }) || []
+  }));
+}
+
+// 兼容旧版本的二级分类格式
+export function convertReasonsToOptionsLegacy(reasons: { name: string; children: string[] }[]): ReasonOption[] {
+  if (!reasons || reasons.length === 0) return [];
+  
+  return reasons.map(item => ({
+    label: item.name,
+    value: item.name,
+    children: item.children?.map(child => ({
+      label: child,
+      value: child
+    })) || []
+  }));
 }
