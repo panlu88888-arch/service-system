@@ -176,35 +176,49 @@ export async function POST(request: NextRequest) {
     }
 
     const buffer = await file.arrayBuffer();
-    
-    // 读取文件内容，支持 GBK/GB2312 编码的 CSV
     const uint8Array = new Uint8Array(buffer);
-    let content: string;
     
-    // 检测是否是 GBK 编码（有中文）
-    const firstBytes = Array.from(uint8Array.slice(0, 50));
-    const hasHighBytes = firstBytes.some(b => b > 127);
+    // 检测文件类型：xlsx/zip 格式还是 CSV 格式
+    // xlsx/zip 文件以 PK 开头 (0x50 0x4B)
+    const isXlsx = uint8Array[0] === 0x50 && uint8Array[1] === 0x4B;
     
-    if (hasHighBytes) {
-      // 尝试 GBK/GB2312
-      content = new TextDecoder("gbk").decode(uint8Array);
+    let rows: Record<string, unknown>[];
+    
+    if (isXlsx) {
+      // Excel xlsx 格式 - 直接用 buffer 读取
+      const workbook = XLSX.read(buffer, { type: "array", cellDates: true, raw: false });
+      const sheetName = workbook.SheetNames[0];
+      const worksheet = workbook.Sheets[sheetName];
+      rows = XLSX.utils.sheet_to_json<Record<string, unknown>>(worksheet, { defval: "" });
     } else {
-      // UTF-8
-      content = new TextDecoder("utf-8").decode(uint8Array);
+      // CSV 格式 - 需要处理编码
+      let content: string;
+      
+      // 检测是否是 GBK 编码（有中文）
+      const firstBytes = Array.from(uint8Array.slice(0, 50));
+      const hasHighBytes = firstBytes.some(b => b > 127);
+      
+      if (hasHighBytes) {
+        // 尝试 GBK/GB2312
+        content = new TextDecoder("gbk").decode(uint8Array);
+      } else {
+        // UTF-8
+        content = new TextDecoder("utf-8").decode(uint8Array);
+      }
+      
+      // 去除 BOM 字符（\uFEFF）
+      content = content.replace(/^\uFEFF/, '');
+      
+      const workbook = XLSX.read(content, { type: "string", cellDates: true, raw: false });
+      const sheetName = workbook.SheetNames[0];
+      const worksheet = workbook.Sheets[sheetName];
+      rows = XLSX.utils.sheet_to_json<Record<string, unknown>>(worksheet, { defval: "" });
     }
-    
-    // 去除 BOM 字符（\uFEFF）
-    content = content.replace(/^\uFEFF/, '');
-    
-    const workbook = XLSX.read(content, { type: "string", cellDates: true, raw: false });
-    const sheetName = workbook.SheetNames[0];
-    const worksheet = workbook.Sheets[sheetName];
-    const rows = XLSX.utils.sheet_to_json<Record<string, unknown>>(worksheet, { defval: "" });
     
     // 调试：输出第一行数据和表头
     if (rows.length > 0) {
-      console.log("第一行数据:", JSON.stringify(rows[0]));
-      console.log("表头列名:", Object.keys(rows[0]));
+      console.log("[补发订单导入] 第一行数据:", JSON.stringify(rows[0]));
+      console.log("[补发订单导入] 表头列名:", Object.keys(rows[0]));
     }
 
     if (rows.length === 0) {
