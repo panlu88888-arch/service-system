@@ -303,7 +303,23 @@ export default function CashbackPage() {
       if (endDate) params.append("endDate", format(endDate, "yyyy-MM-dd"));
 
       const res = await fetch(`/api/cashback/export?${params}`);
+      
+      // 检查响应类型，处理错误情况
+      const contentType = res.headers.get("content-type") || "";
+      if (contentType.includes("application/json")) {
+        const result = await res.json();
+        alert(result.error || "导出失败");
+        return;
+      }
+      
       const blob = await res.blob();
+      
+      // 检查blob大小，防止空白文件
+      if (blob.size < 100) {
+        alert("导出文件异常，请重试");
+        return;
+      }
+      
       const url = window.URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
@@ -314,6 +330,7 @@ export default function CashbackPage() {
       document.body.removeChild(a);
     } catch (error) {
       console.error("Export failed:", error);
+      alert("导出失败，请重试");
     } finally {
       setLoading(false);
     }

@@ -616,9 +616,26 @@ export default function ReturnPage() {
       if (filters.endDate) params.append("endDate", filters.endDate);
 
       const response = await fetch(`/api/return/export?${params.toString()}`);
+      
+      // 检查响应类型，处理错误情况
+      const contentType = response.headers.get("content-type") || "";
+      if (contentType.includes("application/json")) {
+        // API返回了JSON错误
+        const result = await response.json();
+        alert(result.error || "导出失败");
+        return;
+      }
+      
       if (!response.ok) throw new Error("导出失败");
 
       const blob = await response.blob();
+      
+      // 检查blob大小，防止空白文件
+      if (blob.size < 100) {
+        alert("导出文件异常，请重试");
+        return;
+      }
+      
       const url = URL.createObjectURL(blob);
       const link = document.createElement("a");
       link.href = url;

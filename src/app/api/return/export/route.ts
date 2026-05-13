@@ -59,6 +59,7 @@ function mapToFrontend(record: DbReturnOrder) {
 
 export async function GET(request: NextRequest) {
   try {
+    console.log("[Return Export] 开始导出退货订单");
     const supabase = getSupabaseClient();
     const searchParams = request.nextUrl.searchParams;
 
@@ -68,7 +69,10 @@ export async function GET(request: NextRequest) {
     const startDate = searchParams.get("startDate") || "";
     const endDate = searchParams.get("endDate") || "";
 
+    console.log("[Return Export] 筛选参数:", { search, platform, refundStatus, startDate, endDate });
+
     if (!supabase) {
+      console.error("[Return Export] 数据库未初始化");
       return NextResponse.json({ success: false, error: "Database not initialized" }, { status: 500 });
     }
 
@@ -77,9 +81,11 @@ export async function GET(request: NextRequest) {
       .select("*");
 
     if (error) {
-      console.error("Query error:", error);
+      console.error("[Return Export] 查询错误:", error);
       return NextResponse.json({ success: false, error: "查询失败" }, { status: 500 });
     }
+
+    console.log("[Return Export] 查询到订单数量:", orders?.length || 0);
 
     let orderList: DbReturnOrder[] = (orders || []) as DbReturnOrder[];
 
@@ -112,11 +118,15 @@ export async function GET(request: NextRequest) {
     }
 
     if (orderList.length === 0) {
+      console.log("[Return Export] 筛选后无数据");
       return NextResponse.json({ success: false, error: "没有数据可导出" });
     }
 
+    console.log("[Return Export] 筛选后订单数量:", orderList.length);
+
     // 映射到前端字段名
     const mappedOrders = orderList.map(mapToFrontend);
+    console.log("[Return Export] 映射后数据示例:", mappedOrders[0]);
 
     // 按平台分组
     const platformGroups: Record<string, typeof mappedOrders> = {};
@@ -246,7 +256,10 @@ export async function GET(request: NextRequest) {
     });
 
     // 生成文件
+    console.log("[Return Export] 开始生成Excel文件");
     const buffer = await workbook.xlsx.writeBuffer();
+    console.log("[Return Export] Excel文件生成成功, 大小:", buffer.byteLength, "bytes");
+
     const filename = `return_orders_export_${new Date().toISOString().split("T")[0].replace(/-/g, "")}.xlsx`;
 
     return new NextResponse(buffer, {
