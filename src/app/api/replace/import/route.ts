@@ -6,30 +6,110 @@ export const runtime = "nodejs";
 
 const supabase = getSupabaseClient();
 
-interface ReplaceOrderRow {
-  订单编号?: string;
-  平台?: string;
-  姓名?: string | number;
-  客户姓名?: string | number;
-  电话?: string | number;
-  地址?: string | number;
-  型号?: string | number;
-  副品?: string | number;
-  售后类型?: string | number;
-  售后原因?: string | number;
-  寄出快递单号?: string | number;
-  出库日期?: string | number;
-  特殊备注?: string | number;
-  录入员?: string | number;
-  退回单号?: string | number;
-  [key: string]: unknown;
-}
+// 字段映射表（支持多种列名格式）
+const fieldMapping: Record<string, string> = {
+  // 日期
+  "日期": "date",
+  "登记日期": "date",
+  "创建日期": "date",
+  
+  // 平台
+  "平台": "platform",
+  "购货平台": "platform",
+  
+  // 订单编号
+  "订单编号": "order_no",
+  "订单号": "order_no",
+  "编号": "order_no",
+  
+  // 客户姓名
+  "姓名": "customer_name",
+  "客户姓名": "customer_name",
+  "客户": "customer_name",
+  "收件人": "customer_name",
+  
+  // 电话
+  "电话": "phone",
+  "手机": "phone",
+  "手机号": "phone",
+  "联系电话": "phone",
+  
+  // 地址
+  "地址": "address",
+  "收货地址": "address",
+  
+  // 价格
+  "价格": "price",
+  "金额": "price",
+  "订单金额": "price",
+  
+  // 型号
+  "型号": "model",
+  "产品型号": "model",
+  
+  // 原产品型号
+  "原产品型号": "original_model",
+  "原型号": "original_model",
+  "旧型号": "original_model",
+  
+  // 换货产品型号
+  "换货产品型号": "replace_model",
+  "换货型号": "replace_model",
+  "新型号": "replace_model",
+  
+  // 换货数量
+  "换货数量": "replace_quantity",
+  "数量": "replace_quantity",
+  
+  // 换货原因/售后原因
+  "换货原因": "replace_reason",
+  "售后原因": "replace_reason",
+  "原因": "replace_reason",
+  
+  // 售后类型
+  "售后类型": "after_sales_type",
+  "类型": "after_sales_type",
+  
+  // 寄出快递单号
+  "寄出快递单号": "new_logistics_no",
+  "寄出单号": "new_logistics_no",
+  "快递单号": "new_logistics_no",
+  "发货单号": "new_logistics_no",
+  "新物流单号": "new_logistics_no",
+  
+  // 退回单号
+  "退回单号": "old_logistics_no",
+  "退回物流": "old_logistics_no",
+  "退回物流单号": "old_logistics_no",
+  "原物流单号": "old_logistics_no",
+  
+  // 出库日期
+  "出库日期": "delivery_date",
+  "发货日期": "delivery_date",
+  "发货时间": "delivery_date",
+  
+  // 特殊备注
+  "特殊备注": "special_note",
+  "备注": "special_note",
+  
+  // 录入员
+  "录入员": "recorder",
+  "操作员": "recorder",
+  
+  // 副品
+  "副品": "defective",
+  
+  // 客服备注
+  "客服备注": "customer_service_note",
+};
 
 // 解析日期
-function parseDate(value: unknown): string {
-  if (!value) return new Date().toISOString().split("T")[0];
+function parseDate(value: unknown): string | null {
+  if (!value) return null;
 
   const str = String(value).trim();
+  
+  if (!str) return null;
 
   // 已经符合 YYYY-MM-DD 格式
   if (/^\d{4}-\d{2}-\d{2}$/.test(str)) {
@@ -44,7 +124,7 @@ function parseDate(value: unknown): string {
   }
 
   // 中文日期: 2025年12月29日
-  const chineseMatch = str.match(/(\d{4})[年/](\d{1,2})[月/](\d{1,2})/);
+  const chineseMatch = str.match(/(\d{4})[年/-](\d{1,2})[月/-](\d{1,2})/);
   if (chineseMatch) {
     const [, year, month, day] = chineseMatch;
     return `${year}-${month.padStart(2, "0")}-${day.padStart(2, "0")}`;
@@ -66,31 +146,24 @@ function parseDate(value: unknown): string {
     return `${year}-${m.padStart(2, "0")}-${d.padStart(2, "0")}`;
   }
 
-  // 尝试中文日期格式 (5月2日, 12月29日)
-  const chineseDateMatch = str.match(/(\d{1,2})月(\d{1,2})日?/);
-  if (chineseDateMatch) {
-    const year = String(new Date().getFullYear());
-    const month = chineseDateMatch[1].padStart(2, "0");
-    const day = chineseDateMatch[2].padStart(2, "0");
-    return `${year}-${month}-${day}`;
-  }
-
-  // 尝试中文日期格式 (2025年5月2日)
-  const chineseDateFullMatch = str.match(/(\d{4})年(\d{1,2})月(\d{1,2})日?/);
-  if (chineseDateFullMatch) {
-    const year = chineseDateFullMatch[1];
-    const month = chineseDateFullMatch[2].padStart(2, "0");
-    const day = chineseDateFullMatch[3].padStart(2, "0");
-    return `${year}-${month}-${day}`;
-  }
-
   // 尝试直接解析
   const parsed = new Date(str);
   if (!isNaN(parsed.getTime())) {
     return parsed.toISOString().split("T")[0];
   }
 
-  return new Date().toISOString().split("T")[0];
+  return null;
+}
+
+// 根据列名映射获取字段值
+function getFieldValue(row: Record<string, unknown>, possibleNames: string[]): string {
+  for (const name of possibleNames) {
+    const value = row[name];
+    if (value !== undefined && value !== null && String(value).trim() !== "") {
+      return String(value).trim();
+    }
+  }
+  return "";
 }
 
 export async function POST(request: NextRequest) {
@@ -123,10 +196,12 @@ export async function POST(request: NextRequest) {
     const workbook = XLSX.read(content, { type: "string", cellDates: true, raw: false });
     const sheetName = workbook.SheetNames[0];
     const worksheet = workbook.Sheets[sheetName];
-    const rows = XLSX.utils.sheet_to_json<Record<string, any>>(worksheet, { defval: "" });
-    // 调试：输出第一行数据
+    const rows = XLSX.utils.sheet_to_json<Record<string, unknown>>(worksheet, { defval: "" });
+    
+    // 调试：输出第一行数据和表头
     if (rows.length > 0) {
       console.log("第一行数据:", JSON.stringify(rows[0]));
+      console.log("表头列名:", Object.keys(rows[0]));
     }
 
     if (rows.length === 0) {
@@ -136,25 +211,46 @@ export async function POST(request: NextRequest) {
     // 生成唯一 ID
     const generateId = () => `temp_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
 
-    const orders = rows.map((row) => ({
-      id: generateId(),
-      platform: String(row.平台 || "").trim(),
-      order_no: String(row.订单编号 || "").trim() || generateId(),
-      customer_name: String(row.姓名 || "").trim(),
-      phone: String(row.电话 || "").trim(),
-      address: String(row.地址 || "").trim(),
-      model: String(row.型号 || "").trim(),
-      defective: String(row["副品"] || row.副品 || "").trim() || null,
-      after_sales_type: String(row.售后类型 || "").trim() || "换货",
-      replace_reason: String(row.售后原因 || "").trim(),
-      new_logistics_no: String(row["寄出快递单号"] || "").trim(),
-      delivery_date: parseDate(String(row["出库日期"] || "").trim()),
-      special_note: String(row.特殊备注 || "").trim(),
-      recorder: String(row.录入员 || "").trim(),
-      old_logistics_no: String(row.退回单号 || "").trim(),
-    }));
+    // 反向映射：从数据库字段到可能的列名
+    const reverseMapping: Record<string, string[]> = {};
+    for (const [colName, fieldName] of Object.entries(fieldMapping)) {
+      if (!reverseMapping[fieldName]) {
+        reverseMapping[fieldName] = [];
+      }
+      reverseMapping[fieldName].push(colName);
+    }
 
-    if (rows.length === 0) {
+    const orders = rows.map((row) => {
+      // 处理日期字段
+      const dateValue = parseDate(getFieldValue(row, reverseMapping["date"] || ["日期"]));
+      
+      return {
+        id: generateId(),
+        date: dateValue || new Date().toISOString().split("T")[0],
+        platform: getFieldValue(row, reverseMapping["platform"] || ["平台"]),
+        order_no: getFieldValue(row, reverseMapping["order_no"] || ["订单编号"]) || generateId(),
+        customer_name: getFieldValue(row, reverseMapping["customer_name"] || ["姓名"]),
+        phone: getFieldValue(row, reverseMapping["phone"] || ["电话"]),
+        address: getFieldValue(row, reverseMapping["address"] || ["地址"]),
+        price: getFieldValue(row, reverseMapping["price"] || ["价格"]) || null,
+        model: getFieldValue(row, reverseMapping["model"] || ["型号"]),
+        original_model: getFieldValue(row, reverseMapping["original_model"] || ["原产品型号"]) || null,
+        replace_model: getFieldValue(row, reverseMapping["replace_model"] || ["换货产品型号"]) || null,
+        replace_quantity: getFieldValue(row, reverseMapping["replace_quantity"] || ["换货数量"]) || null,
+        replace_reason: getFieldValue(row, reverseMapping["replace_reason"] || ["换货原因"]),
+        after_sales_type: getFieldValue(row, reverseMapping["after_sales_type"] || ["售后类型"]) || "换货",
+        new_logistics_no: getFieldValue(row, reverseMapping["new_logistics_no"] || ["寄出快递单号"]) || null,
+        old_logistics_no: getFieldValue(row, reverseMapping["old_logistics_no"] || ["退回单号"]) || null,
+        delivery_date: parseDate(getFieldValue(row, reverseMapping["delivery_date"] || ["出库日期"])) || null,
+        special_note: getFieldValue(row, reverseMapping["special_note"] || ["特殊备注"]) || null,
+        recorder: getFieldValue(row, reverseMapping["recorder"] || ["录入员"]) || null,
+        defective: getFieldValue(row, reverseMapping["defective"] || ["副品"]) || null,
+        customer_service_note: getFieldValue(row, reverseMapping["customer_service_note"] || ["客服备注"]) || null,
+        replace_status: "待处理",
+      };
+    });
+
+    if (orders.length === 0) {
       return NextResponse.json({ success: false, error: "文件为空" }, { status: 400 });
     }
 
@@ -163,7 +259,7 @@ export async function POST(request: NextRequest) {
 
     if (error) {
       console.error("批量导入失败:", error);
-      return NextResponse.json({ success: false, error: "数据库错误" }, { status: 500 });
+      return NextResponse.json({ success: false, error: "数据库错误: " + error.message }, { status: 500 });
     }
 
     // 返回调试信息和成功结果
@@ -172,12 +268,13 @@ export async function POST(request: NextRequest) {
       message: `成功导入 ${orders.length} 条订单`,
       imported: orders.length,
       debug: rows.length > 0 ? {
+        headers: Object.keys(rows[0]),
         rawFirstRow: rows[0],
         processedFirstOrder: orders[0]
       } : null
     });
   } catch (error) {
     console.error("批量导入错误:", error);
-    return NextResponse.json({ success: false, error: "导入失败" }, { status: 500 });
+    return NextResponse.json({ success: false, error: "导入失败: " + String(error) }, { status: 500 });
   }
 }
