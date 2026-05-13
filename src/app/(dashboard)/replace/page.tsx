@@ -29,6 +29,7 @@ import { ReasonSelect } from "@/components/ui/reason-select";
 import { ModelSelect } from "@/components/ui/model-select";
 import { DefectiveSelect } from "@/components/ui/defective-select";
 import { useConfig } from "@/contexts/config-context";
+import type { ReasonChild, ReasonGrandChild } from "@/contexts/config-context";
 import { convertDefectivesToOptions } from "@/config/options";
 import { AfterSalesOrder } from "@/types";
 
@@ -126,13 +127,17 @@ export default function ReplacePage() {
   const [batchSetDeliveryDate, setBatchSetDeliveryDate] = useState("");
   const [batchSetting, setBatchSetting] = useState(false);
 
-  // 将 config.afterSalesReasons 转换为 ReasonSelect 需要的格式
+  // 将 config.afterSalesReasons 转换为 ReasonSelect 需要的格式（支持三级分类）
   const reasonOptions = config?.afterSalesReasons?.map(item => ({
     label: item.name,
     value: item.name,
-    children: item.children?.map(child => ({
-      label: child,
-      value: child
+    children: item.children?.map((child: ReasonChild) => ({
+      label: child.name,
+      value: child.name,
+      children: child.children?.map((subChild: ReasonGrandChild) => ({
+        label: subChild.name,
+        value: subChild.name
+      }))
     }))
   })) || [];
 
@@ -970,13 +975,17 @@ function ReplaceOrderDialog({ open, onOpenChange, order, onSuccess, initialData 
   const smartInputFileRef = useRef<HTMLInputElement>(null);
   const [smartInputDragging, setSmartInputDragging] = useState(false);
 
-  // 将 config.afterSalesReasons 转换为 ReasonSelect 需要的格式
+  // 将 config.afterSalesReasons 转换为 ReasonSelect 需要的格式（支持三级分类）
   const reasonOptions = config?.afterSalesReasons?.map(item => ({
     label: item.name,
     value: item.name,
-    children: item.children?.map(child => ({
-      label: child,
-      value: child
+    children: item.children?.map((child: ReasonChild) => ({
+      label: child.name,
+      value: child.name,
+      children: child.children?.map((subChild: ReasonGrandChild) => ({
+        label: subChild.name,
+        value: subChild.name
+      }))
     }))
   })) || [];
 

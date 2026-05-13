@@ -76,7 +76,7 @@ export function ReasonSelect({
 
   const flatValues = flattenOptions(options);
   const filteredFlat = flatValues.filter(v => 
-    v.toLowerCase().includes(search.toLowerCase())
+    v && v.toLowerCase().includes(search.toLowerCase())
   );
 
   const handleSelect = (val: string) => {

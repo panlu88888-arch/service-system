@@ -7,9 +7,21 @@ interface ModelItem {
   children: string[];
 }
 
-interface ReasonItem {
+// 三级分类项
+export interface ReasonGrandChild {
   name: string;
-  children: string[];
+}
+
+// 二级分类项
+export interface ReasonChild {
+  name: string;
+  children?: ReasonGrandChild[]; // 三级分类
+}
+
+// 一级分类项
+export interface ReasonItem {
+  name: string;
+  children: ReasonChild[]; // 二级分类
 }
 
 interface ConfigData {
@@ -42,9 +54,20 @@ const defaultConfig: ConfigData = {
   afterSalesTypes: ["退款", "换货", "维修", "拒收退回"],
   afterSalesReasons: [
     { name: "七天无理由", children: [] },
-    { name: "质量问题", children: ["损坏", "功能异常", "外观瑕疵"] },
-    { name: "发错货", children: ["型号错误", "颜色错误", "数量错误"] },
-    { name: "物流问题", children: ["未收到货", "物流延迟"] },
+    { name: "质量问题", children: [
+      { name: "损坏", children: [] },
+      { name: "功能异常", children: [] },
+      { name: "外观瑕疵", children: [] }
+    ] },
+    { name: "发错货", children: [
+      { name: "型号错误", children: [] },
+      { name: "颜色错误", children: [] },
+      { name: "数量错误", children: [] }
+    ] },
+    { name: "物流问题", children: [
+      { name: "未收到货", children: [] },
+      { name: "物流延迟", children: [] }
+    ] },
     { name: "其他", children: [] }
   ],
   models: [

@@ -313,8 +313,12 @@ export default function ReturnPage() {
     label: item.name,
     value: item.name,
     children: item.children?.map(child => ({
-      label: child,
-      value: child
+      label: child.name,
+      value: child.name,
+      children: child.children?.map(grandChild => ({
+        label: grandChild.name,
+        value: grandChild.name
+      }))
     }))
   })) || [];
 
@@ -1390,8 +1394,12 @@ function ReturnOrderDialog({ open, onOpenChange, order, onSuccess, initialData }
     label: item.name,
     value: item.name,
     children: item.children?.map(child => ({
-      label: child,
-      value: child
+      label: child.name,
+      value: child.name,
+      children: child.children?.map(grandChild => ({
+        label: grandChild.name,
+        value: grandChild.name
+      }))
     }))
   })) || [];
 
@@ -1921,8 +1929,12 @@ function AddReturnDialog({ open, onOpenChange, onSuccess, initialData }: {
     label: item.name,
     value: item.name,
     children: item.children?.map(child => ({
-      label: child,
-      value: child
+      label: child.name,
+      value: child.name,
+      children: child.children?.map(grandChild => ({
+        label: grandChild.name,
+        value: grandChild.name
+      }))
     }))
   })) || [];
 

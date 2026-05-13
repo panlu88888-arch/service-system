@@ -13,6 +13,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Loader2, Search, X, ScanLine, Upload, Clipboard } from "lucide-react";
 import { defectiveOptions as defaultDefectiveOptions, formatPrice, convertDefectivesToOptions } from "@/config/options";
 import { SearchableSelect } from "@/components/ui/searchable-select";
+import type { ReasonChild } from "@/contexts/config-context";
 import { DefectiveSelect } from "@/components/ui/defective-select";
 import { ModelSelect } from "@/components/ui/model-select";
 import { ReasonSelect } from "@/components/ui/reason-select";
@@ -121,14 +122,30 @@ export default function AddOrderDialog({ open, onOpenChange, onSuccess, defaultD
     }))
   })) || [];
 
-  // 将 config.afterSalesReasons 转换为 ReasonSelect 需要的格式
+  // 将 config.afterSalesReasons 转换为 ReasonSelect 需要的格式（支持三级分类）
   const reasonOptions = config?.afterSalesReasons?.map(item => ({
     label: item.name,
     value: item.name,
-    children: item.children?.map(child => ({
-      label: child,
-      value: child
-    }))
+    children: item.children?.map((child: ReasonChild) => {
+      // 检查 child 是否有 children 属性（三级分类）
+      if (child.children && Array.isArray(child.children)) {
+        // 三级分类结构
+        return {
+          label: child.name,
+          value: child.name,
+          children: child.children.map((grandChild: ReasonChild) => ({
+            label: grandChild.name,
+            value: grandChild.name
+          }))
+        };
+      } else {
+        // 兼容旧的二级分类结构（child 可能是字符串或对象）
+        return {
+          label: typeof child === 'string' ? child : child.name,
+          value: typeof child === 'string' ? child : child.name
+        };
+      }
+    })
   })) || [];
 
   // 将 config.defectives 转换为 DefectiveSelect 需要的格式
