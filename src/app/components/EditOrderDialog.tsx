@@ -250,8 +250,9 @@ export default function EditOrderDialog({ order, onOpenChange, onSuccess }: Edit
                   <Input
                     type="text"
                     value={formData[field.key] || ""}
-                    readOnly
-                    className="bg-gray-100"
+                    onChange={(e: React.ChangeEvent<HTMLInputElement>) => setFormData((prev) => ({ ...prev, [field.key!]: e.target.value }))}
+                    placeholder="录入员"
+                    className="bg-gray-50"
                   />
                 ) : (
                   <Input

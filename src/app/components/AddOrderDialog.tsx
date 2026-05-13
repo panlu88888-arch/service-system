@@ -138,6 +138,19 @@ export default function AddOrderDialog({ open, onOpenChange, onSuccess, defaultD
     if (open) {
       // 使用系统当前日期
       const today = new Date().toISOString().split("T")[0];
+      
+      // 从 localStorage 获取当前用户信息
+      let currentUser = "";
+      try {
+        const userStr = localStorage.getItem("user");
+        if (userStr) {
+          const user = JSON.parse(userStr);
+          currentUser = user.displayName || user.username || "";
+        }
+      } catch (e) {
+        console.error("Failed to get user from localStorage:", e);
+      }
+      
       const initialData = {
         date: today,
         platform: "",
@@ -153,7 +166,7 @@ export default function AddOrderDialog({ open, onOpenChange, onSuccess, defaultD
         model: "",
         defective: "无",
         customerServiceNote: "",
-        recorder: "",
+        recorder: currentUser,
       };
       // 合并默认数据和外部数据
       setFormData({ ...initialData, ...defaultData });
@@ -446,8 +459,9 @@ export default function AddOrderDialog({ open, onOpenChange, onSuccess, defaultD
                   <Input
                     type="text"
                     value={formData[field.key] || ""}
-                    readOnly
-                    className="bg-gray-100"
+                    onChange={(e: React.ChangeEvent<HTMLInputElement>) => setFormData((prev) => ({ ...prev, [field.key!]: e.target.value }))}
+                    placeholder="录入员"
+                    className="bg-gray-50"
                   />
                 ) : (
                   <Input
