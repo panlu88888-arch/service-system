@@ -267,6 +267,7 @@ export default function ReplacePage() {
       refundAmount: "",
       defective: afterSalesOrder.defective || "",
       recorder: afterSalesOrder.recorder || "",
+      returnLogisticsNo: afterSalesOrder.return_logistics_no || "",
     };
     setImportData(importDataObj);
     setImportDialogOpen(false);
@@ -1045,7 +1046,7 @@ function ReplaceOrderDialog({ open, onOpenChange, order, onSuccess, initialData 
         deliveryDate: "",
         specialNote: initialData.specialNote || initialData.remark || "",
         recorder: initialData.recorder || "",
-        returnLogisticsNo: "",
+        returnLogisticsNo: initialData.returnLogisticsNo || "",
       });
     } else {
       setFormData({ 
