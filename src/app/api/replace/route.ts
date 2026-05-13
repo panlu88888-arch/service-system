@@ -19,6 +19,7 @@ interface ReplaceOrder {
   customer_service_note: string | null;
   delivery_date: string | null;
   new_logistics_no: string | null;
+  after_sales_type: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -29,7 +30,7 @@ export async function GET(request: NextRequest) {
 
   const search = searchParams.get("search") || "";
   const platform = searchParams.get("platform") || "";
-  const replaceType = searchParams.get("replaceType") || "";
+  const afterSalesType = searchParams.get("afterSalesType") || "";
   const startDate = searchParams.get("startDate") || "";
   const endDate = searchParams.get("endDate") || "";
   const startDeliveryDate = searchParams.get("startDeliveryDate") || "";
@@ -66,8 +67,8 @@ export async function GET(request: NextRequest) {
     orderList = orderList.filter((o) => o.platform === platform);
   }
 
-  if (replaceType) {
-    orderList = orderList.filter((o) => o.replace_reason === replaceType);
+  if (afterSalesType) {
+    orderList = orderList.filter((o) => o.after_sales_type === afterSalesType);
   }
 
   // 按出库日期筛选（优先使用）
