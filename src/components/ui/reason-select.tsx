@@ -53,19 +53,28 @@ export function ReasonSelect({
   }, []);
 
   // 展平所有选项用于搜索（包括三级分类）
-  const flattenOptions = (opts: ReasonOption[]): string[] => {
-    const result: string[] = [];
+  // 返回 { value, displayValue } 数组，三级分类 displayValue 为 "二级-三级"
+  interface FlatOption {
+    value: string;
+    displayValue: string;
+  }
+
+  const flattenOptions = (opts: ReasonOption[]): FlatOption[] => {
+    const result: FlatOption[] = [];
     opts.forEach(opt => {
       if (!opt.children || opt.children.length === 0) {
-        result.push(opt.value);
+        result.push({ value: opt.value, displayValue: opt.value });
       } else {
         opt.children.forEach(child => {
           if (!child.children || child.children.length === 0) {
-            result.push(child.value);
+            result.push({ value: child.value, displayValue: child.value });
           } else {
             // 三级分类：显示为"二级-三级"
             child.children.forEach(subChild => {
-              result.push(subChild.value);
+              result.push({
+                value: subChild.value,
+                displayValue: `${child.label}-${subChild.label}`
+              });
             });
           }
         });
@@ -74,13 +83,14 @@ export function ReasonSelect({
     return result;
   };
 
-  const flatValues = flattenOptions(options);
-  const filteredFlat = flatValues.filter(v => 
-    v && v.toLowerCase().includes(search.toLowerCase())
+  const flatOptions = flattenOptions(options);
+  const filteredFlat = flatOptions.filter(opt => 
+    opt && opt.displayValue.toLowerCase().includes(search.toLowerCase())
   );
 
-  const handleSelect = (val: string) => {
-    onChange(val);
+  const handleSelect = (val: string, displayValue?: string) => {
+    // 如果提供了显示值（用于三级分类），使用显示值
+    onChange(displayValue || val);
     setIsOpen(false);
     setSearch("");
     setExpandedGroup(null);
@@ -141,21 +151,21 @@ export function ReasonSelect({
                   未找到匹配的选项
                 </div>
               ) : (
-                filteredFlat.map((val) => (
+                filteredFlat.map((opt) => (
                   <button
-                    key={val}
+                    key={opt.displayValue}
                     type="button"
-                    onClick={() => handleSelect(val)}
+                    onClick={() => handleSelect(opt.value, opt.displayValue)}
                     className={`block w-full text-left px-4 py-2.5 text-sm hover:bg-blue-50 transition-colors ${
-                      val === value ? "bg-blue-100 text-blue-700 font-medium" : "text-gray-700"
+                      opt.displayValue === value ? "bg-blue-100 text-blue-700 font-medium" : "text-gray-700"
                     }`}
                   >
-                    {val}
+                    {opt.displayValue}
                   </button>
                 ))
               )}
               {/* 自定义输入 */}
-              {search && !flatValues.some(v => v.toLowerCase() === search.toLowerCase()) && (
+              {search && !flatOptions.some(opt => opt.displayValue.toLowerCase() === search.toLowerCase()) && (
                 <button
                   type="button"
                   onClick={() => handleSelect(search)}
@@ -206,18 +216,22 @@ export function ReasonSelect({
                                   </button>
                                   {expandedSubGroup === child.value && (
                                     <div className="ml-6">
-                                      {child.children.map((subChild) => (
-                                        <button
-                                          key={subChild.value}
-                                          type="button"
-                                          onClick={() => handleSelect(subChild.value)}
-                                          className={`block w-full text-left px-4 py-2 text-sm hover:bg-blue-50 transition-colors ${
-                                            subChild.value === value ? "bg-blue-100 text-blue-700 font-medium" : "text-gray-600"
-                                          }`}
-                                        >
-                                          {subChild.label}
-                                        </button>
-                                      ))}
+                                      {child.children.map((subChild) => {
+                                        // 三级分类显示为 "二级分类-三级分类"
+                                        const displayValue = `${child.label}-${subChild.label}`;
+                                        return (
+                                          <button
+                                            key={subChild.value}
+                                            type="button"
+                                            onClick={() => handleSelect(subChild.value, displayValue)}
+                                            className={`block w-full text-left px-4 py-2 text-sm hover:bg-blue-50 transition-colors ${
+                                              displayValue === value ? "bg-blue-100 text-blue-700 font-medium" : "text-gray-600"
+                                            }`}
+                                          >
+                                            {subChild.label}
+                                          </button>
+                                        );
+                                      })}
                                     </div>
                                   )}
                                 </div>
