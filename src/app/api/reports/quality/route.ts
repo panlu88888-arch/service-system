@@ -9,7 +9,6 @@ export async function GET(request: NextRequest) {
     const searchParams = request.nextUrl.searchParams;
     const startDate = searchParams.get('startDate') || '';
     const endDate = searchParams.get('endDate') || '';
-    const platform = searchParams.get('platform') || '';
     const model = searchParams.get('model') || '';
 
     if (!supabaseUrl || !supabaseKey) {
@@ -18,10 +17,10 @@ export async function GET(request: NextRequest) {
 
     const supabase = createClient(supabaseUrl, supabaseKey);
 
-    // 1. 获取销售数据 - 按平台和型号分组
+    // 1. 获取销售数据 - 按型号分组
     let salesQuery = supabase
       .from('sales_stats')
-      .select('platform, model, quantity');
+      .select('model, quantity');
 
     if (startDate) {
       salesQuery = salesQuery.gte('date', startDate);
@@ -29,10 +28,7 @@ export async function GET(request: NextRequest) {
     if (endDate) {
       salesQuery = salesQuery.lte('date', endDate);
     }
-    if (platform) {
-      salesQuery = salesQuery.eq('platform', platform);
-    }
-    if (model) {
+    if (model && model !== 'all') {
       salesQuery = salesQuery.eq('model', model);
     }
 
@@ -43,21 +39,18 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: '查询销售数据失败' }, { status: 500 });
     }
 
-    // 2. 获取退货数据 - 按平台和型号分组
+    // 2. 获取退货数据 - 按型号分组
     let returnQuery = supabase
       .from('return_orders')
-      .select('platform, model');
+      .select('model');
 
     if (startDate) {
-      returnQuery = returnQuery.gte('date', startDate);
+      returnQuery = returnQuery.gte('arrival_date', startDate);
     }
     if (endDate) {
-      returnQuery = returnQuery.lte('date', endDate);
+      returnQuery = returnQuery.lte('arrival_date', endDate);
     }
-    if (platform) {
-      returnQuery = returnQuery.eq('platform', platform);
-    }
-    if (model) {
+    if (model && model !== 'all') {
       returnQuery = returnQuery.eq('model', model);
     }
 
@@ -68,19 +61,19 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: '查询退货数据失败' }, { status: 500 });
     }
 
-    // 3. 汇总销售数据
+    // 3. 汇总销售数据 - 按型号
     const salesMap = new Map<string, number>();
-    salesData?.forEach((item: { platform: string; model: string; quantity: number | string }) => {
-      const key = `${item.platform || '未知'}|||${item.model || '未知'}`;
+    salesData?.forEach((item: { model: string; quantity: number | string }) => {
+      const key = item.model || '未知';
       const current = salesMap.get(key) || 0;
       const qty = typeof item.quantity === 'string' ? parseInt(item.quantity, 10) : (item.quantity || 0);
       salesMap.set(key, current + qty);
     });
 
-    // 4. 汇总退货数据（不良数量）
+    // 4. 汇总退货数据（不良数量）- 按型号
     const returnMap = new Map<string, number>();
-    returnData?.forEach((item: { platform: string; model: string }) => {
-      const key = `${item.platform || '未知'}|||${item.model || '未知'}`;
+    returnData?.forEach((item: { model: string }) => {
+      const key = item.model || '未知';
       const current = returnMap.get(key) || 0;
       returnMap.set(key, current + 1);
     });
@@ -88,7 +81,6 @@ export async function GET(request: NextRequest) {
     // 5. 合并数据计算良品率
     const allKeys = new Set([...salesMap.keys(), ...returnMap.keys()]);
     const reportData: Array<{
-      platform: string;
       model: string;
       salesQuantity: number;
       defectiveQuantity: number;
@@ -96,10 +88,9 @@ export async function GET(request: NextRequest) {
       yieldRateNum: number;
     }> = [];
 
-    allKeys.forEach((key) => {
-      const [platformName, modelName] = key.split('|||');
-      const salesQuantity = salesMap.get(key) || 0;
-      const defectiveQuantity = returnMap.get(key) || 0;
+    allKeys.forEach((modelName) => {
+      const salesQuantity = salesMap.get(modelName) || 0;
+      const defectiveQuantity = returnMap.get(modelName) || 0;
 
       // 计算良品率
       let yieldRateNum = 0;
@@ -110,7 +101,6 @@ export async function GET(request: NextRequest) {
       const yieldRate = (yieldRateNum * 100).toFixed(2) + '%';
 
       reportData.push({
-        platform: platformName,
         model: modelName,
         salesQuantity,
         defectiveQuantity,

@@ -1,7 +1,6 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { useRouter } from 'next/navigation';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -32,7 +31,6 @@ import {
 import * as XLSX from 'xlsx';
 
 interface QualityReportItem {
-  platform: string;
   model: string;
   salesQuantity: number;
   defectiveQuantity: number;
@@ -47,17 +45,14 @@ interface Summary {
 }
 
 export default function QualityReportPage() {
-  const router = useRouter();
   const [data, setData] = useState<QualityReportItem[]>([]);
   const [summary, setSummary] = useState<Summary | null>(null);
   const [loading, setLoading] = useState(true);
-  const [platforms, setPlatforms] = useState<string[]>([]);
   const [models, setModels] = useState<string[]>([]);
 
   // 筛选条件
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
-  const [selectedPlatform, setSelectedPlatform] = useState('all');
   const [selectedModel, setSelectedModel] = useState('all');
 
   // 获取配置数据
@@ -67,10 +62,6 @@ export default function QualityReportPage() {
         const res = await fetch('/api/config');
         const result = await res.json();
         if (result.data) {
-          // 获取平台列表
-          const platforms = result.data.platforms || [];
-          setPlatforms(platforms.map((p: { name: string }) => p.name));
-
           // 获取型号列表
           const models = result.data.models || [];
           const modelNames: string[] = [];
@@ -97,7 +88,6 @@ export default function QualityReportPage() {
       const params = new URLSearchParams();
       if (startDate) params.append('startDate', startDate);
       if (endDate) params.append('endDate', endDate);
-      if (selectedPlatform && selectedPlatform !== 'all') params.append('platform', selectedPlatform);
       if (selectedModel && selectedModel !== 'all') params.append('model', selectedModel);
 
       const res = await fetch(`/api/reports/quality?${params.toString()}`);
@@ -123,7 +113,6 @@ export default function QualityReportPage() {
   // 导出Excel
   const handleExport = () => {
     const exportData = data.map(item => ({
-      '平台': item.platform,
       '型号': item.model,
       '销售数量': item.salesQuantity,
       '不良数量': item.defectiveQuantity,
@@ -133,8 +122,7 @@ export default function QualityReportPage() {
     // 添加汇总行
     if (summary) {
       exportData.push({
-        '平台': '合计',
-        '型号': '-',
+        '型号': '合计',
         '销售数量': summary.totalSales,
         '不良数量': summary.totalDefective,
         '良品率': summary.totalYieldRate
@@ -147,7 +135,6 @@ export default function QualityReportPage() {
 
     // 设置列宽
     ws['!cols'] = [
-      { wch: 15 },
       { wch: 20 },
       { wch: 12 },
       { wch: 12 },
@@ -171,7 +158,7 @@ export default function QualityReportPage() {
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-2xl font-bold text-gray-900">质量报告</h1>
-          <p className="text-gray-500 mt-1">统计分析各平台、型号的产品质量情况</p>
+          <p className="text-gray-500 mt-1">统计分析各型号的产品质量情况</p>
         </div>
         <Button onClick={handleExport} className="flex items-center gap-2">
           <Download className="h-4 w-4" />
@@ -241,20 +228,6 @@ export default function QualityReportPage() {
               />
             </div>
             <div className="space-y-2">
-              <label className="text-sm font-medium text-gray-700">平台</label>
-              <Select value={selectedPlatform} onValueChange={setSelectedPlatform}>
-                <SelectTrigger className="w-40">
-                  <SelectValue placeholder="全部平台" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">全部平台</SelectItem>
-                  {platforms.map((p) => (
-                    <SelectItem key={p} value={p}>{p}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="space-y-2">
               <label className="text-sm font-medium text-gray-700">型号</label>
               <Select value={selectedModel} onValueChange={setSelectedModel}>
                 <SelectTrigger className="w-48">
@@ -277,7 +250,6 @@ export default function QualityReportPage() {
               onClick={() => {
                 setStartDate('');
                 setEndDate('');
-                setSelectedPlatform('all');
                 setSelectedModel('all');
               }}
             >
@@ -305,7 +277,6 @@ export default function QualityReportPage() {
               <TableHeader>
                 <TableRow>
                   <TableHead className="w-16">序号</TableHead>
-                  <TableHead>平台</TableHead>
                   <TableHead>型号</TableHead>
                   <TableHead className="text-right">销售数量</TableHead>
                   <TableHead className="text-right">不良数量</TableHead>
@@ -314,9 +285,8 @@ export default function QualityReportPage() {
               </TableHeader>
               <TableBody>
                 {data.map((item, index) => (
-                  <TableRow key={`${item.platform}-${item.model}`}>
+                  <TableRow key={item.model}>
                     <TableCell>{index + 1}</TableCell>
-                    <TableCell>{item.platform}</TableCell>
                     <TableCell>{item.model}</TableCell>
                     <TableCell className="text-right font-medium">
                       {item.salesQuantity.toLocaleString()}
@@ -334,7 +304,7 @@ export default function QualityReportPage() {
                 {summary && (
                   <TableRow className="bg-gray-50 font-bold">
                     <TableCell>-</TableCell>
-                    <TableCell colSpan={2}>合计</TableCell>
+                    <TableCell>合计</TableCell>
                     <TableCell className="text-right">
                       {summary.totalSales.toLocaleString()}
                     </TableCell>
