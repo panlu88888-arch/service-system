@@ -89,7 +89,7 @@ export default function BackupSettingsPage() {
       const res = await fetch("/api/backup/history");
       const data = await res.json();
       if (data.success) {
-        setBackupHistory(data.history || []);
+        setBackupHistory(data.data || []);
       }
     } catch (error) {
       console.error("Failed to fetch backup history:", error);
