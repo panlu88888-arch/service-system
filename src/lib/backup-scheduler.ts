@@ -25,7 +25,7 @@ function timeToCron(time: string): string {
 }
 
 // 计算下次执行时间（使用 Asia/Shanghai 时区）
-function getNextRunTime(backupTime: string): Date {
+export function getNextRunTime(backupTime: string): Date {
   const [hour, minute] = backupTime.split(":").map(Number);
   
   // 获取当前时间

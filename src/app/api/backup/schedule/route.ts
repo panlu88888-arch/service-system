@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseClient } from "@/storage/database/supabase-client";
-import { startScheduledBackup, getBackupConfig, BackupConfig } from "@/lib/backup-scheduler";
+import { startScheduledBackup, getBackupConfig, BackupConfig, getNextRunTime } from "@/lib/backup-scheduler";
 
 // 获取备份配置
 export async function GET() {
@@ -44,12 +44,18 @@ export async function GET() {
     
     // 合并数据库配置和内存配置
     const memoryConfig = getBackupConfig();
+    const backupTime = dbConfig?.backupTime ?? memoryConfig.backupTime;
+    const enabled = dbConfig?.enabled ?? memoryConfig.enabled;
+    
+    // 根据 backupTime 重新计算下次备份时间
+    const nextBackupTime = enabled ? getNextRunTime(backupTime).toISOString() : undefined;
+    
     const config: BackupConfig = {
-      enabled: dbConfig?.enabled ?? memoryConfig.enabled,
-      backupTime: dbConfig?.backupTime ?? memoryConfig.backupTime,
+      enabled,
+      backupTime,
       retentionDays: dbConfig?.retentionDays ?? memoryConfig.retentionDays,
       lastBackupTime: memoryConfig.lastBackupTime,
-      nextBackupTime: memoryConfig.nextBackupTime,
+      nextBackupTime,
     };
 
     return NextResponse.json({
