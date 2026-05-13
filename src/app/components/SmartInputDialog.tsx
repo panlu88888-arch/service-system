@@ -63,14 +63,18 @@ export default function SmartInputDialog({
   const reasonOptions = config?.afterSalesReasons?.map(item => ({
     label: item.name,
     value: item.name,
-    children: item.children?.map(child => ({
-      label: typeof child === 'string' ? child : child.name,
-      value: typeof child === 'string' ? child : child.name,
-      children: typeof child === 'string' ? undefined : child.children?.map(subChild => ({
-        label: typeof subChild === 'string' ? subChild : subChild.name,
-        value: typeof subChild === 'string' ? subChild : subChild.name
-      }))
-    }))
+    children: item.children?.map(child => {
+      // 检查是否有三级分类
+      const hasChildren = child.children && Array.isArray(child.children) && child.children.length > 0;
+      return {
+        label: typeof child === 'string' ? child : child.name,
+        value: typeof child === 'string' ? child : child.name,
+        children: hasChildren ? child.children?.map(subChild => ({
+          label: typeof subChild === 'string' ? subChild : subChild.name,
+          value: typeof subChild === 'string' ? subChild : subChild.name
+        })) : undefined
+      };
+    })
   })) || [];
 
   // 将 config.defectives 转换为 DefectiveSelect 需要的格式

@@ -69,14 +69,15 @@ export default function EditOrderDialog({ order, onOpenChange, onSuccess }: Edit
     value: item.name,
     children: item.children?.map(child => {
       // 检查 child 是否有 children 属性（三级分类）
-      if (child.children && Array.isArray(child.children)) {
-        // 三级分类结构
+      if (child.children && Array.isArray(child.children) && child.children.length > 0) {
+        // 三级分类结构 - children 可能是字符串数组或对象数组
         return {
           label: child.name,
           value: child.name,
           children: child.children.map(grandChild => ({
-            label: grandChild.name,
-            value: grandChild.name
+            // 兼容字符串和对象两种格式
+            label: typeof grandChild === 'string' ? grandChild : grandChild.name,
+            value: typeof grandChild === 'string' ? grandChild : grandChild.name
           }))
         };
       } else {

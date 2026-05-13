@@ -131,14 +131,18 @@ export default function ReplacePage() {
   const reasonOptions = config?.afterSalesReasons?.map(item => ({
     label: item.name,
     value: item.name,
-    children: item.children?.map((child: ReasonChild) => ({
-      label: child.name,
-      value: child.name,
-      children: child.children?.map((subChild: ReasonGrandChild) => ({
-        label: subChild.name,
-        value: subChild.name
-      }))
-    }))
+    children: item.children?.map((child: ReasonChild) => {
+      // 检查是否有三级分类
+      const hasChildren = child.children && Array.isArray(child.children) && child.children.length > 0;
+      return {
+        label: child.name,
+        value: child.name,
+        children: hasChildren ? child.children?.map((subChild: ReasonGrandChild) => ({
+          label: subChild.name,
+          value: subChild.name
+        })) : undefined
+      };
+    })
   })) || [];
 
   // 初始化时不清除时间筛选，保持"全部"状态
@@ -979,14 +983,18 @@ function ReplaceOrderDialog({ open, onOpenChange, order, onSuccess, initialData 
   const reasonOptions = config?.afterSalesReasons?.map(item => ({
     label: item.name,
     value: item.name,
-    children: item.children?.map((child: ReasonChild) => ({
-      label: child.name,
-      value: child.name,
-      children: child.children?.map((subChild: ReasonGrandChild) => ({
-        label: subChild.name,
-        value: subChild.name
-      }))
-    }))
+    children: item.children?.map((child: ReasonChild) => {
+      // 检查是否有三级分类
+      const hasChildren = child.children && Array.isArray(child.children) && child.children.length > 0;
+      return {
+        label: child.name,
+        value: child.name,
+        children: hasChildren ? child.children?.map((subChild: ReasonGrandChild) => ({
+          label: subChild.name,
+          value: subChild.name
+        })) : undefined
+      };
+    })
   })) || [];
 
   // 将 config.defectives 转换为 DefectiveSelect 需要的格式
