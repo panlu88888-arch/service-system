@@ -7,10 +7,9 @@ interface ModelItem {
   children: string[];
 }
 
-// 售后原因：产品类型 -> 具体原因列表
 interface ReasonItem {
-  name: string;  // 产品类型：键盘、音箱、鼓棒、麦克风、其他
-  children: string[];  // 具体售后原因
+  name: string;
+  children: string[];
 }
 
 interface ConfigData {
@@ -42,26 +41,11 @@ const defaultConfig: ConfigData = {
   ],
   afterSalesTypes: ["退款", "换货", "维修", "拒收退回"],
   afterSalesReasons: [
-    { 
-      name: "键盘", 
-      children: ["无法开关机", "按键异响", "按键不亮灯", "充不进电", "无法连接", "失灵", "其他"]
-    },
-    { 
-      name: "音箱", 
-      children: ["无法连接", "没有声音", "充电问题", "杂音", "无法开机", "其他"]
-    },
-    { 
-      name: "鼓棒", 
-      children: ["无法连接", "失灵", "充电问题", "其他"]
-    },
-    { 
-      name: "麦克风", 
-      children: ["无法连接", "没有声音", "充电问题", "其他"]
-    },
-    { 
-      name: "其他", 
-      children: ["不喜欢", "效果不好", "颜色偏差", "损坏", "瑕疵", "外观问题", "发错货", "物流问题", "其他"]
-    }
+    { name: "七天无理由", children: [] },
+    { name: "质量问题", children: ["损坏", "功能异常", "外观瑕疵"] },
+    { name: "发错货", children: ["型号错误", "颜色错误", "数量错误"] },
+    { name: "物流问题", children: ["未收到货", "物流延迟"] },
+    { name: "其他", children: [] }
   ],
   models: [
     { name: "单键盘", children: ["黑色", "白色"] },

@@ -1,183 +1,207 @@
 "use client";
 
-import { useState, useEffect } from "react";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import { Label } from "@/components/ui/label";
-
-interface ReasonChild {
-  label: string;
-  value: string;
-}
+import { useState, useEffect, useRef } from "react";
+import { Input } from "@/components/ui/input";
+import { Search, X, ChevronRight, ChevronDown } from "lucide-react";
 
 interface ReasonOption {
   label: string;
   value: string;
-  children: ReasonChild[];
+  children?: ReasonOption[];
 }
 
 interface ReasonSelectProps {
   value: string;
   onChange: (value: string) => void;
-  options: ReasonOption[];  // 修改为 options 以匹配使用方式
-  label?: string;
+  options: ReasonOption[];
   placeholder?: string;
-  required?: boolean;
-  disabled?: boolean;
+  className?: string;
 }
 
-export function ReasonSelect({
-  value,
-  onChange,
-  options = [],  // 默认空数组
-  label = "售后原因",
-  placeholder = "请选择售后原因",
-  required = false,
-  disabled = false,
+// 支持二级分类的售后原因选择器
+export function ReasonSelect({ 
+  value, 
+  onChange, 
+  options, 
+  placeholder = "搜索或选择...",
+  className = ""
 }: ReasonSelectProps) {
-  const [productType, setProductType] = useState<string>("");
-  const [specificReason, setSpecificReason] = useState<string>("");
-  const [availableReasons, setAvailableReasons] = useState<ReasonChild[]>([]);
+  const [isOpen, setIsOpen] = useState(false);
+  const [search, setSearch] = useState("");
+  const [expandedGroup, setExpandedGroup] = useState<string | null>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const containerRef = useRef<HTMLDivElement>(null);
 
-  // 解析已有值 (格式: "产品类型-售后原因")
   useEffect(() => {
-    if (!options || options.length === 0) return;
-    
-    if (value && value.includes("-")) {
-      const parts = value.split("-");
-      const type = parts[0];
-      const reason = parts.slice(1).join("-");
-      // 检查产品类型是否存在于选项中
-      const typeExists = options.some(opt => opt.value === type);
-      if (typeExists) {
-        setProductType(type);
-        setSpecificReason(reason);
+    if (isOpen && inputRef.current) {
+      inputRef.current.focus();
+    }
+  }, [isOpen]);
+
+  useEffect(() => {
+    const handleClickOutside = (e: MouseEvent) => {
+      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
+        setIsOpen(false);
+        setSearch("");
+        setExpandedGroup(null);
       }
-    } else if (!value) {
-      setProductType("");
-      setSpecificReason("");
-    }
-  }, [value, options]);
+    };
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, []);
 
-  // 根据产品类型获取可用的售后原因
-  useEffect(() => {
-    if (!options || options.length === 0) {
-      setAvailableReasons([]);
-      return;
-    }
-    
-    if (productType) {
-      const typeData = options.find(opt => opt.value === productType);
-      setAvailableReasons(typeData?.children || []);
-    } else {
-      setAvailableReasons([]);
-    }
-  }, [productType, options]);
-
-  const handleProductTypeChange = (type: string) => {
-    setProductType(type);
-    setSpecificReason("");
-    onChange(""); // 清空值，等待选择具体原因
+  // 展平所有选项用于搜索
+  const flattenOptions = (opts: ReasonOption[]): string[] => {
+    const result: string[] = [];
+    opts.forEach(opt => {
+      if (!opt.children || opt.children.length === 0) {
+        result.push(opt.value);
+      } else {
+        opt.children.forEach(child => result.push(child.value));
+      }
+    });
+    return result;
   };
 
-  const handleReasonChange = (reason: string) => {
-    setSpecificReason(reason);
-    // 组合最终值：产品类型-售后原因
-    const finalValue = `${productType}-${reason}`;
-    onChange(finalValue);
+  const flatValues = flattenOptions(options);
+  const filteredFlat = flatValues.filter(v => 
+    v.toLowerCase().includes(search.toLowerCase())
+  );
+
+  const handleSelect = (val: string) => {
+    onChange(val);
+    setIsOpen(false);
+    setSearch("");
+    setExpandedGroup(null);
+  };
+
+  const handleClear = () => {
+    onChange("");
+    setSearch("");
+  };
+
+  const handleGroupClick = (groupValue: string) => {
+    setExpandedGroup(expandedGroup === groupValue ? null : groupValue);
   };
 
   return (
-    <div className="space-y-3">
-      <div className="space-y-2">
-        {label && (
-          <Label>
-            {label}
-            {required && <span className="text-red-500 ml-1">*</span>}
-          </Label>
+    <div ref={containerRef} className={`relative ${className}`}>
+      <div className="flex gap-1">
+        <div className="relative flex-1">
+          <Search className="absolute left-2 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+          <Input
+            ref={inputRef}
+            value={isOpen ? search : value}
+            onChange={(e) => {
+              setSearch(e.target.value);
+              setIsOpen(true);
+              setExpandedGroup(null);
+            }}
+            onFocus={() => setIsOpen(true)}
+            placeholder={value || placeholder}
+            className="pl-8 h-9 text-sm"
+          />
+        </div>
+        {value && (
+          <button
+            type="button"
+            onClick={handleClear}
+            className="px-2 text-gray-500 hover:text-gray-700 h-9 flex items-center"
+          >
+            <X className="w-4 h-4" />
+          </button>
         )}
       </div>
-      
-      <div className="grid grid-cols-2 gap-3">
-        {/* 第一级：产品类型 */}
-        <div className="space-y-1">
-          <Label className="text-xs text-gray-500">产品类型 <span className="text-red-500">*</span></Label>
-          <Select
-            value={productType}
-            onValueChange={handleProductTypeChange}
-            disabled={disabled}
-          >
-            <SelectTrigger>
-              <SelectValue placeholder="选择产品类型" />
-            </SelectTrigger>
-            <SelectContent>
-              {options.map(opt => (
-                <SelectItem key={opt.value} value={opt.value}>
-                  {opt.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
 
-        {/* 第二级：具体售后原因 */}
-        <div className="space-y-1">
-          <Label className="text-xs text-gray-500">售后原因 <span className="text-red-500">*</span></Label>
-          <Select
-            value={specificReason}
-            onValueChange={handleReasonChange}
-            disabled={disabled || !productType}
-          >
-            <SelectTrigger>
-              <SelectValue placeholder={productType ? "选择售后原因" : "请先选择产品类型"} />
-            </SelectTrigger>
-            <SelectContent>
-              {availableReasons.length > 0 ? (
-                availableReasons.map(reason => (
-                  <SelectItem key={reason.value} value={reason.value}>
-                    {reason.label}
-                  </SelectItem>
-                ))
+      {isOpen && (
+        <div className="absolute z-50 w-full mt-1 bg-white border border-gray-200 rounded-lg shadow-lg max-h-80 overflow-y-auto">
+          {search ? (
+            // 搜索模式
+            <div className="py-1">
+              {filteredFlat.length === 0 ? (
+                <div className="px-3 py-4 text-sm text-gray-500 text-center">
+                  未找到匹配的选项
+                </div>
               ) : (
-                <SelectItem value="_empty" disabled>
-                  暂无可选原因
-                </SelectItem>
+                filteredFlat.map((val) => (
+                  <button
+                    key={val}
+                    type="button"
+                    onClick={() => handleSelect(val)}
+                    className={`block w-full text-left px-4 py-2.5 text-sm hover:bg-blue-50 transition-colors ${
+                      val === value ? "bg-blue-100 text-blue-700 font-medium" : "text-gray-700"
+                    }`}
+                  >
+                    {val}
+                  </button>
+                ))
               )}
-            </SelectContent>
-          </Select>
-        </div>
-      </div>
-
-      {/* 显示当前选择的完整值 */}
-      {productType && specificReason && (
-        <div className="text-sm text-gray-500">
-          已选择：<span className="font-medium text-gray-700">{productType}-{specificReason}</span>
+              {/* 自定义输入 */}
+              {search && !flatValues.some(v => v.toLowerCase() === search.toLowerCase()) && (
+                <button
+                  type="button"
+                  onClick={() => handleSelect(search)}
+                  className="block w-full text-left px-4 py-2.5 text-sm text-blue-600 hover:bg-blue-50 border-t border-gray-100 font-medium"
+                >
+                  + 使用自定义："{search}"
+                </button>
+              )}
+            </div>
+          ) : (
+            // 分类模式
+            <div className="py-1">
+              {options.map((group) => (
+                <div key={group.value}>
+                  {group.children && group.children.length > 0 ? (
+                    // 有子选项的分组
+                    <div>
+                      <button
+                        type="button"
+                        onClick={() => handleGroupClick(group.value)}
+                        className="flex items-center w-full px-3 py-2 text-sm text-gray-600 hover:bg-gray-50 transition-colors"
+                      >
+                        {expandedGroup === group.value ? (
+                          <ChevronDown className="w-4 h-4 mr-1 text-gray-400" />
+                        ) : (
+                          <ChevronRight className="w-4 h-4 mr-1 text-gray-400" />
+                        )}
+                        <span className="font-medium">{group.label}</span>
+                      </button>
+                      {expandedGroup === group.value && (
+                        <div className="ml-6">
+                          {group.children.map((child) => (
+                            <button
+                              key={child.value}
+                              type="button"
+                              onClick={() => handleSelect(child.value)}
+                              className={`block w-full text-left px-4 py-2 text-sm hover:bg-blue-50 transition-colors ${
+                                child.value === value ? "bg-blue-100 text-blue-700 font-medium" : "text-gray-600"
+                              }`}
+                            >
+                              {child.label}
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  ) : (
+                    // 无子选项的直接显示
+                    <button
+                      type="button"
+                      onClick={() => handleSelect(group.value)}
+                      className={`block w-full text-left px-4 py-2.5 text-sm hover:bg-blue-50 transition-colors ${
+                        group.value === value ? "bg-blue-100 text-blue-700 font-medium" : "text-gray-700"
+                      }`}
+                    >
+                      {group.label}
+                    </button>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       )}
     </div>
   );
-}
-
-// 用于表格显示的格式化函数
-export function formatReasonDisplay(value: string): string {
-  return value || "-";
-}
-
-// 转换后的售后原因选项（用于其他组件）
-export function getFlattenedReasonOptions(options: ReasonOption[]): { value: string; label: string }[] {
-  const result: { value: string; label: string }[] = [];
-  options.forEach(type => {
-    type.children.forEach(reason => {
-      result.push({
-        value: `${type.value}-${reason.value}`,
-        label: `${type.label}-${reason.label}`
-      });
-    });
-  });
-  return result;
 }
