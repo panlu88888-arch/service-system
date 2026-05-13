@@ -193,6 +193,9 @@ export async function POST(request: NextRequest) {
       content = new TextDecoder("utf-8").decode(uint8Array);
     }
     
+    // 去除 BOM 字符（\uFEFF）
+    content = content.replace(/^\uFEFF/, '');
+    
     const workbook = XLSX.read(content, { type: "string", cellDates: true, raw: false });
     const sheetName = workbook.SheetNames[0];
     const worksheet = workbook.Sheets[sheetName];

@@ -65,6 +65,8 @@ function parseDate(str: string | number | undefined): string {
 
 // CSV 解析函数
 function parseCSV(text: string): Record<string, string>[] {
+  // 去除 BOM 字符
+  text = text.replace(/^\uFEFF/, '');
   const lines = text.trim().split("\n");
   if (lines.length < 2) return [];
 

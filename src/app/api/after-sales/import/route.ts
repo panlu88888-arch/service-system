@@ -89,7 +89,9 @@ function parseFile(buffer: Buffer, fileName: string): Record<string, string>[] {
   try {
     if (ext === "csv") {
       // CSV 解析
-      const text = buffer.toString("utf-8");
+      let text = buffer.toString("utf-8");
+      // 去除 BOM 字符
+      text = text.replace(/^\uFEFF/, '');
       const lines = text.split("\n").filter((line) => line.trim());
       if (lines.length < 2) return [];
 
