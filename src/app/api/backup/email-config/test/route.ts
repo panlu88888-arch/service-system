@@ -1,16 +1,56 @@
 import { NextRequest, NextResponse } from "next/server";
 import nodemailer from "nodemailer";
+import { getSupabaseClient } from "@/storage/database/supabase-client";
 
 // 测试邮件发送
 export async function POST(request: NextRequest) {
   try {
-    const body = await request.json();
-    const { smtpHost, smtpPort, smtpUser, smtpPass, recipient, recipients } = body;
+    let config: {
+      smtpHost?: string;
+      smtpPort?: number;
+      smtpUser?: string;
+      smtpPass?: string;
+      recipients?: string[];
+      recipient?: string;
+    } = {};
+    
+    // 尝试从请求体获取配置
+    try {
+      const body = await request.json();
+      if (body && Object.keys(body).length > 0) {
+        config = body;
+      }
+    } catch {
+      // 请求体为空，从数据库读取
+    }
+    
+    // 如果请求体没有配置，从数据库读取
+    if (!config.smtpHost || !config.smtpUser) {
+      const supabase = getSupabaseClient();
+      const { data, error } = await supabase
+        .from("system_config")
+        .select("config_value")
+        .eq("config_key", "email_config")
+        .single();
+      
+      if (error || !data) {
+        return NextResponse.json(
+          { success: false, error: "未找到邮件配置，请先保存邮件设置" },
+          { status: 400 }
+        );
+      }
+      
+      config = typeof data.config_value === "string" 
+        ? JSON.parse(data.config_value) 
+        : data.config_value;
+    }
+    
+    const { smtpHost, smtpPort, smtpUser, smtpPass, recipient, recipients } = config;
 
     // 支持多个收件人
     const toEmails = recipients && recipients.length > 0 
       ? recipients 
-      : (recipient ? [recipient] : []);
+      : (recipient ? recipient.split(",").map((s: string) => s.trim()) : []);
 
     // 验证必填字段
     if (!smtpHost || !smtpUser || !smtpPass || toEmails.length === 0) {
