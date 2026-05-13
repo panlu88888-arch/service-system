@@ -30,6 +30,16 @@ const navItems: NavItem[] = [
   { href: "/sales-stats", label: "销售订单", icon: "📈" },
   { href: "/cashback", label: "返现订单", icon: "💰" },
   { href: "/invoice", label: "发票订单", icon: "🧾" },
+  { 
+    href: "/reports", 
+    label: "报表数据", 
+    icon: "📊",
+    children: [
+      { href: "/reports/quality", label: "质量报告", icon: "✅" },
+      { href: "/reports/sales", label: "销售报告", icon: "📉" },
+      { href: "/reports/model", label: "型号报告", icon: "📱" },
+    ]
+  },
 ];
 
 export default function DashboardLayout({ children }: DashboardLayoutProps) {
