@@ -336,6 +336,49 @@ export default function CashbackPage() {
     }
   };
 
+  // 导出选中
+  const handleExportSelected = async () => {
+    if (selectedIds.length === 0) {
+      alert("请先选择要导出的订单");
+      return;
+    }
+    setLoading(true);
+    try {
+      const res = await fetch("/api/cashback/export-selected", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ids: selectedIds }),
+      });
+      
+      const contentType = res.headers.get("content-type") || "";
+      if (contentType.includes("application/json")) {
+        const result = await res.json();
+        alert(result.error || "导出失败");
+        return;
+      }
+      
+      const blob = await res.blob();
+      if (blob.size < 100) {
+        alert("导出文件异常，请重试");
+        return;
+      }
+      
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `返现订单选中导出_${format(new Date(), "yyyyMMdd")}.xlsx`;
+      document.body.appendChild(a);
+      a.click();
+      window.URL.revokeObjectURL(url);
+      document.body.removeChild(a);
+    } catch (error) {
+      console.error("Export selected failed:", error);
+      alert("导出失败，请重试");
+    } finally {
+      setLoading(false);
+    }
+  };
+
   const handleSave = async () => {
     try {
       if (editingOrder) {
@@ -479,10 +522,16 @@ export default function CashbackPage() {
         <h1 className="text-2xl font-bold">返现订单</h1>
         <div className="flex gap-2">
           {selectedIds.length > 0 && (
-            <Button variant="destructive" onClick={handleBatchDelete}>
-              <Trash2 className="w-4 h-4 mr-2" />
-              批量删除 ({selectedIds.length})
-            </Button>
+            <>
+              <Button variant="destructive" onClick={handleBatchDelete}>
+                <Trash2 className="w-4 h-4 mr-2" />
+                批量删除 ({selectedIds.length})
+              </Button>
+              <Button variant="outline" onClick={handleExportSelected} disabled={loading}>
+                <FileSpreadsheet className="w-4 h-4 mr-2" />
+                导出选中 ({selectedIds.length})
+              </Button>
+            </>
           )}
           <Button variant="outline" onClick={() => setImportDialogOpen(true)}>
             <Upload className="w-4 h-4 mr-2" />

@@ -622,7 +622,9 @@ export default function ReturnPage() {
   };
 
   const [exportLoading, setExportLoading] = useState(false);
+  const [exportSelectedLoading, setExportSelectedLoading] = useState(false);
 
+  // 导出全部
   const handleExport = async () => {
     setExportLoading(true);
     try {
@@ -664,6 +666,46 @@ export default function ReturnPage() {
       alert("导出失败，请重试");
     } finally {
       setExportLoading(false);
+    }
+  };
+
+  // 导出选中
+  const handleExportSelected = async () => {
+    if (selectedRows.size === 0) {
+      alert("请先选择要导出的订单");
+      return;
+    }
+    setExportSelectedLoading(true);
+    try {
+      const res = await fetch("/api/return/export-selected", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ids: Array.from(selectedRows) }),
+      });
+      const result = await res.json();
+      
+      if (result.success && result.data) {
+        // Convert base64 to blob and download
+        const binaryString = atob(result.data);
+        const bytes = new Uint8Array(binaryString.length);
+        for (let i = 0; i < binaryString.length; i++) {
+          bytes[i] = binaryString.charCodeAt(i);
+        }
+        const blob = new Blob([bytes], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+        const url = window.URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = result.filename || `退货订单选中_${new Date().toISOString().split("T")[0]}.xlsx`;
+        a.click();
+        window.URL.revokeObjectURL(url);
+      } else {
+        alert(result.error || "导出失败");
+      }
+    } catch (error) {
+      console.error("导出选中失败:", error);
+      alert("导出失败，请重试");
+    } finally {
+      setExportSelectedLoading(false);
     }
   };
 
@@ -776,6 +818,16 @@ export default function ReturnPage() {
             >
               <Download className="w-4 h-4 mr-1" /> {exportLoading ? "导出中..." : "导出汇总"}
             </Button>
+            {selectedRows.size > 0 && (
+              <Button
+                variant="outline"
+                className="bg-green-500/80 border-green-400 text-white hover:bg-green-500"
+                onClick={handleExportSelected}
+                disabled={exportSelectedLoading}
+              >
+                <Download className="w-4 h-4 mr-1" /> {exportSelectedLoading ? "导出中..." : `导出选中(${selectedRows.size})`}
+              </Button>
+            )}
           </div>
         </div>
       </div>

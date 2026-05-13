@@ -460,6 +460,43 @@ export default function ReplacePage() {
     URL.revokeObjectURL(url);
   };
 
+  // 导出选中
+  const handleExportSelected = async () => {
+    if (selectedRows.size === 0) {
+      alert("请先选择要导出的订单");
+      return;
+    }
+    try {
+      const res = await fetch("/api/replace/export-selected", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ids: Array.from(selectedRows) }),
+      });
+      const result = await res.json();
+      
+      if (result.success && result.data) {
+        // Convert base64 to blob and download
+        const binaryString = atob(result.data);
+        const bytes = new Uint8Array(binaryString.length);
+        for (let i = 0; i < binaryString.length; i++) {
+          bytes[i] = binaryString.charCodeAt(i);
+        }
+        const blob = new Blob([bytes], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+        const url = window.URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = result.filename || `补发订单选中_${new Date().toISOString().split("T")[0]}.xlsx`;
+        a.click();
+        window.URL.revokeObjectURL(url);
+      } else {
+        alert(result.error || "导出失败");
+      }
+    } catch (error) {
+      console.error("导出选中失败:", error);
+      alert("导出失败，请重试");
+    }
+  };
+
   // 统计数据
   const stats = {
     total: orders.length,
@@ -559,6 +596,15 @@ export default function ReplacePage() {
             >
               <Download className="w-4 h-4 mr-1" /> 导出汇总
             </Button>
+            {selectedRows.size > 0 && (
+              <Button
+                variant="outline"
+                className="bg-green-500/80 border-green-400 text-white hover:bg-green-500"
+                onClick={handleExportSelected}
+              >
+                <Download className="w-4 h-4 mr-1" /> 导出选中({selectedRows.size})
+              </Button>
+            )}
           </div>
         </div>
       </div>
