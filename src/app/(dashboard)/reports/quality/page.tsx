@@ -12,13 +12,6 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
 import { Badge } from '@/components/ui/badge';
 import {
   BarChart3,
@@ -52,38 +45,10 @@ export default function QualityReportPage() {
   const [data, setData] = useState<QualityReportItem[]>([]);
   const [summary, setSummary] = useState<Summary | null>(null);
   const [loading, setLoading] = useState(true);
-  const [models, setModels] = useState<string[]>([]);
 
   // 筛选条件
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
-  const [selectedModel, setSelectedModel] = useState('all');
-
-  // 获取配置数据
-  useEffect(() => {
-    const fetchConfig = async () => {
-      try {
-        const res = await fetch('/api/config');
-        const result = await res.json();
-        if (result.data) {
-          // 获取型号列表
-          const models = result.data.models || [];
-          const modelNames: string[] = [];
-          models.forEach((category: { options: { name: string }[] }) => {
-            if (category.options) {
-              category.options.forEach((opt: { name: string }) => {
-                modelNames.push(opt.name);
-              });
-            }
-          });
-          setModels(modelNames);
-        }
-      } catch (error) {
-        console.error('获取配置失败:', error);
-      }
-    };
-    fetchConfig();
-  }, []);
 
   // 获取报表数据
   const fetchData = async () => {
@@ -92,7 +57,6 @@ export default function QualityReportPage() {
       const params = new URLSearchParams();
       if (startDate) params.append('startDate', startDate);
       if (endDate) params.append('endDate', endDate);
-      if (selectedModel && selectedModel !== 'all') params.append('model', selectedModel);
 
       const res = await fetch(`/api/reports/quality?${params.toString()}`);
       const result = await res.json();
@@ -249,20 +213,6 @@ export default function QualityReportPage() {
                 className="w-40"
               />
             </div>
-            <div className="space-y-2">
-              <label className="text-sm font-medium text-gray-700">型号</label>
-              <Select value={selectedModel} onValueChange={setSelectedModel}>
-                <SelectTrigger className="w-48">
-                  <SelectValue placeholder="全部型号" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">全部型号</SelectItem>
-                  {models.map((m) => (
-                    <SelectItem key={m} value={m}>{m}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
             <Button onClick={fetchData} className="flex items-center gap-2">
               <Search className="h-4 w-4" />
               查询
@@ -272,7 +222,6 @@ export default function QualityReportPage() {
               onClick={() => {
                 setStartDate('');
                 setEndDate('');
-                setSelectedModel('all');
               }}
             >
               重置
