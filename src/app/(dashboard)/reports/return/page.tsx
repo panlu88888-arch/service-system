@@ -1,11 +1,17 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { BarChart3, Loader2 } from "lucide-react";
+import { BarChart3, Loader2, Download } from "lucide-react";
+import { domToPng } from "modern-screenshot";
+import jsPDF from "jspdf";
 
 export default function ReturnReportPage() {
+  // 退货原因分析导出ref
+  const analysisRef = useRef<HTMLDivElement>(null);
+  const [exportingPdf, setExportingPdf] = useState(false);
+
   // 退货原因分析状态
   const [analysisTimeType, setAnalysisTimeType] = useState("thisMonth");
   const [analysisStartDate, setAnalysisStartDate] = useState("");
@@ -98,6 +104,70 @@ export default function ReturnReportPage() {
     fetchReturnRate();
   }, [fetchAnalysis, fetchReturnRate]);
 
+  // 导出退货原因分析PDF
+  const exportAnalysisPdf = async () => {
+    if (!analysisRef.current) return;
+    
+    setExportingPdf(true);
+    try {
+      const dataUrl = await domToPng(analysisRef.current, {
+        scale: 2,
+        backgroundColor: "#ffffff",
+      });
+
+      const img = new window.Image();
+      img.src = dataUrl;
+      await new Promise((resolve) => {
+        img.onload = resolve;
+      });
+
+      const pdf = new jsPDF({
+        orientation: "portrait",
+        unit: "mm",
+        format: "a4",
+      });
+
+      const pageWidth = pdf.internal.pageSize.getWidth();
+      const pageHeight = pdf.internal.pageSize.getHeight();
+      const margin = 10;
+      const contentWidth = pageWidth - margin * 2;
+
+      // 标题
+      pdf.setFontSize(16);
+      pdf.text("退货原因分析报告", pageWidth / 2, 15, { align: "center" });
+      
+      // 时间范围
+      const range = getAnalysisDateRange(analysisTimeType);
+      pdf.setFontSize(10);
+      pdf.text(`时间范围: ${range.start} 至 ${range.end}`, margin, 25);
+
+      // 图片
+      const imgWidth = contentWidth;
+      const imgHeight = (img.height * imgWidth) / img.width;
+      
+      if (imgHeight <= pageHeight - 35) {
+        pdf.addImage(dataUrl, "PNG", margin, 30, imgWidth, imgHeight);
+      } else {
+        // 如果内容太长，缩小图片
+        const maxHeight = pageHeight - 35;
+        const scale = maxHeight / imgHeight;
+        const scaledWidth = imgWidth * scale;
+        const scaledHeight = imgHeight * scale;
+        const xOffset = (pageWidth - scaledWidth) / 2;
+        pdf.addImage(dataUrl, "PNG", xOffset, 30, scaledWidth, scaledHeight);
+      }
+
+      const today = new Date();
+      const dateStr = `${today.getFullYear()}${String(today.getMonth() + 1).padStart(2, "0")}${String(today.getDate()).padStart(2, "0")}`;
+      pdf.save(`退货原因分析_${dateStr}.pdf`);
+    } catch (error) {
+      console.error("导出PDF失败:", error);
+      alert("导出PDF失败，请重试");
+    } finally {
+      setExportingPdf(false);
+    }
+  };
+
   return (
     <div className="p-6">
       <h1 className="text-2xl font-bold text-gray-800 mb-6">退货报告</h1>
@@ -106,8 +176,29 @@ export default function ReturnReportPage() {
       <div className="flex gap-6">
         {/* 左侧：退货原因分析 */}
         <div className="flex-1 bg-white p-6 rounded-lg shadow-sm">
-          <div className="flex flex-wrap items-center gap-4 mb-4">
-            <h2 className="text-lg font-semibold text-gray-800">退货原因分析（双键盘/双键盘+音箱）</h2>
+          <div className="flex flex-wrap items-center justify-between gap-4 mb-4">
+            <div className="flex items-center gap-4">
+              <h2 className="text-lg font-semibold text-gray-800">退货原因分析（双键盘/双键盘+音箱）</h2>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={exportAnalysisPdf}
+                disabled={exportingPdf || !analysisData || analysisData.total === 0}
+                className="text-blue-600 border-blue-300 hover:bg-blue-50"
+              >
+                {exportingPdf ? (
+                  <>
+                    <Loader2 className="w-4 h-4 mr-1 animate-spin" />
+                    导出中...
+                  </>
+                ) : (
+                  <>
+                    <Download className="w-4 h-4 mr-1" />
+                    导出PDF
+                  </>
+                )}
+              </Button>
+            </div>
             <div className="flex items-center gap-4">
               <span className="text-sm text-gray-600">时间范围:</span>
               <div className="flex gap-2">
@@ -155,7 +246,7 @@ export default function ReturnReportPage() {
               <span className="ml-2 text-gray-500">加载中...</span>
             </div>
           ) : analysisData && analysisData.total > 0 ? (
-            <div className="space-y-3">
+            <div ref={analysisRef} className="space-y-3">
               <div className="text-sm text-gray-500 mb-4">
                 共 <span className="font-semibold text-blue-600">{analysisData.total}</span> 条退货记录，<span className="font-semibold">{analysisData.reasons.length}</span> 种退货原因
               </div>
