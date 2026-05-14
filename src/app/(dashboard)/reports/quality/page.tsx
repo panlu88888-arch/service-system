@@ -113,6 +113,15 @@ export default function QualityReportPage() {
   const handleExportPDF = async () => {
     if (!summary || data.length === 0) return;
     
+    // 型号中文到英文的映射
+    const modelMap: Record<string, string> = {
+      '双键盘': 'Dual Keyboard',
+      '二代音箱': 'Speaker Gen2',
+      '鼓棒': 'Drum Stick',
+      'M1白色': 'M1 White',
+      '麦克风': 'Microphone',
+    };
+    
     setExporting(true);
     try {
       // 动态导入 jspdf 和 jspdf-autotable
@@ -129,7 +138,7 @@ export default function QualityReportPage() {
       doc.setFontSize(10);
       doc.setTextColor(100);
       doc.text(`Period: ${startDate} ~ ${endDate}`, 105, 28, { align: 'center' });
-      doc.text(`Generated: ${new Date().toLocaleString('zh-CN')}`, 105, 34, { align: 'center' });
+      doc.text(`Generated: ${new Date().toLocaleString('en-US')}`, 105, 34, { align: 'center' });
       
       // 汇总数据
       doc.setFontSize(12);
@@ -145,7 +154,7 @@ export default function QualityReportPage() {
       // 数据表格
       const tableData = data.map((item, index) => [
         index + 1,
-        item.model,
+        modelMap[item.model] || item.model,
         item.salesQuantity.toLocaleString(),
         item.returnDefective.toLocaleString(),
         item.replaceDefective.toLocaleString(),
@@ -179,39 +188,30 @@ export default function QualityReportPage() {
         },
       });
       
-      // 不良原因统计
+      // 不良原因统计（只显示数量，不显示中文原因）
       const returnReasons = reasonStats.filter(r => r.type === '退货');
       const replaceReasons = reasonStats.filter(r => r.type === '换货');
       
       const finalY = (doc as any).lastAutoTable.finalY || 150;
-      
-      doc.setFontSize(12);
-      doc.setTextColor(0);
-      doc.text('Defective Reasons', 14, finalY + 15);
-      
-      doc.setFontSize(10);
-      if (returnReasons.length > 0) {
-        doc.setTextColor(234, 88, 12); // orange
-        doc.text('Return:', 14, finalY + 25);
-        doc.setTextColor(0);
-        doc.text(returnReasons.map(r => `${r.reason}(${r.count})`).join(', '), 35, finalY + 25);
-      }
-      
-      if (replaceReasons.length > 0) {
-        doc.setTextColor(147, 51, 234); // purple
-        doc.text('Replace:', 14, finalY + 35);
-        doc.setTextColor(0);
-        doc.text(replaceReasons.map(r => `${r.reason}(${r.count})`).join(', '), 38, finalY + 35);
-      }
       
       // 总计
       const returnTotal = returnReasons.reduce((sum, r) => sum + r.count, 0);
       const replaceTotal = replaceReasons.reduce((sum, r) => sum + r.count, 0);
       const totalDefective = returnTotal + replaceTotal;
       
+      doc.setFontSize(12);
+      doc.setTextColor(0);
+      doc.text('Defective Summary', 14, finalY + 15);
+      
       doc.setFontSize(10);
+      doc.setTextColor(234, 88, 12); // orange
+      doc.text(`Return Defective: ${returnTotal}`, 14, finalY + 25);
+      
+      doc.setTextColor(147, 51, 234); // purple
+      doc.text(`Replace Defective: ${replaceTotal}`, 14, finalY + 33);
+      
       doc.setTextColor(220, 38, 38); // red
-      doc.text(`Total: ${returnTotal} Return | ${replaceTotal} Replace | ${totalDefective} Total`, 14, finalY + 48);
+      doc.text(`Total Defective: ${totalDefective}`, 14, finalY + 41);
       
       // 下载PDF
       doc.save(`Quality_Report_${startDate}_${endDate}.pdf`);
