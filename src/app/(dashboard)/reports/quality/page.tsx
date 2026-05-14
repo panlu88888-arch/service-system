@@ -41,9 +41,16 @@ interface Summary {
   totalYieldRate: string;
 }
 
+interface ReasonStat {
+  reason: string;
+  count: number;
+  type: '退货' | '换货';
+}
+
 export default function QualityReportPage() {
   const [data, setData] = useState<QualityReportItem[]>([]);
   const [summary, setSummary] = useState<Summary | null>(null);
+  const [reasonStats, setReasonStats] = useState<ReasonStat[]>([]);
   const [loading, setLoading] = useState(true);
 
   // 获取当月第一天
@@ -80,6 +87,7 @@ export default function QualityReportPage() {
         }));
         setData(processedData);
         setSummary(result.summary);
+        setReasonStats(result.reasonStats || []);
       } else {
         console.error('获取数据失败:', result.error);
       }
@@ -310,6 +318,87 @@ export default function QualityReportPage() {
                 )}
               </TableBody>
             </Table>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* 不良原因合计 */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <AlertTriangle className="h-5 w-5" />
+            不良原因合计
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          {loading ? (
+            <div className="text-center py-8 text-gray-500">加载中...</div>
+          ) : reasonStats.length === 0 ? (
+            <div className="text-center py-8 text-gray-500">暂无不良原因数据</div>
+          ) : (
+            <div className="space-y-4">
+              {/* 退货不良原因 */}
+              {reasonStats.filter(r => r.type === '退货').length > 0 && (
+                <div>
+                  <h4 className="font-medium text-orange-600 mb-2 flex items-center gap-2">
+                    <RotateCcw className="h-4 w-4" />
+                    退货不良原因
+                  </h4>
+                  <div className="flex flex-wrap gap-2">
+                    {reasonStats.filter(r => r.type === '退货').map((item, index) => (
+                      <div
+                        key={`return-${index}`}
+                        className="flex items-center gap-2 bg-orange-50 text-orange-700 px-3 py-1.5 rounded-lg text-sm"
+                      >
+                        <span>{item.reason}</span>
+                        <span className="bg-orange-200 text-orange-800 px-2 py-0.5 rounded-full text-xs font-medium">
+                          {item.count}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* 换货不良原因 */}
+              {reasonStats.filter(r => r.type === '换货').length > 0 && (
+                <div>
+                  <h4 className="font-medium text-purple-600 mb-2 flex items-center gap-2">
+                    <RefreshCw className="h-4 w-4" />
+                    换货不良原因
+                  </h4>
+                  <div className="flex flex-wrap gap-2">
+                    {reasonStats.filter(r => r.type === '换货').map((item, index) => (
+                      <div
+                        key={`replace-${index}`}
+                        className="flex items-center gap-2 bg-purple-50 text-purple-700 px-3 py-1.5 rounded-lg text-sm"
+                      >
+                        <span>{item.reason}</span>
+                        <span className="bg-purple-200 text-purple-800 px-2 py-0.5 rounded-full text-xs font-medium">
+                          {item.count}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* 总计 */}
+              <div className="pt-4 border-t flex items-center gap-4">
+                <div className="text-sm text-gray-600">
+                  <span className="font-medium text-orange-600">{reasonStats.filter(r => r.type === '退货').reduce((sum, r) => sum + r.count, 0)}</span>
+                  <span className="ml-1">退货不良</span>
+                </div>
+                <div className="text-sm text-gray-600">
+                  <span className="font-medium text-purple-600">{reasonStats.filter(r => r.type === '换货').reduce((sum, r) => sum + r.count, 0)}</span>
+                  <span className="ml-1">换货不良</span>
+                </div>
+                <div className="text-sm text-gray-600">
+                  <span className="font-medium text-red-600">{reasonStats.reduce((sum, r) => sum + r.count, 0)}</span>
+                  <span className="ml-1">不良总计</span>
+                </div>
+              </div>
+            </div>
           )}
         </CardContent>
       </Card>

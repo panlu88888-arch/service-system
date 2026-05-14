@@ -264,9 +264,13 @@ export async function GET(request: NextRequest) {
       summary.totalYieldRate = ((summary.totalSales - totalDefective) / summary.totalSales * 100).toFixed(2) + '%';
     }
 
+    // 计算不良原因统计
+    const reasonStats = calculateReasonStats(returnResult.data, replaceResult.data);
+
     return NextResponse.json({
       data: results,
-      summary
+      summary,
+      reasonStats
     });
 
   } catch (error) {
@@ -324,4 +328,71 @@ async function fetchReplaceDefective(supabase: any, startDate: string, endDate: 
   }
 
   return await query;
+}
+
+// 统计不良原因
+interface ReasonStat {
+  reason: string;
+  count: number;
+  type: '退货' | '换货';
+}
+
+function calculateReasonStats(
+  returnData: any[],
+  replaceData: any[]
+): ReasonStat[] {
+  const reasonMap = new Map<string, { reason: string; count: number; type: string }>();
+
+  // 统计退货不良原因
+  for (const item of returnData || []) {
+    const reason = item.return_reason || '';
+    if (!reason) continue;
+    
+    // 只有符合格式的原因才统计
+    const baseModel = mapReturnReasonToBaseModel(reason);
+    if (baseModel) {
+      const key = `退货-${reason}`;
+      const existing = reasonMap.get(key);
+      if (existing) {
+        existing.count += 1;
+      } else {
+        reasonMap.set(key, { reason, count: 1, type: '退货' });
+      }
+    }
+  }
+
+  // 统计换货不良原因
+  for (const item of replaceData || []) {
+    const reason = item.replace_reason || '';
+    if (!reason) continue;
+    
+    // 只有符合格式的原因才统计
+    const baseModel = mapReturnReasonToBaseModel(reason);
+    if (baseModel) {
+      const key = `换货-${reason}`;
+      const existing = reasonMap.get(key);
+      if (existing) {
+        existing.count += 1;
+      } else {
+        reasonMap.set(key, { reason, count: 1, type: '换货' });
+      }
+    }
+  }
+
+  // 转换为数组并按数量排序
+  const results = Array.from(reasonMap.values()).map(item => ({
+    reason: item.reason,
+    count: item.count,
+    type: item.type as '退货' | '换货'
+  }));
+
+  // 先按类型排序（退货在前），再按数量降序
+  results.sort((a, b) => {
+    if (a.type !== b.type) {
+      return a.type === '退货' ? -1 : 1;
+    }
+    return b.count - a.count;
+  });
+
+  return results;
 }
