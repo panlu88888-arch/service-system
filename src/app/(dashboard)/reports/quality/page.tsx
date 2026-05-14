@@ -80,12 +80,13 @@ export default function QualityReportPage() {
       const res = await fetch(`/api/reports/quality?${params.toString()}`);
       const result = await res.json();
 
-      if (result.success) {
+      // API返回格式：{ data: [...], summary: {...}, reasonStats: [...] }
+      if (result.data) {
         setData(result.data || []);
         setSummary(result.summary);
         setReasonStats(result.reasonStats || []);
       } else {
-        console.error('获取数据失败:', result.error);
+        console.error('获取数据失败:', result.error || '未知错误');
       }
     } catch (error) {
       console.error('获取数据失败:', error);
