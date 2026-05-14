@@ -125,7 +125,7 @@ export default function QualityReportPage() {
     setExporting(true);
     try {
       // 动态导入 jspdf 和 jspdf-autotable
-      const jsPDF = (await import('jspdf')).default;
+      const { jsPDF } = await import('jspdf');
       await import('jspdf-autotable');
       
       const doc = new jsPDF();
@@ -218,7 +218,9 @@ export default function QualityReportPage() {
       
     } catch (error) {
       console.error('Export PDF failed:', error);
-      alert('PDF export failed, please try again');
+      const errorMsg = error instanceof Error ? error.message : 'Unknown error';
+      console.error('Error details:', errorMsg);
+      alert(`PDF导出失败: ${errorMsg}`);
     } finally {
       setExporting(false);
     }
