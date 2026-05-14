@@ -25,12 +25,8 @@ import {
   FileSpreadsheet,
 } from 'lucide-react';
 import * as XLSX from 'xlsx';
-import pdfMake from 'pdfmake/build/pdfmake';
-import pdfFonts from 'pdfmake/build/vfs_fonts';
-
-// 注册字体 - pdfMake types are incomplete
-const vfs = (pdfFonts as unknown as { pdfMake?: { vfs: unknown }; [key: string]: unknown }).pdfMake?.vfs || pdfFonts;
-(pdfMake as unknown as { vfs: unknown }).vfs = vfs;
+import jsPDF from 'jspdf';
+import html2canvas from 'html2canvas';
 
 interface QualityReportItem {
   model: string;
@@ -114,180 +110,172 @@ export default function QualityReportPage() {
   const handleExportPDF = async () => {
     setExporting(true);
     try {
-      // 构建表格数据
-      const tableBody: any[][] = [
-        [
-          { text: '序号', style: 'tableHeader' },
-          { text: '型号', style: 'tableHeader' },
-          { text: '销售数量', style: 'tableHeader' },
-          { text: '退货-不良数量', style: 'tableHeader' },
-          { text: '换货-不良数量', style: 'tableHeader' },
-          { text: '良品率', style: 'tableHeader' },
-        ]
-      ];
-
-      // 添加数据行
-      data.forEach((item, index) => {
-        tableBody.push([
-          { text: String(index + 1), alignment: 'center' },
-          { text: item.model },
-          { text: item.salesQuantity.toLocaleString(), alignment: 'right' },
-          { text: item.returnDefective.toLocaleString(), alignment: 'right' },
-          { text: item.replaceDefective.toLocaleString(), alignment: 'right' },
-          { text: item.yieldRate, alignment: 'right' },
-        ]);
-      });
-
-      // 添加汇总行
-      if (summary) {
-        tableBody.push([
-          { text: '-', alignment: 'center', bold: true },
-          { text: '合计', bold: true },
-          { text: summary.totalSales.toLocaleString(), alignment: 'right', bold: true },
-          { text: summary.totalReturnDefective.toLocaleString(), alignment: 'right', bold: true },
-          { text: summary.totalReplaceDefective.toLocaleString(), alignment: 'right', bold: true },
-          { text: summary.totalYieldRate, alignment: 'right', bold: true },
-        ]);
-      }
-
-      // 构建不良原因表格
+      // 创建一个隐藏的容器用于PDF内容
+      const container = document.createElement('div');
+      container.style.cssText = `
+        position: absolute;
+        left: -9999px;
+        top: 0;
+        width: 800px;
+        background: white;
+        padding: 40px;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      `;
+      
+      // 退货不良原因
       const returnReasons = reasonStats.filter(r => r.type === '退货');
       const replaceReasons = reasonStats.filter(r => r.type === '换货');
-
-      const reasonBody: any[][] = [
-        [
-          { text: '类型', style: 'tableHeader' },
-          { text: '原因', style: 'tableHeader' },
-          { text: '数量', style: 'tableHeader' },
-        ]
-      ];
-
-      returnReasons.forEach(r => {
-        reasonBody.push([
-          { text: '退货', alignment: 'center' },
-          { text: r.reason },
-          { text: String(r.count), alignment: 'right' },
-        ]);
+      
+      // 生成HTML内容
+      container.innerHTML = `
+        <div style="text-align: center; margin-bottom: 30px; border-bottom: 2px solid #333; padding-bottom: 20px;">
+          <h1 style="font-size: 28px; margin: 0 0 10px 0; color: #333;">质量报告</h1>
+          <p style="font-size: 14px; color: #666; margin: 5px 0;">统计时间：${startDate} ~ ${endDate}</p>
+          <p style="font-size: 12px; color: #999; margin: 5px 0;">生成时间：${new Date().toLocaleString('zh-CN')}</p>
+        </div>
+        
+        <div style="margin-bottom: 30px;">
+          <h2 style="font-size: 16px; color: #333; margin-bottom: 15px; border-left: 4px solid #428bca; padding-left: 10px;">汇总数据</h2>
+          <div style="display: flex; gap: 20px;">
+            <div style="flex: 1; text-align: center; padding: 15px; background: #f0f7ff; border-radius: 8px;">
+              <div style="font-size: 12px; color: #666;">总销售数量</div>
+              <div style="font-size: 24px; font-weight: bold; color: #428bca;">${summary?.totalSales.toLocaleString() || 0}</div>
+            </div>
+            <div style="flex: 1; text-align: center; padding: 15px; background: #fff7f0; border-radius: 8px;">
+              <div style="font-size: 12px; color: #666;">退货-不良数量</div>
+              <div style="font-size: 24px; font-weight: bold; color: #e67e22;">${summary?.totalReturnDefective.toLocaleString() || 0}</div>
+            </div>
+            <div style="flex: 1; text-align: center; padding: 15px; background: #f5f0ff; border-radius: 8px;">
+              <div style="font-size: 12px; color: #666;">换货-不良数量</div>
+              <div style="font-size: 24px; font-weight: bold; color: #9b59b6;">${summary?.totalReplaceDefective.toLocaleString() || 0}</div>
+            </div>
+            <div style="flex: 1; text-align: center; padding: 15px; background: #f0fff0; border-radius: 8px;">
+              <div style="font-size: 12px; color: #666;">总良品率</div>
+              <div style="font-size: 24px; font-weight: bold; color: #27ae60;">${summary?.totalYieldRate || '0%'}</div>
+            </div>
+          </div>
+        </div>
+        
+        <div style="margin-bottom: 30px;">
+          <h2 style="font-size: 16px; color: #333; margin-bottom: 15px; border-left: 4px solid #428bca; padding-left: 10px;">质量数据明细</h2>
+          <table style="width: 100%; border-collapse: collapse; font-size: 12px;">
+            <thead>
+              <tr style="background: #428bca; color: white;">
+                <th style="padding: 10px; text-align: center; border: 1px solid #ddd;">序号</th>
+                <th style="padding: 10px; text-align: left; border: 1px solid #ddd;">型号</th>
+                <th style="padding: 10px; text-align: right; border: 1px solid #ddd;">销售数量</th>
+                <th style="padding: 10px; text-align: right; border: 1px solid #ddd;">退货-不良数量</th>
+                <th style="padding: 10px; text-align: right; border: 1px solid #ddd;">换货-不良数量</th>
+                <th style="padding: 10px; text-align: right; border: 1px solid #ddd;">良品率</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${data.map((item, index) => `
+                <tr style="background: ${index % 2 === 0 ? '#fff' : '#f9f9f9'};">
+                  <td style="padding: 8px; text-align: center; border: 1px solid #ddd;">${index + 1}</td>
+                  <td style="padding: 8px; text-align: left; border: 1px solid #ddd;">${item.model}</td>
+                  <td style="padding: 8px; text-align: right; border: 1px solid #ddd; font-weight: bold;">${item.salesQuantity.toLocaleString()}</td>
+                  <td style="padding: 8px; text-align: right; border: 1px solid #ddd; color: #e67e22; font-weight: bold;">${item.returnDefective.toLocaleString()}</td>
+                  <td style="padding: 8px; text-align: right; border: 1px solid #ddd; color: #9b59b6; font-weight: bold;">${item.replaceDefective.toLocaleString()}</td>
+                  <td style="padding: 8px; text-align: right; border: 1px solid #ddd;">
+                    <span style="display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 11px;
+                      background: ${item.yieldRateNum >= 0.95 ? '#d4edda' : item.yieldRateNum >= 0.90 ? '#fff3cd' : '#f8d7da'};
+                      color: ${item.yieldRateNum >= 0.95 ? '#155724' : item.yieldRateNum >= 0.90 ? '#856404' : '#721c24'};">
+                      ${item.yieldRate}
+                    </span>
+                  </td>
+                </tr>
+              `).join('')}
+              ${summary ? `
+                <tr style="background: #f0f0f0; font-weight: bold;">
+                  <td style="padding: 8px; text-align: center; border: 1px solid #ddd;">-</td>
+                  <td style="padding: 8px; text-align: left; border: 1px solid #ddd;">合计</td>
+                  <td style="padding: 8px; text-align: right; border: 1px solid #ddd;">${summary.totalSales.toLocaleString()}</td>
+                  <td style="padding: 8px; text-align: right; border: 1px solid #ddd; color: #e67e22;">${summary.totalReturnDefective.toLocaleString()}</td>
+                  <td style="padding: 8px; text-align: right; border: 1px solid #ddd; color: #9b59b6;">${summary.totalReplaceDefective.toLocaleString()}</td>
+                  <td style="padding: 8px; text-align: right; border: 1px solid #ddd;">
+                    <span style="display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 11px; background: #cce5ff; color: #004085;">${summary.totalYieldRate}</span>
+                  </td>
+                </tr>
+              ` : ''}
+            </tbody>
+          </table>
+        </div>
+        
+        ${reasonStats.length > 0 ? `
+          <div style="margin-bottom: 20px;">
+            <h2 style="font-size: 16px; color: #333; margin-bottom: 15px; border-left: 4px solid #e74c3c; padding-left: 10px;">不良原因合计</h2>
+            ${returnReasons.length > 0 ? `
+              <div style="margin-bottom: 15px;">
+                <h3 style="font-size: 14px; color: #e67e22; margin-bottom: 8px;">退货不良原因</h3>
+                <div style="display: flex; flex-wrap: wrap; gap: 8px;">
+                  ${returnReasons.map(r => `
+                    <span style="display: inline-flex; align-items: center; padding: 4px 12px; background: #fff7f0; border-radius: 4px; font-size: 12px;">
+                      <span style="color: #333;">${r.reason}</span>
+                      <span style="margin-left: 8px; padding: 2px 6px; background: #fdebd0; border-radius: 10px; font-weight: bold; color: #e67e22;">${r.count}</span>
+                    </span>
+                  `).join('')}
+                </div>
+              </div>
+            ` : ''}
+            ${replaceReasons.length > 0 ? `
+              <div style="margin-bottom: 15px;">
+                <h3 style="font-size: 14px; color: #9b59b6; margin-bottom: 8px;">换货不良原因</h3>
+                <div style="display: flex; flex-wrap: wrap; gap: 8px;">
+                  ${replaceReasons.map(r => `
+                    <span style="display: inline-flex; align-items: center; padding: 4px 12px; background: #f5f0ff; border-radius: 4px; font-size: 12px;">
+                      <span style="color: #333;">${r.reason}</span>
+                      <span style="margin-left: 8px; padding: 2px 6px; background: #e8daef; border-radius: 10px; font-weight: bold; color: #9b59b6;">${r.count}</span>
+                    </span>
+                  `).join('')}
+                </div>
+              </div>
+            ` : ''}
+            <div style="padding-top: 15px; border-top: 1px solid #ddd; font-size: 12px; color: #666;">
+              <span style="font-weight: bold; color: #e67e22;">${returnReasons.reduce((sum, r) => sum + r.count, 0)}</span> 退货不良
+              <span style="margin-left: 20px; font-weight: bold; color: #9b59b6;">${replaceReasons.reduce((sum, r) => sum + r.count, 0)}</span> 换货不良
+              <span style="margin-left: 20px; font-weight: bold; color: #e74c3c;">${reasonStats.reduce((sum, r) => sum + r.count, 0)}</span> 不良总计
+            </div>
+          </div>
+        ` : ''}
+      `;
+      
+      document.body.appendChild(container);
+      
+      // 使用html2canvas截图
+      const canvas = await html2canvas(container, {
+        scale: 2,
+        useCORS: true,
+        logging: false,
+        backgroundColor: '#ffffff',
       });
-
-      replaceReasons.forEach(r => {
-        reasonBody.push([
-          { text: '换货', alignment: 'center' },
-          { text: r.reason },
-          { text: String(r.count), alignment: 'right' },
-        ]);
-      });
-
-      // 文档定义
-      const docDefinition: any = {
-        pageOrientation: 'portrait',
-        pageSize: 'A4',
-        content: [
-          // 标题
-          {
-            text: '质量报告',
-            style: 'header',
-            alignment: 'center',
-          },
-          // 时间范围
-          {
-            text: `统计时间：${startDate} ~ ${endDate}`,
-            style: 'subheader',
-            alignment: 'center',
-            margin: [0, 5, 0, 5],
-          },
-          {
-            text: `生成时间：${new Date().toLocaleString('zh-CN')}`,
-            style: 'subheader',
-            alignment: 'center',
-            margin: [0, 0, 0, 15],
-          },
-          // 汇总数据
-          {
-            text: '汇总数据',
-            style: 'sectionTitle',
-          },
-          {
-            columns: summary ? [
-              { text: `总销售数量：${summary.totalSales.toLocaleString()}`, width: '*' },
-              { text: `退货-不良数量：${summary.totalReturnDefective.toLocaleString()}`, width: '*' },
-              { text: `换货-不良数量：${summary.totalReplaceDefective.toLocaleString()}`, width: '*' },
-              { text: `总良品率：${summary.totalYieldRate}`, width: '*' },
-            ] : [],
-            margin: [0, 5, 0, 15],
-          },
-          // 质量数据表格
-          {
-            text: '质量数据明细',
-            style: 'sectionTitle',
-          },
-          {
-            table: {
-              headerRows: 1,
-              widths: [30, '*', 60, 70, 70, 50],
-              body: tableBody,
-            },
-            layout: 'lightHorizontalLines',
-            margin: [0, 5, 0, 20],
-          },
-          // 不良原因统计
-          ...(reasonBody.length > 1 ? [
-            {
-              text: '不良原因合计',
-              style: 'sectionTitle',
-            },
-            {
-              table: {
-                headerRows: 1,
-                widths: [50, '*', 50],
-                body: reasonBody,
-              },
-              layout: 'lightHorizontalLines',
-              margin: [0, 5, 0, 10],
-            },
-            // 不良总计
-            {
-              text: [
-                { text: '退货不良：', bold: true },
-                { text: `${returnReasons.reduce((sum, r) => sum + r.count, 0)}  ` },
-                { text: '换货不良：', bold: true },
-                { text: `${replaceReasons.reduce((sum, r) => sum + r.count, 0)}  ` },
-                { text: '不良总计：', bold: true },
-                { text: `${reasonStats.reduce((sum, r) => sum + r.count, 0)}` },
-              ],
-              margin: [0, 10, 0, 0],
-            },
-          ] : []),
-        ],
-        styles: {
-          header: {
-            fontSize: 18,
-            bold: true,
-            margin: [0, 0, 0, 10],
-          },
-          subheader: {
-            fontSize: 10,
-            color: '#666666',
-          },
-          sectionTitle: {
-            fontSize: 12,
-            bold: true,
-            margin: [0, 10, 0, 5],
-          },
-          tableHeader: {
-            bold: true,
-            fillColor: '#428bca',
-            color: 'white',
-            alignment: 'center',
-          },
-        },
-        defaultStyle: {
-          fontSize: 9,
-        },
-      };
-
-      // 生成并下载PDF
-      pdfMake.createPdf(docDefinition).download(`质量报告_${new Date().toISOString().split('T')[0]}.pdf`);
+      
+      // 移除临时容器
+      document.body.removeChild(container);
+      
+      // 创建PDF
+      const imgWidth = 210; // A4宽度 mm
+      const pageHeight = 297; // A4高度 mm
+      const imgHeight = (canvas.height * imgWidth) / canvas.width;
+      
+      const pdf = new jsPDF('p', 'mm', 'a4');
+      
+      let heightLeft = imgHeight;
+      let position = 0;
+      const imgData = canvas.toDataURL('image/png');
+      
+      pdf.addImage(imgData, 'PNG', 0, position, imgWidth, imgHeight);
+      heightLeft -= pageHeight;
+      
+      while (heightLeft > 0) {
+        position = heightLeft - imgHeight;
+        pdf.addPage();
+        pdf.addImage(imgData, 'PNG', 0, position, imgWidth, imgHeight);
+        heightLeft -= pageHeight;
+      }
+      
+      const fileName = `质量报告_${new Date().toISOString().split('T')[0]}.pdf`;
+      pdf.save(fileName);
     } catch (error) {
       console.error('导出PDF失败:', error);
       alert('导出PDF失败，请重试');
@@ -306,7 +294,6 @@ export default function QualityReportPage() {
       '良品率': item.yieldRate
     }));
 
-    // 添加汇总行
     if (summary) {
       exportData.push({
         '型号': '合计',
@@ -321,7 +308,6 @@ export default function QualityReportPage() {
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, '质量报告');
 
-    // 设置列宽
     ws['!cols'] = [
       { wch: 20 },
       { wch: 12 },
