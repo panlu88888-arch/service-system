@@ -81,7 +81,7 @@ export default function QualityReportPage() {
     setExporting(true);
     try {
       // 动态导入库
-      const html2canvas = (await import('html2canvas')).default;
+      const { domToPng } = await import('modern-screenshot');
       const { jsPDF } = await import('jspdf');
       
       // 创建一个临时的DOM元素用于截图，使用纯内联样式
@@ -321,11 +321,9 @@ export default function QualityReportPage() {
       // 添加到body
       document.body.appendChild(tempDiv);
       
-      // 使用html2canvas截图
-      const canvas = await html2canvas(tempDiv, {
+      // 使用modern-screenshot截图
+      const dataUrl = await domToPng(tempDiv, {
         scale: 2,
-        useCORS: true,
-        logging: false,
         backgroundColor: '#ffffff',
       });
       
@@ -333,12 +331,17 @@ export default function QualityReportPage() {
       document.body.removeChild(tempDiv);
       
       // 创建PDF
-      const imgData = canvas.toDataURL('image/png');
+      const img = new Image();
+      img.src = dataUrl;
+      await new Promise((resolve) => {
+        img.onload = resolve;
+      });
+      
       const imgWidth = 210; // A4宽度(mm)
-      const imgHeight = (canvas.height * imgWidth) / canvas.width;
+      const imgHeight = (img.height * imgWidth) / img.width;
       
       const doc = new jsPDF('p', 'mm', 'a4');
-      doc.addImage(imgData, 'PNG', 0, 0, imgWidth, imgHeight);
+      doc.addImage(dataUrl, 'PNG', 0, 0, imgWidth, imgHeight);
       
       // 下载PDF
       doc.save(`质量报告_${startDate}_${endDate}.pdf`);
