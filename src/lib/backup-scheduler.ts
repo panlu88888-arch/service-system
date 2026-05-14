@@ -17,6 +17,7 @@ let currentConfig: BackupConfig = {
   backupTime: "03:00",
   retentionDays: 7,
 };
+let isBackupRunning = false; // 备份执行锁，防止并发执行
 
 // 将时间字符串转换为 cron 表达式
 function timeToCron(time: string): string {
@@ -107,6 +108,13 @@ export function stopScheduledBackup(): void {
 
 // 执行备份 - 调用主备份API的逻辑
 async function executeBackup(): Promise<void> {
+  // 检查是否正在执行备份
+  if (isBackupRunning) {
+    console.log("[Auto Backup] 备份正在执行中，跳过本次请求");
+    return;
+  }
+  
+  isBackupRunning = true;
   const backupTime = new Date();
   console.log(`[Auto Backup] 开始备份... 时间: ${backupTime.toISOString()}`);
 
@@ -144,6 +152,8 @@ async function executeBackup(): Promise<void> {
 
   } catch (error) {
     console.error("[Auto Backup] 备份失败:", error);
+  } finally {
+    isBackupRunning = false;
   }
 }
 
@@ -241,6 +251,12 @@ export async function initBackupScheduler(): Promise<void> {
 // 检查并执行自动备份（用于 serverless 环境）
 // 如果当前时间已经过了预定的备份时间，并且今天还没有执行备份，就触发备份
 export async function checkAndExecuteBackup(): Promise<void> {
+  // 如果备份正在执行，直接返回
+  if (isBackupRunning) {
+    console.log("[Auto Backup] 备份正在执行中，跳过检查");
+    return;
+  }
+  
   try {
     const supabase = getSupabaseClient();
     
@@ -264,14 +280,24 @@ export async function checkAndExecuteBackup(): Promise<void> {
     }
     
     // 2. 检查今天是否已经执行过自动备份
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
+    // 使用北京时间判断"今天"
+    const now = new Date();
+    const beijingOffsetMs = 8 * 60 * 60 * 1000;
+    const beijingNow = new Date(now.getTime() + beijingOffsetMs);
+    const beijingTodayStart = new Date(
+      Date.UTC(
+        beijingNow.getUTCFullYear(),
+        beijingNow.getUTCMonth(),
+        beijingNow.getUTCDate(),
+        0, 0, 0, 0
+      ) - beijingOffsetMs
+    );
     
     const { data: todayBackup } = await supabase
       .from("backup_history")
       .select("id")
       .eq("backup_type", "scheduled")
-      .gte("created_at", today.toISOString())
+      .gte("created_at", beijingTodayStart.toISOString())
       .limit(1);
     
     if (todayBackup && todayBackup.length > 0) {
@@ -279,15 +305,30 @@ export async function checkAndExecuteBackup(): Promise<void> {
       return;
     }
     
-    // 3. 检查当前时间是否已经过了预定的备份时间
-    const [hour, minute] = config.backupTime.split(":").map(Number);
-    const now = new Date();
-    const scheduledTimeToday = new Date();
-    scheduledTimeToday.setHours(hour, minute, 0, 0);
+    // 3. 检查最近5分钟内是否有备份（防止并发请求）
+    const fiveMinutesAgo = new Date(now.getTime() - 5 * 60 * 1000);
+    const { data: recentBackup } = await supabase
+      .from("backup_history")
+      .select("id")
+      .eq("backup_type", "scheduled")
+      .gte("created_at", fiveMinutesAgo.toISOString())
+      .limit(1);
     
-    // 如果当前时间已经过了预定的备份时间
-    if (now >= scheduledTimeToday) {
-      console.log(`[Auto Backup] 检测到需要执行备份，预定时间: ${config.backupTime}，当前时间: ${now.toTimeString().slice(0, 5)}`);
+    if (recentBackup && recentBackup.length > 0) {
+      console.log("[Auto Backup] 最近5分钟内已执行过自动备份");
+      return;
+    }
+    
+    // 4. 检查当前时间是否已经过了预定的备份时间（使用北京时间）
+    const [hour, minute] = config.backupTime.split(":").map(Number);
+    const beijingHour = beijingNow.getUTCHours();
+    const beijingMinute = beijingNow.getUTCMinutes();
+    const currentBeijingMinutes = beijingHour * 60 + beijingMinute;
+    const scheduledMinutes = hour * 60 + minute;
+    
+    // 如果当前北京时间已经过了预定的备份时间
+    if (currentBeijingMinutes >= scheduledMinutes) {
+      console.log(`[Auto Backup] 检测到需要执行备份，预定时间: ${config.backupTime}，当前北京时间: ${String(beijingHour).padStart(2, '0')}:${String(beijingMinute).padStart(2, '0')}`);
       await executeBackup();
     }
   } catch (error) {
