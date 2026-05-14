@@ -517,9 +517,18 @@ export default function CashbackPage() {
   const totalPages = Math.ceil(total / pageSize);
 
   return (
-    <div className="container mx-auto py-6">
+    <div className="bg-gray-50 min-h-full">
+      {/* Header */}
+      <div className="bg-blue-600 text-white px-5 py-3">
+        <div className="flex items-center gap-2">
+          <span className="text-lg">💰</span>
+          <h1 className="text-lg font-medium">返现订单</h1>
+        </div>
+      </div>
+
+      {/* Content */}
+      <div className="p-4">
       <div className="flex justify-between items-center mb-4">
-        <h1 className="text-2xl font-bold">返现订单</h1>
         <div className="flex gap-2">
           {selectedIds.length > 0 && (
             <>
@@ -751,6 +760,7 @@ export default function CashbackPage() {
           </Button>
         </div>
       )}
+      </div>
 
       {/* Add/Edit Dialog */}
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
