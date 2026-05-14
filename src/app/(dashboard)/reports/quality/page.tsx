@@ -26,7 +26,7 @@ import {
 } from 'lucide-react';
 import * as XLSX from 'xlsx';
 import jsPDF from 'jspdf';
-import html2canvas from 'html2canvas';
+import { domToPng } from 'modern-screenshot';
 
 interface QualityReportItem {
   model: string;
@@ -242,11 +242,9 @@ export default function QualityReportPage() {
       
       document.body.appendChild(container);
       
-      // 使用html2canvas截图
-      const canvas = await html2canvas(container, {
+      // 使用modern-screenshot截图
+      const dataUrl = await domToPng(container, {
         scale: 2,
-        useCORS: true,
-        logging: false,
         backgroundColor: '#ffffff',
       });
       
@@ -256,21 +254,28 @@ export default function QualityReportPage() {
       // 创建PDF
       const imgWidth = 210; // A4宽度 mm
       const pageHeight = 297; // A4高度 mm
-      const imgHeight = (canvas.height * imgWidth) / canvas.width;
+      
+      // 加载图片获取尺寸
+      const img = new Image();
+      img.src = dataUrl;
+      await new Promise((resolve) => {
+        img.onload = resolve;
+      });
+      
+      const imgHeight = (img.height * imgWidth) / img.width;
       
       const pdf = new jsPDF('p', 'mm', 'a4');
       
       let heightLeft = imgHeight;
       let position = 0;
-      const imgData = canvas.toDataURL('image/png');
       
-      pdf.addImage(imgData, 'PNG', 0, position, imgWidth, imgHeight);
+      pdf.addImage(dataUrl, 'PNG', 0, position, imgWidth, imgHeight);
       heightLeft -= pageHeight;
       
       while (heightLeft > 0) {
         position = heightLeft - imgHeight;
         pdf.addPage();
-        pdf.addImage(imgData, 'PNG', 0, position, imgWidth, imgHeight);
+        pdf.addImage(dataUrl, 'PNG', 0, position, imgWidth, imgHeight);
         heightLeft -= pageHeight;
       }
       
