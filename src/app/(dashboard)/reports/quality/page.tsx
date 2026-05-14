@@ -136,22 +136,22 @@ export default function QualityReportPage() {
         
         <div style="margin-bottom: 30px;">
           <h2 style="font-size: 16px; color: #333; margin-bottom: 15px; border-left: 4px solid #428bca; padding-left: 10px;">汇总数据</h2>
-          <div style="display: flex; gap: 20px;">
-            <div style="flex: 1; text-align: center; padding: 15px; background: #f0f7ff; border-radius: 8px;">
-              <div style="font-size: 12px; color: #666;">总销售数量</div>
-              <div style="font-size: 24px; font-weight: bold; color: #428bca;">${summary?.totalSales.toLocaleString() || 0}</div>
+          <div style="display: flex; gap: 15px; flex-wrap: nowrap;">
+            <div style="flex: 1; text-align: center; padding: 12px 8px; background: #f0f7ff; border-radius: 8px;">
+              <div style="font-size: 11px; color: #666;">总销售数量</div>
+              <div style="font-size: 20px; font-weight: bold; color: #428bca;">${summary?.totalSales.toLocaleString() || 0}</div>
             </div>
-            <div style="flex: 1; text-align: center; padding: 15px; background: #fff7f0; border-radius: 8px;">
-              <div style="font-size: 12px; color: #666;">退货-不良数量</div>
-              <div style="font-size: 24px; font-weight: bold; color: #e67e22;">${summary?.totalReturnDefective.toLocaleString() || 0}</div>
+            <div style="flex: 1; text-align: center; padding: 12px 8px; background: #fff7f0; border-radius: 8px;">
+              <div style="font-size: 11px; color: #666;">退货-不良</div>
+              <div style="font-size: 20px; font-weight: bold; color: #e67e22;">${summary?.totalReturnDefective.toLocaleString() || 0}</div>
             </div>
-            <div style="flex: 1; text-align: center; padding: 15px; background: #f5f0ff; border-radius: 8px;">
-              <div style="font-size: 12px; color: #666;">换货-不良数量</div>
-              <div style="font-size: 24px; font-weight: bold; color: #9b59b6;">${summary?.totalReplaceDefective.toLocaleString() || 0}</div>
+            <div style="flex: 1; text-align: center; padding: 12px 8px; background: #f5f0ff; border-radius: 8px;">
+              <div style="font-size: 11px; color: #666;">换货-不良</div>
+              <div style="font-size: 20px; font-weight: bold; color: #9b59b6;">${summary?.totalReplaceDefective.toLocaleString() || 0}</div>
             </div>
-            <div style="flex: 1; text-align: center; padding: 15px; background: #f0fff0; border-radius: 8px;">
-              <div style="font-size: 12px; color: #666;">总良品率</div>
-              <div style="font-size: 24px; font-weight: bold; color: #27ae60;">${summary?.totalYieldRate || '0%'}</div>
+            <div style="flex: 1; text-align: center; padding: 12px 8px; background: #f0fff0; border-radius: 8px;">
+              <div style="font-size: 11px; color: #666;">总良品率</div>
+              <div style="font-size: 20px; font-weight: bold; color: #27ae60;">${summary?.totalYieldRate || '0%'}</div>
             </div>
           </div>
         </div>
