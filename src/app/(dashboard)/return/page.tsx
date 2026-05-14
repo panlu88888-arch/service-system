@@ -1083,7 +1083,7 @@ export default function ReturnPage() {
                         </td>
                         {visibleColumns.has("refundDate") && <td className="px-4 py-3 text-sm text-gray-700 whitespace-nowrap">{order.refundDate || order.date}</td>}
                         {visibleColumns.has("platform") && <td className="px-4 py-3 text-sm text-gray-700 whitespace-nowrap">{order.platform}</td>}
-                        {visibleColumns.has("orderNo") && <td className="px-4 py-3 text-sm whitespace-nowrap"><CopyableCell value={order.orderNo} /></td>}
+                        {visibleColumns.has("orderNo") && <td className="px-4 py-3 text-sm whitespace-nowrap"><CopyableCell value={order.orderNo} maxLength={999} /></td>}
                         {visibleColumns.has("customerName") && <td className="px-4 py-3 text-sm text-gray-700 whitespace-nowrap">{order.customerName}</td>}
                         {visibleColumns.has("phone") && <td className="px-4 py-3 text-sm whitespace-nowrap"><CopyableCell value={order.phone} /></td>}
                         {visibleColumns.has("address") && (

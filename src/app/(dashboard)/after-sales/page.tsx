@@ -566,7 +566,7 @@ export default function AfterSalesPage() {
                     </TableCell>
                     {visibleColumns.has("date") && <TableCell>{order.date}</TableCell>}
                     {visibleColumns.has("platform") && <TableCell>{order.platform}</TableCell>}
-                    {visibleColumns.has("orderNo") && <TableCell className="font-mono text-sm whitespace-nowrap"><CopyableCell value={order.orderNo} /></TableCell>}
+                    {visibleColumns.has("orderNo") && <TableCell className="font-mono text-sm whitespace-nowrap"><CopyableCell value={order.orderNo} maxLength={999} /></TableCell>}
                     {visibleColumns.has("customerName") && <TableCell><CopyableCell value={order.customerName} /></TableCell>}
                     {visibleColumns.has("phone") && <TableCell><CopyableCell value={order.phone} /></TableCell>}
                     {visibleColumns.has("address") && <TableCell className="max-w-[120px] truncate"><CopyableCell value={order.address} /></TableCell>}

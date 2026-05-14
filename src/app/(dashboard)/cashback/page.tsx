@@ -679,7 +679,7 @@ export default function CashbackPage() {
                   <TableCell>{order.date}</TableCell>
                   <TableCell>{order.platform}</TableCell>
                   <TableCell>
-                    <CopyableCell value={order.order_no} />
+                    <CopyableCell value={order.order_no} className="whitespace-nowrap" />
                   </TableCell>
                   <TableCell>{order.customer_name}</TableCell>
                   <TableCell>{order.price}</TableCell>

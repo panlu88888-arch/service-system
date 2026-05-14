@@ -613,7 +613,7 @@ export default function InvoicePage() {
                       </TableCell>
                       <TableCell>{order.date}</TableCell>
                       <TableCell>{order.platform}</TableCell>
-                      <TableCell className="font-mono text-sm"><CopyableCell value={order.orderNo} /></TableCell>
+                      <TableCell className="font-mono text-sm whitespace-nowrap"><CopyableCell value={order.orderNo} maxLength={999} /></TableCell>
                       <TableCell>{order.model}</TableCell>
                       <TableCell className="w-28 text-right">¥{order.invoiceAmount}</TableCell>
                       <TableCell className="max-w-[150px] truncate">
