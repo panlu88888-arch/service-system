@@ -48,6 +48,29 @@ const COMBO_MODEL_MAPPING: Record<string, string[]> = {
   '白色单键盘+白色音箱': ['白色音箱'], // 单键盘不在统计范围，只统计音箱
 };
 
+// 退货原因到基础型号的映射（用于退货不良统计）
+// 只有以"键盘-"、"音箱-"、"鼓棒-"开头的退货原因才计入不良数量
+const RETURN_REASON_TO_BASE: Record<string, string> = {
+  '键盘': '双键盘',
+  '音箱': '二代音箱',
+  '鼓棒': '鼓棒',
+};
+
+// 根据退货原因判断应该计入哪个基础型号
+function mapReturnReasonToBaseModel(returnReason: string): string | null {
+  if (!returnReason) return null;
+  
+  // 检查退货原因是否以关键词开头
+  for (const [keyword, baseModel] of Object.entries(RETURN_REASON_TO_BASE)) {
+    if (returnReason.startsWith(keyword + '-') || returnReason.startsWith(keyword)) {
+      return baseModel;
+    }
+  }
+  
+  // 其他退货原因不计入不良数量
+  return null;
+}
+
 // 将具体型号归类到基础型号
 function mapToBaseModel(modelName: string): string | null {
   // 精确匹配
@@ -170,18 +193,16 @@ export async function GET(request: NextRequest) {
       }
     }
 
-    // 处理退货不良数据 - 支持组合型号拆分统计
+    // 处理退货不良数据 - 根据退货原因统计
+    // 只有退货原因是"键盘-xxx"、"音箱-xxx"、"鼓棒-xxx"的才计入不良数量
     for (const item of returnResult.data || []) {
-      const modelName = item.model || '';
+      const returnReason = item.return_reason || '';
       
-      // 将型号拆分为基础型号
-      const expandedModels = expandModel(modelName);
+      // 根据退货原因判断应该计入哪个基础型号
+      const baseModel = mapReturnReasonToBaseModel(returnReason);
       
-      for (const expandedModel of expandedModels) {
-        // 只统计基础型号
-        if (!BASE_MODELS.includes(expandedModel)) continue;
-        
-        const existing = modelStats.get(expandedModel);
+      if (baseModel && BASE_MODELS.includes(baseModel)) {
+        const existing = modelStats.get(baseModel);
         if (existing) {
           existing.returnDefective += 1;
         }
@@ -269,11 +290,11 @@ async function fetchSalesData(supabase: any, startDate: string, endDate: string)
   return await query;
 }
 
-// 获取退货不良数据 - 按到仓日期筛选
+// 获取退货不良数据 - 按到仓日期筛选，获取退货原因字段
 async function fetchReturnDefective(supabase: any, startDate: string, endDate: string) {
   let query = supabase
     .from('return_orders')
-    .select('model');
+    .select('return_reason');
 
   // 按到仓日期筛选
   if (startDate) {
