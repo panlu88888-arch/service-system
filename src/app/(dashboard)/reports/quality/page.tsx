@@ -126,7 +126,7 @@ export default function QualityReportPage() {
     try {
       // 动态导入 jspdf 和 jspdf-autotable
       const { jsPDF } = await import('jspdf');
-      await import('jspdf-autotable');
+      const autoTable = (await import('jspdf-autotable')).default;
       
       const doc = new jsPDF();
       
@@ -171,7 +171,7 @@ export default function QualityReportPage() {
         summary.totalYieldRate,
       ]);
       
-      (doc as any).autoTable({
+      autoTable(doc, {
         startY: 90,
         head: [['No.', 'Model', 'Sales', 'Return-Def', 'Replace-Def', 'Yield Rate']],
         body: tableData,
@@ -192,7 +192,8 @@ export default function QualityReportPage() {
       const returnReasons = reasonStats.filter(r => r.type === '退货');
       const replaceReasons = reasonStats.filter(r => r.type === '换货');
       
-      const finalY = (doc as any).lastAutoTable.finalY || 150;
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const finalY = (doc as any).lastAutoTable?.finalY || 150;
       
       // 总计
       const returnTotal = returnReasons.reduce((sum, r) => sum + r.count, 0);
