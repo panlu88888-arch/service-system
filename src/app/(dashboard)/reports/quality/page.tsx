@@ -52,6 +52,7 @@ export default function QualityReportPage() {
   const [reasonStats, setReasonStats] = useState<ReasonStat[]>([]);
   const [loading, setLoading] = useState(true);
   const [exporting, setExporting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   // 获取当月第一天
   const getFirstDayOfMonth = () => {
@@ -72,13 +73,19 @@ export default function QualityReportPage() {
   // 获取报表数据
   const fetchData = async () => {
     setLoading(true);
+    setError(null);
     try {
       const params = new URLSearchParams();
       if (startDate) params.append('startDate', startDate);
       if (endDate) params.append('endDate', endDate);
 
+      console.log('[质量报告] 请求API:', `/api/reports/quality?${params.toString()}`);
+      
       const res = await fetch(`/api/reports/quality?${params.toString()}`);
+      console.log('[质量报告] 响应状态:', res.status);
+      
       const result = await res.json();
+      console.log('[质量报告] 响应数据:', result);
 
       // API返回格式：{ data: [...], summary: {...}, reasonStats: [...] }
       if (result.data) {
@@ -86,10 +93,13 @@ export default function QualityReportPage() {
         setSummary(result.summary);
         setReasonStats(result.reasonStats || []);
       } else {
-        console.error('获取数据失败:', result.error || '未知错误');
+        const errorMsg = result.error || '未知错误';
+        console.error('获取数据失败:', errorMsg);
+        setError(errorMsg);
       }
-    } catch (error) {
-      console.error('获取数据失败:', error);
+    } catch (err) {
+      console.error('获取数据失败:', err);
+      setError(err instanceof Error ? err.message : '网络请求失败');
     } finally {
       setLoading(false);
     }
@@ -330,6 +340,11 @@ export default function QualityReportPage() {
         <CardContent>
           {loading ? (
             <div className="text-center py-8 text-gray-500">加载中...</div>
+          ) : error ? (
+            <div className="text-center py-8 text-red-500">
+              <p>获取数据失败: {error}</p>
+              <Button onClick={fetchData} className="mt-4" variant="outline">重试</Button>
+            </div>
           ) : data.length === 0 ? (
             <div className="text-center py-8 text-gray-500">暂无数据</div>
           ) : (
