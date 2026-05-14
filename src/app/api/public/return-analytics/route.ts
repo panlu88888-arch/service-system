@@ -18,8 +18,22 @@ export async function GET(request: NextRequest) {
     const { searchParams } = new URL(request.url);
     
     // 获取时间范围参数
-    const startDate = searchParams.get("startDate");
-    const endDate = searchParams.get("endDate");
+    let startDate = searchParams.get("startDate");
+    let endDate = searchParams.get("endDate");
+    
+    // 支持月份参数 (year + month)
+    const year = searchParams.get("year");
+    const month = searchParams.get("month");
+    
+    // 如果传入了year和month，自动计算startDate和endDate
+    if (year && month) {
+      const yearNum = parseInt(year);
+      const monthNum = parseInt(month);
+      startDate = `${yearNum}-${String(monthNum).padStart(2, "0")}-01`;
+      // 计算该月最后一天
+      const lastDay = new Date(yearNum, monthNum, 0).getDate();
+      endDate = `${yearNum}-${String(monthNum).padStart(2, "0")}-${lastDay}`;
+    }
     
     // 查询所有退货订单
     const orders = await queryTable("return_orders");
