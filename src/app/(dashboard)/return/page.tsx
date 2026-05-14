@@ -3,7 +3,7 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Search, Trash2, Edit2, ChevronLeft, ChevronRight, Plus, Download, BarChart3, TableIcon, ArrowDownFromLine, Sparkles, Upload, FileText, Loader2, ScanLine, ImageIcon, Clipboard, X } from "lucide-react";
+import { Search, Trash2, Edit2, ChevronLeft, ChevronRight, Plus, Download, TableIcon, ArrowDownFromLine, Sparkles, Upload, FileText, Loader2, ScanLine, ImageIcon, Clipboard, X } from "lucide-react";
 import {
   Table,
   TableBody,
@@ -19,7 +19,6 @@ import {
   DialogTitle,
   DialogDescription,
 } from "@/components/ui/dialog";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { ImportFromAfterSalesDialog } from "@/components/ui/import-from-after-sales-dialog";
 import SmartInputDialog from "@/app/components/SmartInputDialog";
@@ -155,7 +154,7 @@ export default function ReturnPage() {
   const [editDialogOpen, setEditDialogOpen] = useState(false);
   const [addDialogOpen, setAddDialogOpen] = useState(false);
   const [editOrder, setEditOrder] = useState<ReturnOrder | null>(null);
-  const [activeTab, setActiveTab] = useState("orders");
+
   const [activePlatformTab, setActivePlatformTab] = useState("all");
   const [activeStatusTab, setActiveStatusTab] = useState("all");
   const [timeRange, setTimeRange] = useState("thisMonth");
@@ -164,18 +163,8 @@ export default function ReturnPage() {
   const [importData, setImportData] = useState<Record<string, string> | null>(null);
   const [batchDeleting, setBatchDeleting] = useState(false);
   const [importing, setImporting] = useState(false);
-  const [analysisTimeType, setAnalysisTimeType] = useState("thisMonth");
-  const [analysisStartDate, setAnalysisStartDate] = useState("");
-  const [analysisEndDate, setAnalysisEndDate] = useState("");
-  const [analysisData, setAnalysisData] = useState<{ total: number; reasons: Array<{ reason: string; count: number; percentage: string }> } | null>(null);
-  const [analysisLoading, setAnalysisLoading] = useState(false);
-  const [returnRateData, setReturnRateData] = useState<{ data: Array<{ platform: string; salesCount: number; returnCount: number; returnRate: string }>; totals: { salesCount: number; returnCount: number; returnRate: string } } | null>(null);
-  const [returnRateLoading, setReturnRateLoading] = useState(false);
-  const [returnRateTimeType, setReturnRateTimeType] = useState("thisMonth");
-  const [returnRateStartDate, setReturnRateStartDate] = useState("");
-  const [returnRateEndDate, setReturnRateEndDate] = useState("");
   const [columnSelectorOpen, setColumnSelectorOpen] = useState(false);
-  const [reasonsExpanded, setReasonsExpanded] = useState(false);
+
   
   // 列可见性状态 - 默认全部显示
   const [visibleColumns, setVisibleColumns] = useState<Set<string>>(() => {
@@ -214,89 +203,7 @@ export default function ReturnPage() {
 
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  // 获取分析日期范围
-  const fetchAnalysis = useCallback(async () => {
-    if (activeTab !== "analysis") return;
-    setAnalysisLoading(true);
-    try {
-      const range = getAnalysisDateRange(analysisTimeType);
-      const params = new URLSearchParams();
-      if (range.start) params.append("startDate", range.start);
-      if (range.end) params.append("endDate", range.end);
 
-      const res = await fetch(`/api/return/analytics?${params.toString()}`);
-      const data = await res.json();
-      if (data.success) {
-        setAnalysisData(data.data);
-      }
-    } catch (error) {
-      console.error("获取分析数据失败:", error);
-    } finally {
-      setAnalysisLoading(false);
-    }
-  }, [activeTab, analysisTimeType, analysisStartDate, analysisEndDate]);
-
-  // 获取分析日期范围（统一版本）
-  const getAnalysisDateRange = (type: string) => {
-    const today = new Date();
-    const year = today.getFullYear();
-    const month = today.getMonth();
-    const lastDay = new Date(year, month + 1, 0).getDate();
-    const startOfMonth = `${year}-${String(month + 1).padStart(2, '0')}-01`;
-    const endOfMonth = `${year}-${String(month + 1).padStart(2, '0')}-${String(lastDay).padStart(2, '0')}`;
-    const todayStr = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
-    
-    switch (type) {
-      case "thisMonth":
-        return { start: startOfMonth, end: todayStr };
-      case "custom":
-        return { start: analysisStartDate, end: analysisEndDate };
-      default:
-        return { start: "", end: "" };
-    }
-  };
-
-  // 获取退货率汇总数据
-  const fetchReturnRate = useCallback(async () => {
-    if (activeTab !== "analysis") return;
-    setReturnRateLoading(true);
-    try {
-      const today = new Date();
-      // 使用本地时间格式，避免时区偏移
-      const formatDate = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-      let startDate = "", endDate = formatDate(today);
-      
-      if (returnRateTimeType === "thisMonth") {
-        startDate = formatDate(new Date(today.getFullYear(), today.getMonth(), 1));
-      } else if (returnRateTimeType === "custom") {
-        startDate = returnRateStartDate;
-        endDate = returnRateEndDate;
-      }
-      
-      const params = new URLSearchParams();
-      if (startDate) params.append("startDate", startDate);
-      if (endDate) params.append("endDate", endDate);
-      // 只统计双键盘/双键盘+音箱型号
-      params.append("models", "双键盘,双键盘+音箱");
-
-      const res = await fetch(`/api/return/return-rate?${params.toString()}`);
-      const data = await res.json();
-      if (data.success) {
-        setReturnRateData(data);
-      }
-    } catch (error) {
-      console.error("获取退货率数据失败:", error);
-    } finally {
-      setReturnRateLoading(false);
-    }
-  }, [activeTab, returnRateTimeType, returnRateStartDate, returnRateEndDate]);
-
-  useEffect(() => {
-    if (activeTab === "analysis") {
-      fetchAnalysis();
-      fetchReturnRate();
-    }
-  }, [activeTab, fetchAnalysis, fetchReturnRate]);
 
   // 将 config.models 转换为 ModelSelect 需要的格式
   const modelOptions = config?.models?.map(item => ({
@@ -465,27 +372,12 @@ export default function ReturnPage() {
     }
   };
 
-  // 初始化时间范围和分析日期为到仓时间范围
+  // 初始化时间范围
   useEffect(() => {
     // 列表时间范围默认"本月"
     const range = getDateRange("thisMonth");
     setFilters((prev) => ({ ...prev, startDate: range.startDate, endDate: range.endDate }));
     setTimeRange("thisMonth");
-    
-    // 分析时间范围默认到仓时间范围
-    const fetchArrivalDateRange = async () => {
-      try {
-        const res = await fetch("/api/return/arrival-date-range");
-        const data = await res.json();
-        if (data.success && data.data.minDate && data.data.maxDate) {
-          setAnalysisStartDate(data.data.minDate);
-          setAnalysisEndDate(data.data.maxDate);
-        }
-      } catch (error) {
-        console.error("获取到仓时间范围失败:", error);
-      }
-    };
-    fetchArrivalDateRange();
   }, []);
 
   // 数据库字段映射到前端字段
@@ -895,31 +787,7 @@ export default function ReturnPage() {
         </div>
       </div>
 
-      {/* Tab 切换 */}
-      <div className="bg-white border-b border-gray-200 px-4 py-2">
-        <div className="flex gap-2">
-          <Button
-            variant={activeTab === "orders" ? "default" : "outline"}
-            size="sm"
-            onClick={() => setActiveTab("orders")}
-            className={activeTab === "orders" ? "bg-blue-500" : ""}
-          >
-            <TableIcon className="w-4 h-4 mr-1" /> 订单列表
-          </Button>
-          <Button
-            variant={activeTab === "analysis" ? "default" : "outline"}
-            size="sm"
-            onClick={() => setActiveTab("analysis")}
-            className={activeTab === "analysis" ? "bg-blue-500" : ""}
-          >
-            <BarChart3 className="w-4 h-4 mr-1" /> 退货分析
-          </Button>
-        </div>
-      </div>
-
       {/* 订单列表 */}
-      {activeTab === "orders" && (
-        <>
           {/* 搜索和筛选 */}
           <div className="bg-white border-b border-gray-200 px-4 py-2">
             <div className="flex items-center gap-2 flex-wrap">
@@ -1193,203 +1061,6 @@ export default function ReturnPage() {
               </div>
             )}
           </div>
-        </>
-      )}
-
-      {/* 分析透视图 - 左右两栏布局 */}
-      {activeTab === "analysis" && (
-        <div className="flex gap-4 m-4">
-          {/* 左侧：退货原因分析 */}
-          <div className="flex-1 bg-white p-6 rounded-lg shadow-sm">
-            <div className="flex flex-wrap items-center gap-4 mb-4">
-              <h2 className="text-lg font-semibold text-gray-800">退货原因分析（双键盘/双键盘+音箱）</h2>
-              <div className="flex items-center gap-4">
-                <span className="text-sm text-gray-600">时间范围:</span>
-                <div className="flex gap-2">
-                  <Button
-                    variant={analysisTimeType === "thisMonth" ? "default" : "outline"}
-                    size="sm"
-                    onClick={() => setAnalysisTimeType("thisMonth")}
-                    className={analysisTimeType === "thisMonth" ? "bg-blue-500" : ""}
-                  >
-                    本月
-                  </Button>
-                  <Button
-                    variant={analysisTimeType === "custom" ? "default" : "outline"}
-                    size="sm"
-                    onClick={() => setAnalysisTimeType("custom")}
-                    className={analysisTimeType === "custom" ? "bg-blue-500" : ""}
-                  >
-                    自定义
-                  </Button>
-                </div>
-                {analysisTimeType === "custom" && (
-                  <div className="flex items-center gap-2 ml-2">
-                    <Input
-                      type="date"
-                      value={analysisStartDate}
-                      onChange={(e) => setAnalysisStartDate(e.target.value)}
-                      className="w-36 text-sm"
-                    />
-                    <span className="text-gray-400">-</span>
-                    <Input
-                      type="date"
-                      value={analysisEndDate}
-                      onChange={(e) => setAnalysisEndDate(e.target.value)}
-                      className="w-36 text-sm"
-                    />
-                    <Button size="sm" onClick={fetchAnalysis}>查询</Button>
-                  </div>
-                )}
-              </div>
-            </div>
-
-            {analysisLoading ? (
-              <div className="flex items-center justify-center py-12">
-                <Loader2 className="w-8 h-8 animate-spin text-blue-500" />
-                <span className="ml-2 text-gray-500">加载中...</span>
-              </div>
-            ) : analysisData && analysisData.total > 0 ? (
-              <div className="space-y-3">
-                <div className="text-sm text-gray-500 mb-4">
-                  共 <span className="font-semibold text-blue-600">{analysisData.total}</span> 条退货记录，<span className="font-semibold">{analysisData.reasons.length}</span> 种退货原因
-                </div>
-                <div className="grid gap-3">
-                  {(reasonsExpanded ? analysisData.reasons : analysisData.reasons.slice(0, 5)).map((item, index) => (
-                    <div key={item.reason} className="flex items-center gap-4 p-3 bg-gray-50 rounded-lg hover:bg-gray-100 transition-colors">
-                      <div className="w-8 h-8 flex items-center justify-center bg-blue-100 text-blue-600 font-semibold rounded-full">
-                        {index + 1}
-                      </div>
-                      <div className="flex-1">
-                        <div className="flex items-center justify-between mb-1">
-                          <span className="text-sm font-medium text-gray-800">{item.reason}</span>
-                          <span className="text-sm text-gray-500">
-                            <span className="font-semibold text-blue-600">{item.count}</span> 条 ({item.percentage}%)
-                          </span>
-                        </div>
-                        <div className="w-full bg-gray-200 rounded-full h-2">
-                          <div
-                            className="bg-blue-500 h-2 rounded-full transition-all duration-300"
-                            style={{ width: `${item.percentage}%` }}
-                          />
-                        </div>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-                {analysisData.reasons.length > 5 && (
-                  <button
-                    onClick={() => setReasonsExpanded(!reasonsExpanded)}
-                    className="mt-3 text-sm text-blue-600 hover:text-blue-800 font-medium"
-                  >
-                    {reasonsExpanded ? "收起" : `展开全部 ${analysisData.reasons.length} 种原因`}
-                  </button>
-                )}
-              </div>
-            ) : (
-              <div className="text-center py-12 text-gray-500">
-                <BarChart3 className="w-12 h-12 mx-auto mb-3 text-gray-300" />
-                <p>暂无数据</p>
-              </div>
-            )}
-          </div>
-
-          {/* 右侧：退货率汇总 */}
-          <div className="flex-1 bg-white p-6 rounded-lg shadow-sm">
-            <div className="flex flex-wrap items-center gap-4 mb-4">
-              <h2 className="text-lg font-semibold text-gray-800">退货率汇总（双键盘/双键盘+音箱）</h2>
-              <div className="flex items-center gap-4">
-                <span className="text-sm text-gray-600">时间范围:</span>
-                <div className="flex gap-2">
-                  <Button
-                    variant={returnRateTimeType === "thisMonth" ? "default" : "outline"}
-                    size="sm"
-                    onClick={() => setReturnRateTimeType("thisMonth")}
-                    className={returnRateTimeType === "thisMonth" ? "bg-blue-500" : ""}
-                  >
-                    本月
-                  </Button>
-                  <Button
-                    variant={returnRateTimeType === "custom" ? "default" : "outline"}
-                    size="sm"
-                    onClick={() => setReturnRateTimeType("custom")}
-                    className={returnRateTimeType === "custom" ? "bg-blue-500" : ""}
-                  >
-                    自定义
-                  </Button>
-                </div>
-                {returnRateTimeType === "custom" && (
-                  <div className="flex items-center gap-2 ml-2">
-                    <Input
-                      type="date"
-                      value={returnRateStartDate}
-                      onChange={(e) => setReturnRateStartDate(e.target.value)}
-                      className="w-36 text-sm"
-                    />
-                    <span className="text-gray-400">-</span>
-                    <Input
-                      type="date"
-                      value={returnRateEndDate}
-                      onChange={(e) => setReturnRateEndDate(e.target.value)}
-                      className="w-36 text-sm"
-                    />
-                    <Button size="sm" onClick={fetchReturnRate}>查询</Button>
-                  </div>
-                )}
-              </div>
-            </div>
-
-            {returnRateLoading ? (
-              <div className="flex items-center justify-center py-12">
-                <Loader2 className="w-8 h-8 animate-spin text-green-500" />
-                <span className="ml-2 text-gray-500">加载中...</span>
-              </div>
-            ) : returnRateData && returnRateData.data.length > 0 ? (
-              <div>
-                <div className="overflow-auto max-h-[calc(100vh-400px)]">
-                  <table className="w-full text-sm">
-                    <thead className="bg-gray-50 border-b border-gray-200 sticky top-0">
-                      <tr>
-                        <th className="px-3 py-2 text-left font-medium text-gray-600">平台</th>
-                        <th className="px-3 py-2 text-right font-medium text-gray-600">销售数量</th>
-                        <th className="px-3 py-2 text-right font-medium text-gray-600">退货数量</th>
-                        <th className="px-3 py-2 text-right font-medium text-gray-600">退货率</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {returnRateData.data.map((item) => (
-                        <tr key={item.platform} className="border-b border-gray-100 hover:bg-gray-50">
-                          <td className="px-3 py-2 font-medium text-gray-800">{item.platform}</td>
-                          <td className="px-3 py-2 text-right text-gray-600">{item.salesCount}</td>
-                          <td className="px-3 py-2 text-right text-red-500">{item.returnCount}</td>
-                          <td className="px-3 py-2 text-right">
-                            <span className={`font-semibold ${parseFloat(item.returnRate) > 50 ? 'text-red-600' : parseFloat(item.returnRate) > 20 ? 'text-orange-500' : 'text-green-600'}`}>
-                              {item.returnRate}
-                            </span>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                    <tfoot className="bg-gray-100 font-semibold">
-                      <tr>
-                        <td className="px-3 py-2 text-gray-800">合计</td>
-                        <td className="px-3 py-2 text-right text-gray-800">{returnRateData.totals.salesCount}</td>
-                        <td className="px-3 py-2 text-right text-red-600">{returnRateData.totals.returnCount}</td>
-                        <td className="px-3 py-2 text-right text-blue-600">{returnRateData.totals.returnRate}</td>
-                      </tr>
-                    </tfoot>
-                  </table>
-                </div>
-              </div>
-            ) : (
-              <div className="text-center py-12 text-gray-500">
-                <BarChart3 className="w-12 h-12 mx-auto mb-3 text-gray-300" />
-                <p>暂无数据</p>
-              </div>
-            )}
-          </div>
-        </div>
-      )}
 
       {/* Dialogs */}
       <ReturnOrderDialog
