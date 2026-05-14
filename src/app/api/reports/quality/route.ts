@@ -59,12 +59,13 @@ const RETURN_REASON_TO_BASE: Record<string, string> = {
 };
 
 // 根据退货原因判断应该计入哪个基础型号
+// 只有退货原因以"键盘-"、"音箱-"、"鼓棒-"、"麦克风-"、"M1-"开头的才计入不良数量
 function mapReturnReasonToBaseModel(returnReason: string): string | null {
   if (!returnReason) return null;
   
-  // 检查退货原因是否以关键词开头
+  // 检查退货原因是否以关键词+连字符开头（如"键盘-"、"音箱-"等）
   for (const [keyword, baseModel] of Object.entries(RETURN_REASON_TO_BASE)) {
-    if (returnReason.startsWith(keyword + '-') || returnReason.startsWith(keyword)) {
+    if (returnReason.startsWith(keyword + '-')) {
       return baseModel;
     }
   }
@@ -211,18 +212,16 @@ export async function GET(request: NextRequest) {
       }
     }
 
-    // 处理换货不良数据 - 支持组合型号拆分统计
+    // 处理换货不良数据 - 根据售后原因统计（和退货不良一样的规则）
+    // 只有售后原因是"键盘-xxx"、"音箱-xxx"、"鼓棒-xxx"、"麦克风-xxx"、"M1-xxx"的才计入不良数量
     for (const item of replaceResult.data || []) {
-      const modelName = item.model || '';
+      const replaceReason = item.replace_reason || '';
       
-      // 将型号拆分为基础型号
-      const expandedModels = expandModel(modelName);
+      // 根据售后原因判断应该计入哪个基础型号
+      const baseModel = mapReturnReasonToBaseModel(replaceReason);
       
-      for (const expandedModel of expandedModels) {
-        // 只统计基础型号
-        if (!BASE_MODELS.includes(expandedModel)) continue;
-        
-        const existing = modelStats.get(expandedModel);
+      if (baseModel && BASE_MODELS.includes(baseModel)) {
+        const existing = modelStats.get(baseModel);
         if (existing) {
           existing.replaceDefective += 1;
         }
@@ -309,11 +308,11 @@ async function fetchReturnDefective(supabase: any, startDate: string, endDate: s
   return await query;
 }
 
-// 获取换货不良数据 - 按出库日期筛选，只统计售后类型为"换货"的订单
+// 获取换货不良数据 - 按出库日期筛选，只统计售后类型为"换货"的订单，获取售后原因字段
 async function fetchReplaceDefective(supabase: any, startDate: string, endDate: string) {
   let query = supabase
     .from('replace_orders')
-    .select('model')
+    .select('replace_reason')
     .eq('after_sales_type', '换货');
 
   // 按出库日期筛选
