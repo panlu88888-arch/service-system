@@ -80,12 +80,8 @@ export default function QualityReportPage() {
       const res = await fetch(`/api/reports/quality?${params.toString()}`);
       const result = await res.json();
 
-      if (result.data) {
-        const processedData = result.data.map((item: any) => ({
-          ...item,
-          yieldRateNum: parseFloat(item.yieldRate) / 100
-        }));
-        setData(processedData);
+      if (result.success) {
+        setData(result.data || []);
         setSummary(result.summary);
         setReasonStats(result.reasonStats || []);
       } else {
@@ -108,235 +104,110 @@ export default function QualityReportPage() {
     
     setExporting(true);
     try {
-      // 动态导入 pdfMake
-      const pdfMake = (await import('pdfmake/build/pdfmake')).default;
-      const pdfFonts = (await import('pdfmake/build/vfs_fonts')).default;
+      // 动态导入 jspdf 和 jspdf-autotable
+      const jsPDF = (await import('jspdf')).default;
+      await import('jspdf-autotable');
       
-      // @ts-expect-error - pdfMake vfs 设置
-      pdfMake.vfs = pdfFonts.pdfMake.vfs;
+      const doc = new jsPDF();
       
-      // 准备表格数据
-      const tableBody: any[][] = [
-        [
-          { text: '序号', style: 'tableHeader' },
-          { text: '型号', style: 'tableHeader' },
-          { text: '销售数量', style: 'tableHeader', alignment: 'right' },
-          { text: '退货-不良', style: 'tableHeader', alignment: 'right' },
-          { text: '换货-不良', style: 'tableHeader', alignment: 'right' },
-          { text: '良品率', style: 'tableHeader', alignment: 'right' },
-        ]
-      ];
-
-      // 添加数据行
-      data.forEach((item, index) => {
-        tableBody.push([
-          { text: String(index + 1), alignment: 'center' },
-          { text: item.model },
-          { text: item.salesQuantity.toLocaleString(), alignment: 'right' },
-          { text: item.returnDefective.toLocaleString(), alignment: 'right' },
-          { text: item.replaceDefective.toLocaleString(), alignment: 'right' },
-          { text: item.yieldRate, alignment: 'right' },
-        ]);
-      });
-
-      // 添加合计行
-      tableBody.push([
-        { text: '-', alignment: 'center', style: 'tableFooter' },
-        { text: '合计', style: 'tableFooter' },
-        { text: summary.totalSales.toLocaleString(), alignment: 'right', style: 'tableFooter' },
-        { text: summary.totalReturnDefective.toLocaleString(), alignment: 'right', style: 'tableFooter' },
-        { text: summary.totalReplaceDefective.toLocaleString(), alignment: 'right', style: 'tableFooter' },
-        { text: summary.totalYieldRate, alignment: 'right', style: 'tableFooter' },
+      // 标题
+      doc.setFontSize(18);
+      doc.text('Quality Report', 105, 20, { align: 'center' });
+      
+      // 统计时间
+      doc.setFontSize(10);
+      doc.setTextColor(100);
+      doc.text(`Period: ${startDate} ~ ${endDate}`, 105, 28, { align: 'center' });
+      doc.text(`Generated: ${new Date().toLocaleString('zh-CN')}`, 105, 34, { align: 'center' });
+      
+      // 汇总数据
+      doc.setFontSize(12);
+      doc.setTextColor(0);
+      doc.text('Summary', 14, 48);
+      
+      doc.setFontSize(10);
+      doc.text(`Total Sales: ${summary.totalSales.toLocaleString()}`, 14, 56);
+      doc.text(`Return Defective: ${summary.totalReturnDefective.toLocaleString()}`, 14, 64);
+      doc.text(`Replace Defective: ${summary.totalReplaceDefective.toLocaleString()}`, 14, 72);
+      doc.text(`Yield Rate: ${summary.totalYieldRate}`, 14, 80);
+      
+      // 数据表格
+      const tableData = data.map((item, index) => [
+        index + 1,
+        item.model,
+        item.salesQuantity.toLocaleString(),
+        item.returnDefective.toLocaleString(),
+        item.replaceDefective.toLocaleString(),
+        item.yieldRate,
       ]);
-
-      // 准备不良原因数据
+      
+      // 添加合计行
+      tableData.push([
+        '-',
+        'Total',
+        summary.totalSales.toLocaleString(),
+        summary.totalReturnDefective.toLocaleString(),
+        summary.totalReplaceDefective.toLocaleString(),
+        summary.totalYieldRate,
+      ]);
+      
+      (doc as any).autoTable({
+        startY: 90,
+        head: [['No.', 'Model', 'Sales', 'Return-Def', 'Replace-Def', 'Yield Rate']],
+        body: tableData,
+        theme: 'grid',
+        headStyles: { fillColor: [229, 231, 235], textColor: 0, fontStyle: 'bold' },
+        footStyles: { fillColor: [249, 250, 251], fontStyle: 'bold' },
+        columnStyles: {
+          0: { cellWidth: 15, halign: 'center' },
+          1: { cellWidth: 50 },
+          2: { cellWidth: 30, halign: 'right' },
+          3: { cellWidth: 30, halign: 'right' },
+          4: { cellWidth: 30, halign: 'right' },
+          5: { cellWidth: 25, halign: 'right' },
+        },
+      });
+      
+      // 不良原因统计
       const returnReasons = reasonStats.filter(r => r.type === '退货');
       const replaceReasons = reasonStats.filter(r => r.type === '换货');
       
-      const reasonSection: any[] = [];
+      const finalY = (doc as any).lastAutoTable.finalY || 150;
       
+      doc.setFontSize(12);
+      doc.setTextColor(0);
+      doc.text('Defective Reasons', 14, finalY + 15);
+      
+      doc.setFontSize(10);
       if (returnReasons.length > 0) {
-        reasonSection.push({ text: '退货不良原因：', style: 'reasonTitle', color: '#ea580c' });
-        reasonSection.push({
-          text: returnReasons.map(r => `${r.reason}(${r.count})`).join('、'),
-          style: 'reasonContent',
-          margin: [0, 0, 0, 8]
-        });
+        doc.setTextColor(234, 88, 12); // orange
+        doc.text('Return:', 14, finalY + 25);
+        doc.setTextColor(0);
+        doc.text(returnReasons.map(r => `${r.reason}(${r.count})`).join(', '), 35, finalY + 25);
       }
       
       if (replaceReasons.length > 0) {
-        reasonSection.push({ text: '换货不良原因：', style: 'reasonTitle', color: '#9333ea' });
-        reasonSection.push({
-          text: replaceReasons.map(r => `${r.reason}(${r.count})`).join('、'),
-          style: 'reasonContent',
-          margin: [0, 0, 0, 8]
-        });
+        doc.setTextColor(147, 51, 234); // purple
+        doc.text('Replace:', 14, finalY + 35);
+        doc.setTextColor(0);
+        doc.text(replaceReasons.map(r => `${r.reason}(${r.count})`).join(', '), 38, finalY + 35);
       }
-
-      // 不良总计
+      
+      // 总计
       const returnTotal = returnReasons.reduce((sum, r) => sum + r.count, 0);
       const replaceTotal = replaceReasons.reduce((sum, r) => sum + r.count, 0);
       const totalDefective = returnTotal + replaceTotal;
       
-      reasonSection.push({
-        text: [
-          { text: '合计：', bold: true },
-          { text: `${returnTotal} 退货不良`, color: '#ea580c' },
-          { text: ' | ' },
-          { text: `${replaceTotal} 换货不良`, color: '#9333ea' },
-          { text: ' | ' },
-          { text: `${totalDefective} 不良总计`, color: '#dc2626' },
-        ],
-        style: 'reasonTotal'
-      });
-
-      // 定义文档内容
-      const docDefinition: any = {
-        pageSize: 'A4',
-        pageOrientation: 'portrait',
-        content: [
-          // 标题
-          { text: '质量报告', style: 'header', alignment: 'center' },
-          
-          // 统计时间
-          {
-            text: `统计时间：${startDate} ~ ${endDate}`,
-            style: 'subheader',
-            alignment: 'center',
-            margin: [0, 0, 0, 4]
-          },
-          
-          // 生成时间
-          {
-            text: `生成时间：${new Date().toLocaleString('zh-CN')}`,
-            style: 'subheader',
-            alignment: 'center',
-            margin: [0, 0, 0, 16]
-          },
-          
-          // 汇总数据
-          {
-            columns: [
-              { width: '*', text: '' },
-              {
-                width: 'auto',
-                table: {
-                  body: [
-                    [
-                      { text: '总销售数量', style: 'summaryLabel', fillColor: '#dbeafe' },
-                      { text: summary.totalSales.toLocaleString(), style: 'summaryValue', fillColor: '#dbeafe' },
-                    ],
-                    [
-                      { text: '退货-不良', style: 'summaryLabel', fillColor: '#ffedd5' },
-                      { text: summary.totalReturnDefective.toLocaleString(), style: 'summaryValue', fillColor: '#ffedd5' },
-                    ],
-                    [
-                      { text: '换货-不良', style: 'summaryLabel', fillColor: '#f3e8ff' },
-                      { text: summary.totalReplaceDefective.toLocaleString(), style: 'summaryValue', fillColor: '#f3e8ff' },
-                    ],
-                    [
-                      { text: '总良品率', style: 'summaryLabel', fillColor: '#dcfce7' },
-                      { text: summary.totalYieldRate, style: 'summaryValue', fillColor: '#dcfce7' },
-                    ],
-                  ]
-                },
-                layout: {
-                  hLineWidth: () => 1,
-                  vLineWidth: () => 1,
-                  hLineColor: () => '#e5e7eb',
-                  vLineColor: () => '#e5e7eb',
-                },
-              },
-              { width: '*', text: '' },
-            ],
-            margin: [0, 0, 0, 20]
-          },
-          
-          // 质量数据明细标题
-          { text: '质量数据明细', style: 'sectionTitle' },
-          
-          // 数据表格
-          {
-            table: {
-              headerRows: 1,
-              widths: [30, '*', 60, 60, 60, 50],
-              body: tableBody,
-            },
-            layout: {
-              hLineWidth: () => 1,
-              vLineWidth: () => 1,
-              hLineColor: () => '#d1d5db',
-              vLineColor: () => '#d1d5db',
-            },
-            margin: [0, 0, 0, 20]
-          },
-          
-          // 不良原因合计标题
-          { text: '不良原因合计', style: 'sectionTitle' },
-          
-          // 不良原因内容
-          ...reasonSection,
-        ],
-        styles: {
-          header: {
-            fontSize: 20,
-            bold: true,
-            margin: [0, 0, 0, 8]
-          },
-          subheader: {
-            fontSize: 10,
-            color: '#6b7280'
-          },
-          sectionTitle: {
-            fontSize: 14,
-            bold: true,
-            margin: [0, 12, 0, 8]
-          },
-          tableHeader: {
-            bold: true,
-            fontSize: 10,
-            fillColor: '#f3f4f6',
-          },
-          tableFooter: {
-            bold: true,
-            fillColor: '#f9fafb',
-          },
-          summaryLabel: {
-            fontSize: 10,
-            bold: true,
-            alignment: 'right',
-            margin: [8, 6, 8, 6]
-          },
-          summaryValue: {
-            fontSize: 12,
-            bold: true,
-            alignment: 'right',
-            margin: [8, 6, 8, 6]
-          },
-          reasonTitle: {
-            fontSize: 11,
-            bold: true,
-          },
-          reasonContent: {
-            fontSize: 10,
-            lineHeight: 1.5,
-          },
-          reasonTotal: {
-            fontSize: 11,
-            margin: [0, 8, 0, 0]
-          }
-        },
-        defaultStyle: {
-          font: 'Roboto'
-        }
-      };
-
-      // 生成并下载 PDF
-      pdfMake.createPdf(docDefinition).download(`质量报告_${startDate}_${endDate}.pdf`);
+      doc.setFontSize(10);
+      doc.setTextColor(220, 38, 38); // red
+      doc.text(`Total: ${returnTotal} Return | ${replaceTotal} Replace | ${totalDefective} Total`, 14, finalY + 48);
+      
+      // 下载PDF
+      doc.save(`Quality_Report_${startDate}_${endDate}.pdf`);
       
     } catch (error) {
-      console.error('导出PDF失败:', error);
-      alert('导出PDF失败，请重试');
+      console.error('Export PDF failed:', error);
+      alert('PDF export failed, please try again');
     } finally {
       setExporting(false);
     }
@@ -423,42 +294,31 @@ export default function QualityReportPage() {
       <Card>
         <CardContent className="pt-6">
           <div className="flex flex-wrap items-end gap-4">
-            <div className="space-y-2">
-              <label className="text-sm font-medium text-gray-700">开始日期</label>
+            <div className="flex-1 min-w-[150px]">
+              <label className="text-sm font-medium text-gray-700 mb-1 block">开始日期</label>
               <Input
                 type="date"
                 value={startDate}
                 onChange={(e) => setStartDate(e.target.value)}
-                className="w-40"
               />
             </div>
-            <div className="space-y-2">
-              <label className="text-sm font-medium text-gray-700">结束日期</label>
+            <div className="flex-1 min-w-[150px]">
+              <label className="text-sm font-medium text-gray-700 mb-1 block">结束日期</label>
               <Input
                 type="date"
                 value={endDate}
                 onChange={(e) => setEndDate(e.target.value)}
-                className="w-40"
               />
             </div>
-            <Button onClick={fetchData} className="flex items-center gap-2">
-              <Search className="h-4 w-4" />
+            <Button onClick={fetchData} disabled={loading}>
+              <Search className="h-4 w-4 mr-2" />
               查询
-            </Button>
-            <Button
-              variant="outline"
-              onClick={() => {
-                setStartDate(getFirstDayOfMonth());
-                setEndDate(getToday());
-              }}
-            >
-              重置
             </Button>
           </div>
         </CardContent>
       </Card>
 
-      {/* 数据表格 */}
+      {/* 质量数据明细 */}
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
@@ -478,24 +338,30 @@ export default function QualityReportPage() {
                   <TableHead className="w-16">序号</TableHead>
                   <TableHead>型号</TableHead>
                   <TableHead className="text-right">销售数量</TableHead>
-                  <TableHead className="text-right">退货-不良数量</TableHead>
-                  <TableHead className="text-right">换货-不良数量</TableHead>
+                  <TableHead className="text-right">退货-不良</TableHead>
+                  <TableHead className="text-right">换货-不良</TableHead>
                   <TableHead className="text-right">良品率</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {data.map((item, index) => (
-                  <TableRow key={item.model}>
+                  <TableRow key={index}>
                     <TableCell>{index + 1}</TableCell>
-                    <TableCell>{item.model}</TableCell>
-                    <TableCell className="text-right font-medium">
-                      {item.salesQuantity.toLocaleString()}
+                    <TableCell className="font-medium">{item.model}</TableCell>
+                    <TableCell className="text-right">{item.salesQuantity.toLocaleString()}</TableCell>
+                    <TableCell className="text-right">
+                      {item.returnDefective > 0 ? (
+                        <span className="text-orange-600 font-medium">{item.returnDefective}</span>
+                      ) : (
+                        <span className="text-gray-400">0</span>
+                      )}
                     </TableCell>
-                    <TableCell className="text-right font-medium text-orange-600">
-                      {item.returnDefective.toLocaleString()}
-                    </TableCell>
-                    <TableCell className="text-right font-medium text-purple-600">
-                      {item.replaceDefective.toLocaleString()}
+                    <TableCell className="text-right">
+                      {item.replaceDefective > 0 ? (
+                        <span className="text-purple-600 font-medium">{item.replaceDefective}</span>
+                      ) : (
+                        <span className="text-gray-400">0</span>
+                      )}
                     </TableCell>
                     <TableCell className="text-right">
                       <Badge className={getYieldRateColor(item.yieldRateNum)}>
@@ -508,17 +374,11 @@ export default function QualityReportPage() {
                   <TableRow className="bg-gray-50 font-bold">
                     <TableCell>-</TableCell>
                     <TableCell>合计</TableCell>
+                    <TableCell className="text-right">{summary.totalSales.toLocaleString()}</TableCell>
+                    <TableCell className="text-right text-orange-600">{summary.totalReturnDefective.toLocaleString()}</TableCell>
+                    <TableCell className="text-right text-purple-600">{summary.totalReplaceDefective.toLocaleString()}</TableCell>
                     <TableCell className="text-right">
-                      {summary.totalSales.toLocaleString()}
-                    </TableCell>
-                    <TableCell className="text-right text-orange-600">
-                      {summary.totalReturnDefective.toLocaleString()}
-                    </TableCell>
-                    <TableCell className="text-right text-purple-600">
-                      {summary.totalReplaceDefective.toLocaleString()}
-                    </TableCell>
-                    <TableCell className="text-right">
-                      <Badge className="bg-blue-100 text-blue-800">
+                      <Badge className={getYieldRateColor(summary.totalYieldRate.includes('%') ? parseFloat(summary.totalYieldRate) / 100 : 1)}>
                         {summary.totalYieldRate}
                       </Badge>
                     </TableCell>
@@ -531,38 +391,25 @@ export default function QualityReportPage() {
       </Card>
 
       {/* 不良原因合计 */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <AlertTriangle className="h-5 w-5" />
-            不良原因合计
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          {loading ? (
-            <div className="text-center py-8 text-gray-500">加载中...</div>
-          ) : reasonStats.length === 0 ? (
-            <div className="text-center py-8 text-gray-500">暂无不良原因数据</div>
-          ) : (
+      {reasonStats.length > 0 && (
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <AlertTriangle className="h-5 w-5 text-red-500" />
+              不良原因合计
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
             <div className="space-y-4">
               {/* 退货不良原因 */}
               {reasonStats.filter(r => r.type === '退货').length > 0 && (
                 <div>
-                  <h4 className="font-medium text-orange-600 mb-2 flex items-center gap-2">
-                    <RotateCcw className="h-4 w-4" />
-                    退货不良原因
-                  </h4>
+                  <h4 className="text-sm font-medium text-orange-600 mb-2">退货不良原因</h4>
                   <div className="flex flex-wrap gap-2">
                     {reasonStats.filter(r => r.type === '退货').map((item, index) => (
-                      <div
-                        key={`return-${index}`}
-                        className="flex items-center gap-2 bg-orange-50 text-orange-700 px-3 py-1.5 rounded-lg text-sm whitespace-nowrap"
-                      >
-                        <span>{item.reason}</span>
-                        <span className="bg-orange-200 text-orange-800 px-2 py-0.5 rounded-full text-xs font-medium">
-                          {item.count}
-                        </span>
-                      </div>
+                      <Badge key={index} variant="outline" className="bg-orange-50 text-orange-700 border-orange-200 whitespace-nowrap">
+                        {item.reason} ({item.count})
+                      </Badge>
                     ))}
                   </div>
                 </div>
@@ -571,45 +418,42 @@ export default function QualityReportPage() {
               {/* 换货不良原因 */}
               {reasonStats.filter(r => r.type === '换货').length > 0 && (
                 <div>
-                  <h4 className="font-medium text-purple-600 mb-2 flex items-center gap-2">
-                    <RefreshCw className="h-4 w-4" />
-                    换货不良原因
-                  </h4>
+                  <h4 className="text-sm font-medium text-purple-600 mb-2">换货不良原因</h4>
                   <div className="flex flex-wrap gap-2">
                     {reasonStats.filter(r => r.type === '换货').map((item, index) => (
-                      <div
-                        key={`replace-${index}`}
-                        className="flex items-center gap-2 bg-purple-50 text-purple-700 px-3 py-1.5 rounded-lg text-sm whitespace-nowrap"
-                      >
-                        <span>{item.reason}</span>
-                        <span className="bg-purple-200 text-purple-800 px-2 py-0.5 rounded-full text-xs font-medium">
-                          {item.count}
-                        </span>
-                      </div>
+                      <Badge key={index} variant="outline" className="bg-purple-50 text-purple-700 border-purple-200 whitespace-nowrap">
+                        {item.reason} ({item.count})
+                      </Badge>
                     ))}
                   </div>
                 </div>
               )}
 
               {/* 总计 */}
-              <div className="pt-4 border-t flex items-center gap-4">
-                <div className="text-sm text-gray-600">
-                  <span className="font-medium text-orange-600">{reasonStats.filter(r => r.type === '退货').reduce((sum, r) => sum + r.count, 0)}</span>
-                  <span className="ml-1">退货不良</span>
-                </div>
-                <div className="text-sm text-gray-600">
-                  <span className="font-medium text-purple-600">{reasonStats.filter(r => r.type === '换货').reduce((sum, r) => sum + r.count, 0)}</span>
-                  <span className="ml-1">换货不良</span>
-                </div>
-                <div className="text-sm text-gray-600">
-                  <span className="font-medium text-red-600">{reasonStats.reduce((sum, r) => sum + r.count, 0)}</span>
-                  <span className="ml-1">不良总计</span>
-                </div>
+              <div className="pt-4 border-t flex gap-6 text-sm">
+                <span>
+                  <span className="text-orange-600 font-medium">
+                    {reasonStats.filter(r => r.type === '退货').reduce((sum, r) => sum + r.count, 0)}
+                  </span>
+                  <span className="text-gray-500 ml-1">退货不良</span>
+                </span>
+                <span>
+                  <span className="text-purple-600 font-medium">
+                    {reasonStats.filter(r => r.type === '换货').reduce((sum, r) => sum + r.count, 0)}
+                  </span>
+                  <span className="text-gray-500 ml-1">换货不良</span>
+                </span>
+                <span>
+                  <span className="text-red-600 font-medium">
+                    {reasonStats.reduce((sum, r) => sum + r.count, 0)}
+                  </span>
+                  <span className="text-gray-500 ml-1">不良总计</span>
+                </span>
               </div>
             </div>
-          )}
-        </CardContent>
-      </Card>
+          </CardContent>
+        </Card>
+      )}
     </div>
   );
 }
