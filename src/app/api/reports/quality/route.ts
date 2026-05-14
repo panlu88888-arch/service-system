@@ -4,31 +4,43 @@ import { createClient } from '@supabase/supabase-js';
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL;
 const supabaseKey = process.env.SUPABASE_SERVICE_KEY || process.env.SUPABASE_ANON_KEY;
 
-// 只统计这7个型号
-const ALLOWED_MODELS = [
-  '黑色双键盘',
-  '白色双键盘',
-  '黑色音箱',
-  '白色音箱',
-  '黑色鼓棒',
-  '白色鼓棒',
-  'M1白色'
+// 统计这5个基础型号
+const BASE_MODELS = [
+  '双键盘',
+  '二代音箱',
+  '鼓棒',
+  'M1白色',
+  '麦克风'
 ];
 
 // 默认排序顺序
 const MODEL_ORDER = [
-  '黑色双键盘',
-  '白色双键盘',
-  '黑色音箱',
-  '白色音箱',
-  '黑色鼓棒',
-  '白色鼓棒',
-  'M1白色'
+  '双键盘',
+  '二代音箱',
+  '鼓棒',
+  'M1白色',
+  '麦克风'
 ];
 
-// 组合型号映射：将组合型号拆分为基础型号
-// 规则：组合型号中的各部分分别计入对应的基础型号
-const MODEL_MAPPING: Record<string, string[]> = {
+// 具体型号到基础型号的映射
+const MODEL_TO_BASE: Record<string, string> = {
+  '黑色双键盘': '双键盘',
+  '白色双键盘': '双键盘',
+  '双键盘': '双键盘',
+  '二代音箱黑色': '二代音箱',
+  '二代音箱白色': '二代音箱',
+  '黑色音箱': '二代音箱',
+  '白色音箱': '二代音箱',
+  '二代音箱': '二代音箱',
+  '黑色鼓棒': '鼓棒',
+  '白色鼓棒': '鼓棒',
+  '鼓棒': '鼓棒',
+  'M1白色': 'M1白色',
+  '麦克风': '麦克风',
+};
+
+// 组合型号映射：将组合型号拆分为具体型号，再归类到基础型号
+const COMBO_MODEL_MAPPING: Record<string, string[]> = {
   '黑色双键盘+黑色音箱': ['黑色双键盘', '黑色音箱'],
   '白色双键盘+白色音箱': ['白色双键盘', '白色音箱'],
   '双键盘+音箱': ['黑色双键盘', '黑色音箱'], // 兼容旧数据
@@ -36,33 +48,54 @@ const MODEL_MAPPING: Record<string, string[]> = {
   '白色单键盘+白色音箱': ['白色音箱'], // 单键盘不在统计范围，只统计音箱
 };
 
-// 将型号拆分为基础型号（用于销售数据统计）
-function expandModel(modelName: string): string[] {
-  // 1. 如果是组合型号（包含+号），拆分为基础型号
-  if (MODEL_MAPPING[modelName]) {
-    return MODEL_MAPPING[modelName];
+// 将具体型号归类到基础型号
+function mapToBaseModel(modelName: string): string | null {
+  // 精确匹配
+  if (MODEL_TO_BASE[modelName]) {
+    return MODEL_TO_BASE[modelName];
   }
   
-  // 2. 对于组合型号（包含+号但不在映射表中），尝试匹配基础型号
+  // 模糊匹配：检查是否包含基础型号关键词
+  if (modelName.includes('双键盘')) return '双键盘';
+  if (modelName.includes('音箱')) return '二代音箱';
+  if (modelName.includes('鼓棒')) return '鼓棒';
+  if (modelName.includes('M1白色') || modelName === 'M1 白色') return 'M1白色';
+  if (modelName.includes('麦克风')) return '麦克风';
+  
+  return null;
+}
+
+// 将型号拆分为基础型号（用于销售数据统计）
+function expandModel(modelName: string): string[] {
+  // 1. 如果是组合型号（在映射表中），拆分为具体型号后归类
+  if (COMBO_MODEL_MAPPING[modelName]) {
+    const result: string[] = [];
+    for (const part of COMBO_MODEL_MAPPING[modelName]) {
+      const baseModel = mapToBaseModel(part);
+      if (baseModel) {
+        result.push(baseModel);
+      }
+    }
+    return result;
+  }
+  
+  // 2. 对于组合型号（包含+号但不在映射表中），拆分后归类
   if (modelName.includes('+')) {
     const result: string[] = [];
     const parts = modelName.split('+').map(p => p.trim());
     for (const part of parts) {
-      // 检查每个部分是否匹配允许的型号
-      for (const baseModel of ALLOWED_MODELS) {
-        if (part === baseModel) {
-          result.push(baseModel);
-        }
+      const baseModel = mapToBaseModel(part);
+      if (baseModel) {
+        result.push(baseModel);
       }
     }
-    if (result.length > 0) {
-      return result;
-    }
+    return result;
   }
   
-  // 3. 精确匹配：只有完全相等才算匹配
-  if (ALLOWED_MODELS.includes(modelName)) {
-    return [modelName];
+  // 3. 单一型号，直接归类
+  const baseModel = mapToBaseModel(modelName);
+  if (baseModel) {
+    return [baseModel];
   }
   
   // 4. 不在统计范围内，返回空数组
@@ -101,7 +134,7 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: '查询换货数据失败' }, { status: 500 });
     }
 
-    // 初始化所有允许型号的统计数据
+    // 初始化所有基础型号的统计数据
     const modelStats = new Map<string, {
       model: string;
       salesQuantity: number;
@@ -109,7 +142,7 @@ export async function GET(request: NextRequest) {
       replaceDefective: number;
     }>();
 
-    for (const model of ALLOWED_MODELS) {
+    for (const model of BASE_MODELS) {
       modelStats.set(model, {
         model,
         salesQuantity: 0,
@@ -127,8 +160,8 @@ export async function GET(request: NextRequest) {
       const expandedModels = expandModel(modelName);
       
       for (const expandedModel of expandedModels) {
-        // 只统计允许的型号
-        if (!ALLOWED_MODELS.includes(expandedModel)) continue;
+        // 只统计基础型号
+        if (!BASE_MODELS.includes(expandedModel)) continue;
         
         const existing = modelStats.get(expandedModel);
         if (existing) {
@@ -145,8 +178,8 @@ export async function GET(request: NextRequest) {
       const expandedModels = expandModel(modelName);
       
       for (const expandedModel of expandedModels) {
-        // 只统计允许的型号
-        if (!ALLOWED_MODELS.includes(expandedModel)) continue;
+        // 只统计基础型号
+        if (!BASE_MODELS.includes(expandedModel)) continue;
         
         const existing = modelStats.get(expandedModel);
         if (existing) {
@@ -163,8 +196,8 @@ export async function GET(request: NextRequest) {
       const expandedModels = expandModel(modelName);
       
       for (const expandedModel of expandedModels) {
-        // 只统计允许的型号
-        if (!ALLOWED_MODELS.includes(expandedModel)) continue;
+        // 只统计基础型号
+        if (!BASE_MODELS.includes(expandedModel)) continue;
         
         const existing = modelStats.get(expandedModel);
         if (existing) {
