@@ -282,6 +282,8 @@ export async function GET(request: NextRequest) {
 
 // 获取销售数据
 async function fetchSalesData(supabase: any, startDate: string, endDate: string) {
+  console.log(`[质量报告] fetchSalesData 时间范围: ${startDate} - ${endDate}`);
+  
   let query = supabase
     .from('sales_stats')
     .select('model, quantity');
@@ -293,7 +295,9 @@ async function fetchSalesData(supabase: any, startDate: string, endDate: string)
     query = query.lte('date', endDate);
   }
 
-  return await query;
+  const result = await query;
+  console.log(`[质量报告] fetchSalesData 返回: ${result.data?.length || 0} 条记录`);
+  return result;
 }
 
 // 获取退货不良数据 - 按到仓日期筛选，获取退货原因字段
