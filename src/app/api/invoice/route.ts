@@ -37,7 +37,7 @@ export async function GET(request: NextRequest) {
   const { data: orders, error, count } = await supabase
     .from("invoice_orders")
     .select("*", { count: "exact" })
-    .order("date", { ascending: false });
+    .order("created_at", { ascending: false });
 
   if (error) {
     console.error("Query error:", error);

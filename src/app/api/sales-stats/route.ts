@@ -46,7 +46,7 @@ export async function GET(request: NextRequest) {
   const { data: stats, error } = await supabase
     .from("sales_stats")
     .select("*")
-    .order("date", { ascending: false });
+    .order("created_at", { ascending: false });
 
   if (error) {
     console.error("Query error:", error);
