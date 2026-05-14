@@ -169,7 +169,7 @@ export default function ReturnReportPage() {
   };
 
   return (
-    <div className="p-6">
+    <div className="bg-gray-50 min-h-full p-4">
       <h1 className="text-2xl font-bold text-gray-800 mb-6">退货报告</h1>
       
       {/* 左右两栏布局 */}
