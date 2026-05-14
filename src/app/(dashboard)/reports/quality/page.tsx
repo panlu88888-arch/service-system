@@ -25,8 +25,12 @@ import {
   FileSpreadsheet,
 } from 'lucide-react';
 import * as XLSX from 'xlsx';
-import jsPDF from 'jspdf';
-import autoTable from 'jspdf-autotable';
+import pdfMake from 'pdfmake/build/pdfmake';
+import pdfFonts from 'pdfmake/build/vfs_fonts';
+
+// 注册字体 - pdfMake types are incomplete
+const vfs = (pdfFonts as unknown as { pdfMake?: { vfs: unknown }; [key: string]: unknown }).pdfMake?.vfs || pdfFonts;
+(pdfMake as unknown as { vfs: unknown }).vfs = vfs;
 
 interface QualityReportItem {
   model: string;
@@ -110,105 +114,180 @@ export default function QualityReportPage() {
   const handleExportPDF = async () => {
     setExporting(true);
     try {
-      const doc = new jsPDF('p', 'mm', 'a4');
-      
-      // 标题
-      doc.setFontSize(16);
-      doc.text('Quality Report', 14, 20);
-      
-      // 时间范围
-      doc.setFontSize(10);
-      doc.text(`Date Range: ${startDate} ~ ${endDate}`, 14, 30);
-      doc.text(`Generated: ${new Date().toLocaleString()}`, 14, 36);
-      
-      // 汇总数据
-      if (summary) {
-        doc.setFontSize(12);
-        doc.text('Summary', 14, 48);
-        doc.setFontSize(10);
-        doc.text(`Total Sales: ${summary.totalSales.toLocaleString()}`, 14, 55);
-        doc.text(`Return Defective: ${summary.totalReturnDefective.toLocaleString()}`, 14, 61);
-        doc.text(`Replace Defective: ${summary.totalReplaceDefective.toLocaleString()}`, 14, 67);
-        doc.text(`Yield Rate: ${summary.totalYieldRate}`, 14, 73);
-      }
-      
-      // 质量数据表格
-      const tableData = data.map(item => [
-        item.model,
-        item.salesQuantity.toString(),
-        item.returnDefective.toString(),
-        item.replaceDefective.toString(),
-        item.yieldRate
-      ]);
-      
+      // 构建表格数据
+      const tableBody: any[][] = [
+        [
+          { text: '序号', style: 'tableHeader' },
+          { text: '型号', style: 'tableHeader' },
+          { text: '销售数量', style: 'tableHeader' },
+          { text: '退货-不良数量', style: 'tableHeader' },
+          { text: '换货-不良数量', style: 'tableHeader' },
+          { text: '良品率', style: 'tableHeader' },
+        ]
+      ];
+
+      // 添加数据行
+      data.forEach((item, index) => {
+        tableBody.push([
+          { text: String(index + 1), alignment: 'center' },
+          { text: item.model },
+          { text: item.salesQuantity.toLocaleString(), alignment: 'right' },
+          { text: item.returnDefective.toLocaleString(), alignment: 'right' },
+          { text: item.replaceDefective.toLocaleString(), alignment: 'right' },
+          { text: item.yieldRate, alignment: 'right' },
+        ]);
+      });
+
       // 添加汇总行
       if (summary) {
-        tableData.push([
-          'Total',
-          summary.totalSales.toString(),
-          summary.totalReturnDefective.toString(),
-          summary.totalReplaceDefective.toString(),
-          summary.totalYieldRate
+        tableBody.push([
+          { text: '-', alignment: 'center', bold: true },
+          { text: '合计', bold: true },
+          { text: summary.totalSales.toLocaleString(), alignment: 'right', bold: true },
+          { text: summary.totalReturnDefective.toLocaleString(), alignment: 'right', bold: true },
+          { text: summary.totalReplaceDefective.toLocaleString(), alignment: 'right', bold: true },
+          { text: summary.totalYieldRate, alignment: 'right', bold: true },
         ]);
       }
-      
-      autoTable(doc, {
-        head: [['Model', 'Sales Qty', 'Return Def.', 'Replace Def.', 'Yield Rate']],
-        body: tableData,
-        startY: 80,
-        styles: { fontSize: 9 },
-        headStyles: { fillColor: [66, 139, 202], textColor: 255 },
-        alternateRowStyles: { fillColor: [245, 245, 245] },
-        columnStyles: {
-          0: { cellWidth: 50 },
-          1: { cellWidth: 30, halign: 'right' },
-          2: { cellWidth: 30, halign: 'right' },
-          3: { cellWidth: 30, halign: 'right' },
-          4: { cellWidth: 25, halign: 'right' },
-        },
-      });
-      
-      // 不良原因统计
+
+      // 构建不良原因表格
       const returnReasons = reasonStats.filter(r => r.type === '退货');
       const replaceReasons = reasonStats.filter(r => r.type === '换货');
-      
-      if (returnReasons.length > 0 || replaceReasons.length > 0) {
-        const lastY = (doc as any).lastAutoTable.finalY || 120;
-        
-        doc.setFontSize(12);
-        doc.text('Defective Reasons', 14, lastY + 15);
-        
-        const reasonData: string[][] = [];
-        
-        if (returnReasons.length > 0) {
-          returnReasons.forEach(r => {
-            reasonData.push(['Return', r.reason, r.count.toString()]);
-          });
-        }
-        
-        if (replaceReasons.length > 0) {
-          replaceReasons.forEach(r => {
-            reasonData.push(['Replace', r.reason, r.count.toString()]);
-          });
-        }
-        
-        autoTable(doc, {
-          head: [['Type', 'Reason', 'Count']],
-          body: reasonData,
-          startY: lastY + 20,
-          styles: { fontSize: 9 },
-          headStyles: { fillColor: [217, 83, 79], textColor: 255 },
-          columnStyles: {
-            0: { cellWidth: 25 },
-            1: { cellWidth: 100 },
-            2: { cellWidth: 25, halign: 'right' },
+
+      const reasonBody: any[][] = [
+        [
+          { text: '类型', style: 'tableHeader' },
+          { text: '原因', style: 'tableHeader' },
+          { text: '数量', style: 'tableHeader' },
+        ]
+      ];
+
+      returnReasons.forEach(r => {
+        reasonBody.push([
+          { text: '退货', alignment: 'center' },
+          { text: r.reason },
+          { text: String(r.count), alignment: 'right' },
+        ]);
+      });
+
+      replaceReasons.forEach(r => {
+        reasonBody.push([
+          { text: '换货', alignment: 'center' },
+          { text: r.reason },
+          { text: String(r.count), alignment: 'right' },
+        ]);
+      });
+
+      // 文档定义
+      const docDefinition: any = {
+        pageOrientation: 'portrait',
+        pageSize: 'A4',
+        content: [
+          // 标题
+          {
+            text: '质量报告',
+            style: 'header',
+            alignment: 'center',
           },
-        });
-      }
-      
-      // 保存PDF
-      const fileName = `Quality_Report_${new Date().toISOString().split('T')[0]}.pdf`;
-      doc.save(fileName);
+          // 时间范围
+          {
+            text: `统计时间：${startDate} ~ ${endDate}`,
+            style: 'subheader',
+            alignment: 'center',
+            margin: [0, 5, 0, 5],
+          },
+          {
+            text: `生成时间：${new Date().toLocaleString('zh-CN')}`,
+            style: 'subheader',
+            alignment: 'center',
+            margin: [0, 0, 0, 15],
+          },
+          // 汇总数据
+          {
+            text: '汇总数据',
+            style: 'sectionTitle',
+          },
+          {
+            columns: summary ? [
+              { text: `总销售数量：${summary.totalSales.toLocaleString()}`, width: '*' },
+              { text: `退货-不良数量：${summary.totalReturnDefective.toLocaleString()}`, width: '*' },
+              { text: `换货-不良数量：${summary.totalReplaceDefective.toLocaleString()}`, width: '*' },
+              { text: `总良品率：${summary.totalYieldRate}`, width: '*' },
+            ] : [],
+            margin: [0, 5, 0, 15],
+          },
+          // 质量数据表格
+          {
+            text: '质量数据明细',
+            style: 'sectionTitle',
+          },
+          {
+            table: {
+              headerRows: 1,
+              widths: [30, '*', 60, 70, 70, 50],
+              body: tableBody,
+            },
+            layout: 'lightHorizontalLines',
+            margin: [0, 5, 0, 20],
+          },
+          // 不良原因统计
+          ...(reasonBody.length > 1 ? [
+            {
+              text: '不良原因合计',
+              style: 'sectionTitle',
+            },
+            {
+              table: {
+                headerRows: 1,
+                widths: [50, '*', 50],
+                body: reasonBody,
+              },
+              layout: 'lightHorizontalLines',
+              margin: [0, 5, 0, 10],
+            },
+            // 不良总计
+            {
+              text: [
+                { text: '退货不良：', bold: true },
+                { text: `${returnReasons.reduce((sum, r) => sum + r.count, 0)}  ` },
+                { text: '换货不良：', bold: true },
+                { text: `${replaceReasons.reduce((sum, r) => sum + r.count, 0)}  ` },
+                { text: '不良总计：', bold: true },
+                { text: `${reasonStats.reduce((sum, r) => sum + r.count, 0)}` },
+              ],
+              margin: [0, 10, 0, 0],
+            },
+          ] : []),
+        ],
+        styles: {
+          header: {
+            fontSize: 18,
+            bold: true,
+            margin: [0, 0, 0, 10],
+          },
+          subheader: {
+            fontSize: 10,
+            color: '#666666',
+          },
+          sectionTitle: {
+            fontSize: 12,
+            bold: true,
+            margin: [0, 10, 0, 5],
+          },
+          tableHeader: {
+            bold: true,
+            fillColor: '#428bca',
+            color: 'white',
+            alignment: 'center',
+          },
+        },
+        defaultStyle: {
+          fontSize: 9,
+        },
+      };
+
+      // 生成并下载PDF
+      pdfMake.createPdf(docDefinition).download(`质量报告_${new Date().toISOString().split('T')[0]}.pdf`);
     } catch (error) {
       console.error('导出PDF失败:', error);
       alert('导出PDF失败，请重试');
