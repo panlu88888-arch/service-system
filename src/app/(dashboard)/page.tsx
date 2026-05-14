@@ -384,13 +384,13 @@ export default function DashboardIndex() {
                         <div className="flex items-center justify-between mb-1">
                           <span className="text-sm font-medium text-gray-800">{item.reason}</span>
                           <span className="text-sm text-gray-500">
-                            <span className="font-semibold text-blue-600">{item.count}</span> 条 ({item.percentage}%)
+                            <span className="font-semibold text-blue-600">{item.count}</span> 条 ({item.percentage})
                           </span>
                         </div>
                         <div className="w-full bg-gray-200 rounded-full h-2">
                           <div
                             className="bg-blue-500 h-2 rounded-full transition-all duration-300"
-                            style={{ width: `${item.percentage}%` }}
+                            style={{ width: item.percentage }}
                           />
                         </div>
                       </div>
