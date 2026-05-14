@@ -42,7 +42,7 @@ export async function GET(request: NextRequest) {
   const { data: orders, error } = await supabase
     .from("after_sales_orders")
     .select("*")
-    .order("created_at", { ascending: false });
+    .order("date", { ascending: false });
 
   if (error) {
     console.error("Query error:", error);
