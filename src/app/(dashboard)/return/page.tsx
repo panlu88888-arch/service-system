@@ -1087,7 +1087,7 @@ export default function ReturnPage() {
                         {visibleColumns.has("customerName") && <td className="px-4 py-3 text-sm text-gray-700 whitespace-nowrap">{order.customerName}</td>}
                         {visibleColumns.has("phone") && <td className="px-4 py-3 text-sm whitespace-nowrap"><CopyableCell value={order.phone} /></td>}
                         {visibleColumns.has("address") && (
-                          <td className="px-4 py-3 text-sm text-gray-500 whitespace-normal max-w-xs truncate">
+                          <td className="px-4 py-3 text-sm text-gray-500 truncate max-w-[100px]">
                             <Tooltip>
                               <TooltipTrigger asChild>
                                 <span>{order.address}</span>
