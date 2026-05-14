@@ -26,7 +26,6 @@ import {
 } from 'lucide-react';
 import * as XLSX from 'xlsx';
 import jsPDF from 'jspdf';
-import { domToPng } from 'modern-screenshot';
 
 interface QualityReportItem {
   model: string;
@@ -242,7 +241,8 @@ export default function QualityReportPage() {
       
       document.body.appendChild(container);
       
-      // 使用modern-screenshot截图
+      // 使用modern-screenshot截图（动态导入）
+      const { domToPng } = await import('modern-screenshot');
       const dataUrl = await domToPng(container, {
         scale: 2,
         backgroundColor: '#ffffff',
