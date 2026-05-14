@@ -210,7 +210,7 @@ export default function QualityReportPage() {
                 <h3 style="font-size: 14px; color: #e67e22; margin-bottom: 8px;">退货不良原因</h3>
                 <div style="display: flex; flex-wrap: wrap; gap: 8px;">
                   ${returnReasons.map(r => `
-                    <span style="display: inline-flex; align-items: center; padding: 4px 12px; background: #fff7f0; border-radius: 4px; font-size: 12px;">
+                    <span style="display: inline-flex; align-items: center; padding: 4px 12px; background: #fff7f0; border-radius: 4px; font-size: 12px; white-space: nowrap;">
                       <span style="color: #333;">${r.reason}</span>
                       <span style="margin-left: 8px; padding: 2px 6px; background: #fdebd0; border-radius: 10px; font-weight: bold; color: #e67e22;">${r.count}</span>
                     </span>
@@ -223,7 +223,7 @@ export default function QualityReportPage() {
                 <h3 style="font-size: 14px; color: #9b59b6; margin-bottom: 8px;">换货不良原因</h3>
                 <div style="display: flex; flex-wrap: wrap; gap: 8px;">
                   ${replaceReasons.map(r => `
-                    <span style="display: inline-flex; align-items: center; padding: 4px 12px; background: #f5f0ff; border-radius: 4px; font-size: 12px;">
+                    <span style="display: inline-flex; align-items: center; padding: 4px 12px; background: #f5f0ff; border-radius: 4px; font-size: 12px; white-space: nowrap;">
                       <span style="color: #333;">${r.reason}</span>
                       <span style="margin-left: 8px; padding: 2px 6px; background: #e8daef; border-radius: 10px; font-weight: bold; color: #9b59b6;">${r.count}</span>
                     </span>
