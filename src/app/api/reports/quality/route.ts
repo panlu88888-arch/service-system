@@ -1,8 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { createClient } from '@supabase/supabase-js';
-
-const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL;
-const supabaseKey = process.env.SUPABASE_SERVICE_KEY || process.env.SUPABASE_ANON_KEY;
+import { getSupabaseClient } from '@/storage/database/supabase-client';
 
 // 统计这5个基础型号
 const BASE_MODELS = [
@@ -135,11 +132,7 @@ export async function GET(request: NextRequest) {
     const startDate = searchParams.get('startDate') || '';
     const endDate = searchParams.get('endDate') || '';
 
-    if (!supabaseUrl || !supabaseKey) {
-      return NextResponse.json({ error: '数据库未配置' }, { status: 500 });
-    }
-
-    const supabase = createClient(supabaseUrl, supabaseKey);
+    const supabase = getSupabaseClient();
 
     // 并行查询三个数据源
     const [salesResult, returnResult, replaceResult] = await Promise.all([
