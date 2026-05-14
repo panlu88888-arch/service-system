@@ -28,19 +28,37 @@ function timeToCron(time: string): string {
 export function getNextRunTime(backupTime: string): Date {
   const [hour, minute] = backupTime.split(":").map(Number);
   
-  // 获取当前时间
+  // 获取当前 UTC 时间
   const now = new Date();
+  const nowUtc = Date.now();
   
-  // 创建一个表示北京时间指定时间的 Date 对象
-  const next = new Date();
-  next.setHours(hour, minute, 0, 0);
+  // 北京时间偏移：UTC+8 = 8小时 = 480分钟
+  const beijingOffsetMs = 8 * 60 * 60 * 1000;
   
-  // 如果今天的时间已过，设置为明天
-  if (next <= now) {
-    next.setDate(next.getDate() + 1);
+  // 当前北京时间的时间戳
+  const nowBeijingMs = nowUtc + beijingOffsetMs;
+  
+  // 计算今天北京时间指定时间的时间戳
+  // 首先获取今天北京时间的日期部分
+  const beijingDate = new Date(nowBeijingMs);
+  const year = beijingDate.getUTCFullYear();
+  const month = beijingDate.getUTCMonth();
+  const day = beijingDate.getUTCDate();
+  
+  // 创建今天北京时间指定时间的 Date 对象（使用 UTC 方法，因为我们要操作的是北京时间的值）
+  const targetBeijingMs = Date.UTC(year, month, day, hour, minute, 0);
+  
+  // 如果目标时间已过，设置为明天
+  let nextBeijingMs = targetBeijingMs;
+  if (targetBeijingMs <= nowBeijingMs) {
+    // 加一天（24小时）
+    nextBeijingMs = targetBeijingMs + 24 * 60 * 60 * 1000;
   }
   
-  return next;
+  // 转换回 UTC 时间戳
+  const nextUtcMs = nextBeijingMs - beijingOffsetMs;
+  
+  return new Date(nextUtcMs);
 }
 
 // 启动定时任务
