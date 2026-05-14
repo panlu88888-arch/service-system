@@ -279,7 +279,7 @@ export default function ReplacePage() {
       afterSalesReason: afterSalesOrder.after_sales_reason || afterSalesOrder.afterSalesReason || "",
       specialNote: afterSalesOrder.special_note || afterSalesOrder.specialNote || "",
       remark: afterSalesOrder.special_note || afterSalesOrder.specialNote || "",
-      afterSalesType: config?.afterSalesTypes?.includes("换货") ? "换货" : (config?.afterSalesTypes?.[0] || ""),
+      afterSalesType: afterSalesOrder.after_sales_type || afterSalesOrder.afterSalesType || "",
       deliveryNo: "",
       deliveryDate: "",
       refundAmount: "",
