@@ -111,6 +111,21 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
     }
   }, [mounted, loading, user, router]);
 
+  // 定时检查自动备份（每5分钟检查一次）
+  useEffect(() => {
+    if (!user) return;
+    
+    // 首次加载时检查一次
+    fetch("/api/backup/schedule").catch(() => {});
+    
+    // 设置定时器，每5分钟检查一次
+    const interval = setInterval(() => {
+      fetch("/api/backup/schedule").catch(() => {});
+    }, 5 * 60 * 1000); // 5分钟
+    
+    return () => clearInterval(interval);
+  }, [user]);
+
   const handleLogout = async () => {
     localStorage.removeItem("user");
     await fetch("/api/auth/logout", { method: "POST" }).catch(() => {});

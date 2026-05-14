@@ -1,10 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseClient } from "@/storage/database/supabase-client";
-import { startScheduledBackup, stopScheduledBackup, getBackupConfig, BackupConfig, getNextRunTime } from "@/lib/backup-scheduler";
+import { startScheduledBackup, stopScheduledBackup, getBackupConfig, BackupConfig, getNextRunTime, checkAndExecuteBackup } from "@/lib/backup-scheduler";
 
 // 获取备份配置
 export async function GET() {
   try {
+    // 在 serverless 环境中，每次访问时检查是否需要执行备份
+    await checkAndExecuteBackup();
+    
     const supabase = getSupabaseClient();
     
     // 默认配置

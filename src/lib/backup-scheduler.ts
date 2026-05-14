@@ -32,8 +32,6 @@ export function getNextRunTime(backupTime: string): Date {
   const now = new Date();
   
   // 创建一个表示北京时间指定时间的 Date 对象
-  // 由于 cron 使用 Asia/Shanghai 时区，我们需要返回一个正确的时间戳
-  // 直接使用本地时间计算（服务器已设置为 Asia/Shanghai）
   const next = new Date();
   next.setHours(hour, minute, 0, 0);
   
@@ -219,6 +217,63 @@ export async function initBackupScheduler(): Promise<void> {
     }
   } catch (error) {
     console.error("[Auto Backup] 初始化失败:", error);
+  }
+}
+
+// 检查并执行自动备份（用于 serverless 环境）
+// 如果当前时间已经过了预定的备份时间，并且今天还没有执行备份，就触发备份
+export async function checkAndExecuteBackup(): Promise<void> {
+  try {
+    const supabase = getSupabaseClient();
+    
+    // 1. 获取备份配置
+    const { data: configData, error: configError } = await supabase
+      .from("system_config")
+      .select("config_value")
+      .eq("config_key", "backup_config")
+      .single();
+    
+    if (configError || !configData?.config_value) {
+      return;
+    }
+    
+    const config = typeof configData.config_value === 'string' 
+      ? JSON.parse(configData.config_value) 
+      : configData.config_value;
+    
+    if (!config.enabled || !config.backupTime) {
+      return;
+    }
+    
+    // 2. 检查今天是否已经执行过自动备份
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    
+    const { data: todayBackup } = await supabase
+      .from("backup_history")
+      .select("id")
+      .eq("backup_type", "scheduled")
+      .gte("created_at", today.toISOString())
+      .limit(1);
+    
+    if (todayBackup && todayBackup.length > 0) {
+      console.log("[Auto Backup] 今天已执行过自动备份");
+      return;
+    }
+    
+    // 3. 检查当前时间是否已经过了预定的备份时间
+    const [hour, minute] = config.backupTime.split(":").map(Number);
+    const now = new Date();
+    const scheduledTimeToday = new Date();
+    scheduledTimeToday.setHours(hour, minute, 0, 0);
+    
+    // 如果当前时间已经过了预定的备份时间
+    if (now >= scheduledTimeToday) {
+      console.log(`[Auto Backup] 检测到需要执行备份，预定时间: ${config.backupTime}，当前时间: ${now.toTimeString().slice(0, 5)}`);
+      await executeBackup();
+    }
+  } catch (error) {
+    console.error("[Auto Backup] 检查备份失败:", error);
   }
 }
 
