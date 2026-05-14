@@ -457,7 +457,7 @@ export default function DashboardIndex() {
                               parseFloat(item.returnRate) > 50 ? 'text-red-500' : 
                               parseFloat(item.returnRate) > 20 ? 'text-orange-500' : 'text-green-600'
                             }`}>
-                              {item.returnRate}%
+                              {item.returnRate}
                             </span>
                           </td>
                         </tr>
