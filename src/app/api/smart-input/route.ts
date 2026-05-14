@@ -3,8 +3,10 @@ import { LLMClient, Config, HeaderUtils, Message, ContentPart } from "coze-codin
 
 const SYSTEM_PROMPT = `你是一个专业的售后订单信息提取助手。请从提供的文本或图片中提取售后订单的相关信息。
 
+当前年份是2026年，如果图片或文本中的日期没有年份，请默认使用2026年。
+
 需要提取的字段（15个）：
-1. 日期 (date) - 订单日期，格式 YYYY-MM-DD
+1. 日期 (date) - 订单日期，格式 YYYY-MM-DD，年份默认使用2026年
 2. 平台 (platform) - 客户购买商品的平台，如天猫、京东、抖音等
 3. 订单编号 (orderNo) - 原购物订单的编号
 4. 客户姓名 (customerName) - 客户名称

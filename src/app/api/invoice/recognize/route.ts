@@ -240,7 +240,7 @@ export async function POST(request: NextRequest) {
 - platform: 购货平台（如天猫、京东、抖音等）
 - orderNo: 订单编号
 - invoiceAmount: 发票金额（数字，如 499.00）
-- invoiceDate: 开票日期（YYYY-MM-DD格式）
+- invoiceDate: 开票日期（YYYY-MM-DD格式，如果图片中没有年份，默认使用当前年份${new Date().getFullYear()}）
 - invoiceTitle: 发票抬头，格式为"抬头名称 纳税人识别号"（如"山西东方古堡文创有限公司 91140502MA0MTPMC11"）
   - 抬头名称：购买方名称，如"山西东方古堡文创有限公司"
   - 纳税人识别号：如"91140502MA0MTPMC11"，通常是15-20位的字母数字组合
