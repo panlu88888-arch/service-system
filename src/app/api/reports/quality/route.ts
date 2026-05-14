@@ -82,11 +82,11 @@ function mapToBaseModel(modelName: string): string | null {
   }
   
   // 模糊匹配：检查是否包含基础型号关键词
+  // 注意：M1白色和麦克风需要精确匹配，不进行模糊匹配
   if (modelName.includes('双键盘')) return '双键盘';
   if (modelName.includes('音箱')) return '二代音箱';
   if (modelName.includes('鼓棒')) return '鼓棒';
-  if (modelName.includes('M1白色') || modelName === 'M1 白色') return 'M1白色';
-  if (modelName.includes('麦克风')) return '麦克风';
+  // M1白色和麦克风不进行模糊匹配，避免把"M1白色电池仓"、"白色麦克风"等计入
   
   return null;
 }
