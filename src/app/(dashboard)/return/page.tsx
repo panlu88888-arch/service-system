@@ -1119,6 +1119,7 @@ function ReturnOrderDialog({ open, onOpenChange, order, onSuccess, initialData }
   // 订单编号重复检测状态
   const [duplicateOrderNo, setDuplicateOrderNo] = useState(false);
   const [checkingDuplicate, setCheckingDuplicate] = useState(false);
+  const duplicateCheckTimeoutRef = useRef<NodeJS.Timeout | null>(null);
 
   // 智能识别状态
   const [smartInputText, setSmartInputText] = useState("");
@@ -1525,10 +1526,24 @@ function ReturnOrderDialog({ open, onOpenChange, order, onSuccess, initialData }
                 onChange={(e) => {
                   const value = e.target.value;
                   setFormData({ ...formData, orderNo: value });
+                  // 清除之前的定时器
+                  if (duplicateCheckTimeoutRef.current) {
+                    clearTimeout(duplicateCheckTimeoutRef.current);
+                  }
+                  // 空值立即重置状态
+                  if (!value || value.trim() === "") {
+                    setDuplicateOrderNo(false);
+                    return;
+                  }
                   // 延迟检测，避免频繁请求
-                  setTimeout(() => checkDuplicate(value), 300);
+                  duplicateCheckTimeoutRef.current = setTimeout(() => checkDuplicate(value), 300);
                 }}
-                onBlur={() => checkDuplicate(formData.orderNo || "")}
+                onBlur={() => {
+                  // 只有有值时才检测
+                  if (formData.orderNo && formData.orderNo.trim() !== "") {
+                    checkDuplicate(formData.orderNo);
+                  }
+                }}
                 placeholder="订单编号"
                 required
                 className={duplicateOrderNo ? "border-orange-500 focus:border-orange-500" : ""}
@@ -1725,9 +1740,11 @@ function AddReturnDialog({ open, onOpenChange, onSuccess, initialData }: {
   // 订单编号重复检测状态
   const [duplicateOrderNo, setDuplicateOrderNo] = useState(false);
   const [checkingDuplicate, setCheckingDuplicate] = useState(false);
+  const duplicateCheckTimeoutRef = useRef<NodeJS.Timeout | null>(null);
 
   // 订单编号重复检测函数
   const checkDuplicate = async (orderNo: string) => {
+    // 空值不检测
     if (!orderNo || orderNo.trim() === "") {
       setDuplicateOrderNo(false);
       return;
@@ -1897,8 +1914,17 @@ function AddReturnDialog({ open, onOpenChange, onSuccess, initialData }: {
                 onChange={(e) => {
                   const value = e.target.value;
                   setFormData({ ...formData, orderNo: value });
-                  // 延迟检测，避免频繁请求
-                  setTimeout(() => checkDuplicate(value), 300);
+                  // 清除之前的定时器
+                  if (duplicateCheckTimeoutRef.current) {
+                    clearTimeout(duplicateCheckTimeoutRef.current);
+                    duplicateCheckTimeoutRef.current = null;
+                  }
+                  // 只有有值时才延迟检测
+                  if (value && value.trim()) {
+                    duplicateCheckTimeoutRef.current = setTimeout(() => checkDuplicate(value), 300);
+                  } else {
+                    setDuplicateOrderNo(false);
+                  }
                 }}
                 onBlur={() => checkDuplicate(formData.orderNo || "")}
                 placeholder="订单编号"
