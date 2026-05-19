@@ -10,7 +10,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { Loader2, Search, X, ScanLine, Upload, Clipboard } from "lucide-react";
+import { Loader2, Search, X, ScanLine, Upload, Clipboard, AlertTriangle } from "lucide-react";
 import { defectiveOptions as defaultDefectiveOptions, formatPrice, convertDefectivesToOptions } from "@/config/options";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import type { ReasonChild } from "@/contexts/config-context";
@@ -31,6 +31,9 @@ export default function AddOrderDialog({ open, onOpenChange, onSuccess, defaultD
   const [formData, setFormData] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
+  // 订单编号重复检测
+  const [duplicateOrderNo, setDuplicateOrderNo] = useState<string | null>(null);
+  const [checkingDuplicate, setCheckingDuplicate] = useState(false);
   // 智能识别状态
   const [smartInputText, setSmartInputText] = useState("");
   const [smartInputImage, setSmartInputImage] = useState("");
@@ -189,6 +192,7 @@ export default function AddOrderDialog({ open, onOpenChange, onSuccess, defaultD
       // 合并默认数据和外部数据
       setFormData({ ...initialData, ...defaultData });
       setErrors({});
+      setDuplicateOrderNo(null);
     }
   }, [open, defaultData]);
 
@@ -206,6 +210,49 @@ export default function AddOrderDialog({ open, onOpenChange, onSuccess, defaultD
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
   };
+
+  // 检查订单编号是否重复
+  const checkDuplicateOrderNo = async (orderNo: string) => {
+    if (!orderNo || orderNo.trim() === "") {
+      setDuplicateOrderNo(null);
+      return;
+    }
+    
+    setCheckingDuplicate(true);
+    try {
+      const res = await fetch(`/api/after-sales?search=${encodeURIComponent(orderNo.trim())}`);
+      const data = await res.json();
+      if (data.success && data.data && data.data.length > 0) {
+        // 检查是否有完全匹配的订单编号
+        const exactMatch = data.data.find((order: { orderNo: string }) => order.orderNo === orderNo.trim());
+        if (exactMatch) {
+          setDuplicateOrderNo(orderNo.trim());
+        } else {
+          setDuplicateOrderNo(null);
+        }
+      } else {
+        setDuplicateOrderNo(null);
+      }
+    } catch (error) {
+      console.error("检查订单编号失败:", error);
+      setDuplicateOrderNo(null);
+    }
+    setCheckingDuplicate(false);
+  };
+
+  // 订单编号变化时实时检查（防抖）
+  useEffect(() => {
+    if (!formData.orderNo) {
+      setDuplicateOrderNo(null);
+      return;
+    }
+    
+    const timer = setTimeout(() => {
+      checkDuplicateOrderNo(formData.orderNo);
+    }, 500);
+    
+    return () => clearTimeout(timer);
+  }, [formData.orderNo]);
 
   // 智能识别处理
   const handleSmartInput = async () => {
@@ -260,6 +307,15 @@ export default function AddOrderDialog({ open, onOpenChange, onSuccess, defaultD
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    
+    // 如果订单编号重复，提示用户确认
+    if (duplicateOrderNo) {
+      const confirmed = window.confirm(`订单编号 "${duplicateOrderNo}" 已存在！\n\n是否仍要继续提交？`);
+      if (!confirmed) {
+        return;
+      }
+    }
+    
     if (!validateForm()) {
       alert("请填写必填项：售后类型和售后原因");
       return;
@@ -481,6 +537,27 @@ export default function AddOrderDialog({ open, onOpenChange, onSuccess, defaultD
                     placeholder="录入员"
                     className="bg-gray-50"
                   />
+                ) : field.key === "orderNo" ? (
+                  <div>
+                    <div className="relative">
+                      <Input
+                        type={field.type || "text"}
+                        value={formData[field.key] || ""}
+                        onChange={(e) => setFormData((prev) => ({ ...prev, [field.key]: e.target.value }))}
+                        readOnly={field.readonly ?? false}
+                        className={duplicateOrderNo ? "border-orange-500 bg-orange-50" : errors[field.key || ""] ? "border-red-500" : ""}
+                      />
+                      {checkingDuplicate && (
+                        <Loader2 className="absolute right-2 top-1/2 -translate-y-1/2 w-4 h-4 animate-spin text-gray-400" />
+                      )}
+                    </div>
+                    {duplicateOrderNo && (
+                      <div className="flex items-center gap-1 mt-1 text-orange-600 text-xs font-medium bg-orange-100 px-2 py-1 rounded">
+                        <AlertTriangle className="w-3 h-3" />
+                        订单编号已存在，是否仍要提交？
+                      </div>
+                    )}
+                  </div>
                 ) : (
                   <Input
                     type={field.type || "text"}
