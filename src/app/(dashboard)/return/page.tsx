@@ -1741,8 +1741,8 @@ function AddReturnDialog({ open, onOpenChange, onSuccess, initialData }: {
     try {
       const res = await fetch(`/api/return?search=${encodeURIComponent(orderNo)}`);
       const data = await res.json();
-      // 检查是否存在相同订单编号
-      const exists = data.orders?.some((o: ReturnOrder) => o.orderNo === orderNo);
+      // 检查是否存在相同订单编号（API返回字段为order_no）
+      const exists = data.data?.some((o: { order_no?: string; orderNo?: string }) => (o.order_no || o.orderNo) === orderNo);
       setDuplicateOrderNo(exists);
     } catch (error) {
       console.error("检查订单编号失败:", error);
