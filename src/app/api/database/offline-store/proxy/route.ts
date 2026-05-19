@@ -6,8 +6,8 @@ export async function GET(request: NextRequest) {
     const searchParams = request.nextUrl.searchParams;
     const search = searchParams.get("search") || "";
 
-    // 外部API地址 - 请替换为实际的API地址
-    const externalApiUrl = process.env.OFFLINE_STORE_API_URL || "https://your-domain.com/api/offline-stores";
+    // 外部API地址
+    const externalApiUrl = process.env.OFFLINE_STORE_API_URL || "https://gbj9svbd9d.coze.site/api/offline-stores";
 
     // 构建请求URL
     const url = new URL(externalApiUrl);
