@@ -1831,6 +1831,10 @@ function AddReturnDialog({ open, onOpenChange, onSuccess, initialData }: {
           snCode: "",
           afterSalesType: initialData.afterSalesType || "",
         });
+        // 检测订单编号是否重复
+        if (initialData.orderNo) {
+          checkDuplicate(initialData.orderNo);
+        }
       } else {
         // 新增模式
         setFormData({
