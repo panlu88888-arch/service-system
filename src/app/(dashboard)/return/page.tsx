@@ -1223,6 +1223,8 @@ function ReturnOrderDialog({ open, onOpenChange, order, onSuccess, initialData }
         afterSalesType: order.afterSalesType || "",
         customerServiceNote: order.customerServiceNote || "",
       });
+      // 编辑模式不检测重复
+      setDuplicateOrderNo(false);
     } else if (initialData) {
       // 从售后订单导入模式
       setFormData({
@@ -1248,10 +1250,18 @@ function ReturnOrderDialog({ open, onOpenChange, order, onSuccess, initialData }
         defective: initialData.defective || "",
         customerServiceNote: initialData.customerServiceNote || initialData.customer_service_note || "",
       });
+      // 导入模式，如果订单编号有值，检测是否重复
+      if (initialData.orderNo && initialData.orderNo.trim()) {
+        checkDuplicate(initialData.orderNo);
+      } else {
+        setDuplicateOrderNo(false);
+      }
     } else if (open) {
       // 新增模式（仅在对话框打开时重置）
       const today = new Date().toISOString().split("T")[0];
       setFormData({ date: today, refundDate: today, arrivalDate: today, refundStatus: "待处理", afterSalesType: "退货" });
+      // 新增模式重置重复检测状态
+      setDuplicateOrderNo(false);
     }
   }, [order, initialData, open]);
 
@@ -1833,6 +1843,8 @@ function AddReturnDialog({ open, onOpenChange, onSuccess, initialData }: {
           refundStatus: (initialData as unknown as ReturnOrder).refundStatus || "",
         };
         setFormData(orderRecord);
+        // 编辑模式不检测重复
+        setDuplicateOrderNo(false);
       } else if (initialData) {
         // 从售后订单导入模式
         setFormData({
@@ -1849,8 +1861,10 @@ function AddReturnDialog({ open, onOpenChange, onSuccess, initialData }: {
           afterSalesType: initialData.afterSalesType || "",
         });
         // 检测订单编号是否重复
-        if (initialData.orderNo) {
+        if (initialData.orderNo && initialData.orderNo.trim()) {
           checkDuplicate(initialData.orderNo);
+        } else {
+          setDuplicateOrderNo(false);
         }
       } else {
         // 新增模式
