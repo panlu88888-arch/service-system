@@ -40,6 +40,14 @@ const navItems: NavItem[] = [
       { href: "/reports/model", label: "型号报告", icon: "📱" },
     ]
   },
+  { 
+    href: "/database", 
+    label: "数据库", 
+    icon: "🗄️",
+    children: [
+      { href: "/database/offline-store", label: "线下门店", icon: "🏪" },
+    ]
+  },
 ];
 
 export default function DashboardLayout({ children }: DashboardLayoutProps) {
