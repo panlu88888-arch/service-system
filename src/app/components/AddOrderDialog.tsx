@@ -224,7 +224,7 @@ export default function AddOrderDialog({ open, onOpenChange, onSuccess, defaultD
       const data = await res.json();
       if (data.success && data.data && data.data.length > 0) {
         // 检查是否有完全匹配的订单编号
-        const exactMatch = data.data.find((order: { orderNo: string }) => order.orderNo === orderNo.trim());
+        const exactMatch = data.data.find((order: { order_no: string }) => order.order_no === orderNo.trim());
         if (exactMatch) {
           setDuplicateOrderNo(orderNo.trim());
         } else {
