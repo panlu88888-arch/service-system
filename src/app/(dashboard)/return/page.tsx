@@ -1265,6 +1265,19 @@ function ReturnOrderDialog({ open, onOpenChange, order, onSuccess, initialData }
     }
   }, [order, initialData, open]);
 
+  // 从售后导入时，自动检测订单编号是否重复
+  useEffect(() => {
+    // 仅在打开对话框且有导入数据且不是编辑模式时检测
+    if (open && initialData && !order && initialData.orderNo && initialData.orderNo.trim()) {
+      // 使用 setTimeout 确保 formData 已经更新
+      const timer = setTimeout(() => {
+        checkDuplicate(initialData.orderNo);
+      }, 100);
+      return () => clearTimeout(timer);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, initialData, order]);
+
   // 智能识别 - 处理图片文件
   const handleSmartInputImageFile = async (file: File) => {
     setSmartInputLoading(true);
