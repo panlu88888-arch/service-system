@@ -373,6 +373,7 @@ export default function ReturnPage() {
   };
 
   // 初始化时间范围
+
   useEffect(() => {
     // 列表时间范围默认"本月"
     const range = getDateRange("thisMonth");
@@ -1115,6 +1116,10 @@ function ReturnOrderDialog({ open, onOpenChange, order, onSuccess, initialData }
     refundStatus: "待处理",
   });
   const [saving, setSaving] = useState(false);
+  // 订单编号重复检测状态
+  const [duplicateOrderNo, setDuplicateOrderNo] = useState(false);
+  const [checkingDuplicate, setCheckingDuplicate] = useState(false);
+
   // 智能识别状态
   const [smartInputText, setSmartInputText] = useState("");
   const [smartInputImage, setSmartInputImage] = useState("");
@@ -1124,6 +1129,32 @@ function ReturnOrderDialog({ open, onOpenChange, order, onSuccess, initialData }
   const smartInputFileRef = useRef<HTMLInputElement>(null);
   const smartInputPasteRef = useRef<HTMLDivElement>(null);
   const [smartInputDragging, setSmartInputDragging] = useState(false);
+
+  // 检查订单编号是否重复
+  const checkDuplicate = async (orderNo: string) => {
+    if (!orderNo.trim() || order) {
+      // 空值或编辑模式不检测
+      setDuplicateOrderNo(false);
+      return;
+    }
+    setCheckingDuplicate(true);
+    try {
+      const res = await fetch("/api/return?search=" + encodeURIComponent(orderNo.trim()));
+      const data = await res.json();
+      if (data.success && data.data) {
+        // 检查是否有完全匹配的订单编号
+        const exactMatch = data.data.find((order: { order_no: string }) => order.order_no === orderNo.trim());
+        setDuplicateOrderNo(!!exactMatch);
+      } else {
+        setDuplicateOrderNo(false);
+      }
+    } catch (error) {
+      console.error("检查订单编号失败:", error);
+      setDuplicateOrderNo(false);
+    } finally {
+      setCheckingDuplicate(false);
+    }
+  };
 
   // 将 config.afterSalesReasons 转换为 ReasonSelect 需要的格式（支持三级分类）
   const reasonOptions = config?.afterSalesReasons?.map(item => ({
@@ -1329,6 +1360,15 @@ function ReturnOrderDialog({ open, onOpenChange, order, onSuccess, initialData }
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     console.log("提交表单数据:", formData);
+
+    // 新增模式下检查订单编号是否重复
+    if (!order && duplicateOrderNo) {
+      const confirm = window.confirm("订单编号已存在，是否仍要提交？");
+      if (!confirm) {
+        return;
+      }
+    }
+
     setSaving(true);
 
     const url = order ? `/api/return/${order.id}` : "/api/return";
@@ -1482,10 +1522,20 @@ function ReturnOrderDialog({ open, onOpenChange, order, onSuccess, initialData }
               <label className="text-sm font-medium text-gray-700">订单编号</label>
               <Input
                 value={formData.orderNo || ""}
-                onChange={(e) => setFormData({ ...formData, orderNo: e.target.value })}
+                onChange={(e) => {
+                  const value = e.target.value;
+                  setFormData({ ...formData, orderNo: value });
+                  // 延迟检测，避免频繁请求
+                  setTimeout(() => checkDuplicate(value), 300);
+                }}
+                onBlur={() => checkDuplicate(formData.orderNo || "")}
                 placeholder="订单编号"
                 required
+                className={duplicateOrderNo ? "border-orange-500 focus:border-orange-500" : ""}
               />
+              {duplicateOrderNo && (
+                <p className="text-sm text-red-500 mt-1">该订单编号已存在，请确认是否重复录入</p>
+              )}
             </div>
           </div>
 
@@ -1672,6 +1722,34 @@ function AddReturnDialog({ open, onOpenChange, onSuccess, initialData }: {
   const { config } = useConfig();
   const [formData, setFormData] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
+  // 订单编号重复检测状态
+  const [duplicateOrderNo, setDuplicateOrderNo] = useState(false);
+  const [checkingDuplicate, setCheckingDuplicate] = useState(false);
+
+  // 订单编号重复检测函数
+  const checkDuplicate = async (orderNo: string) => {
+    if (!orderNo || orderNo.trim() === "") {
+      setDuplicateOrderNo(false);
+      return;
+    }
+    // 编辑模式不检测
+    if (initialData?.id) {
+      setDuplicateOrderNo(false);
+      return;
+    }
+    setCheckingDuplicate(true);
+    try {
+      const res = await fetch(`/api/return?search=${encodeURIComponent(orderNo)}`);
+      const data = await res.json();
+      // 检查是否存在相同订单编号
+      const exists = data.orders?.some((o: ReturnOrder) => o.orderNo === orderNo);
+      setDuplicateOrderNo(exists);
+    } catch (error) {
+      console.error("检查订单编号失败:", error);
+    } finally {
+      setCheckingDuplicate(false);
+    }
+  };
 
   // 将 config.afterSalesReasons 转换为 ReasonSelect 需要的格式（支持三级分类）
   const reasonOptions = config?.afterSalesReasons?.map(item => ({
@@ -1759,12 +1837,22 @@ function AddReturnDialog({ open, onOpenChange, onSuccess, initialData }: {
           date: new Date().toISOString().split("T")[0],
           refundStatus: "待处理",
         });
+        setDuplicateOrderNo(false); // 重置重复检测状态
       }
     }
   }, [open, initialData]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    
+    // 如果订单编号重复，提示用户确认
+    if (duplicateOrderNo) {
+      const confirmed = window.confirm("订单编号已存在，是否仍要提交？");
+      if (!confirmed) {
+        return;
+      }
+    }
+    
     setSaving(true);
     try {
       const res = await fetch("/api/return", {
@@ -1800,7 +1888,22 @@ function AddReturnDialog({ open, onOpenChange, onSuccess, initialData }: {
             </div>
             <div>
               <label className="text-sm font-medium text-gray-700">订单编号</label>
-              <Input value={formData.orderNo || ""} onChange={(e) => setFormData({ ...formData, orderNo: e.target.value })} placeholder="订单编号" required />
+              <Input
+                value={formData.orderNo || ""}
+                onChange={(e) => {
+                  const value = e.target.value;
+                  setFormData({ ...formData, orderNo: value });
+                  // 延迟检测，避免频繁请求
+                  setTimeout(() => checkDuplicate(value), 300);
+                }}
+                onBlur={() => checkDuplicate(formData.orderNo || "")}
+                placeholder="订单编号"
+                required
+                className={duplicateOrderNo ? "border-orange-500 focus:border-orange-500" : ""}
+              />
+              {duplicateOrderNo && (
+                <p className="text-sm text-red-500 mt-1">该订单编号已存在，请确认是否重复录入</p>
+              )}
             </div>
           </div>
 
