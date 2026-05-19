@@ -126,6 +126,7 @@ export async function POST(request: NextRequest) {
     replace_quantity: body.replace_quantity || null,
     replace_reason: body.replace_reason || null,
     replace_status: body.replace_status || null,
+    after_sales_type: body.after_sales_type || null,
     new_logistics_no: body.new_logistics_no || null,
     old_logistics_no: body.old_logistics_no || null,
     delivery_date: body.delivery_date || null,
