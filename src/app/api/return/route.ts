@@ -54,17 +54,27 @@ export async function GET(request: NextRequest) {
   }
 
   let orderList: ReturnOrder[] = (orders || []) as ReturnOrder[];
-  
-  // 按到仓时间降序排序（最新在前），空值排到最后
+
+  // 排序逻辑：
+  // 1. 按到仓日期排序（有日期的排前面，日期降序）
+  // 2. 相同到仓日期的按新增顺序排序（created_at 降序，最新录入的在前）
   orderList.sort((a, b) => {
     const dateA = a.arrival_date || "";
     const dateB = b.arrival_date || "";
+
+    // 都有到仓日期，按日期降序
     if (dateA && dateB) {
-      return dateB.localeCompare(dateA); // 降序
+      const dateCompare = dateB.localeCompare(dateA);
+      if (dateCompare !== 0) return dateCompare;
+      // 相同日期，按新增时间降序（最新录入的在前）
+      return (b.created_at || "").localeCompare(a.created_at || "");
     }
-    if (dateA) return -1; // A 有值排前面
-    if (dateB) return 1;  // B 有值排前面
-    return 0;
+    // A 有值排前面
+    if (dateA) return -1;
+    // B 有值排前面
+    if (dateB) return 1;
+    // 都没有到仓日期，按新增时间降序
+    return (b.created_at || "").localeCompare(a.created_at || "");
   });
 
   // Apply filters
