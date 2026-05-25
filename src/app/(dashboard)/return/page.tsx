@@ -319,7 +319,7 @@ export default function ReturnPage() {
       note: data.note || "",
       returnLogisticsNo: data.returnLogisticsNo || "",
       warehouseDate: data.warehouseDate || data.到仓日期 || data.仓库日期 || data.arrivalDate || "",
-      refundStatus: data.refundStatus || "待处理",
+      refundStatus: data.refundStatus || "已完成",
       model: data.model || "",
       defective: data.defective || data.defectiveProduct || data.副品 || "",
       snCode: data.snCode || data.SN码 || data.serialNumber || "",
@@ -397,7 +397,7 @@ export default function ReturnPage() {
     special_note: String(record.special_note || ""),
     returnLogisticsNo: String(record.return_logistics_no || ""),
     refundAmount: String(record.refund_amount || record.price || ""),
-    refundStatus: String(record.refund_status || "待处理"),
+    refundStatus: String(record.refund_status || "已完成"),
     specialNote: String(record.remark || ""),
     model: String(record.model || ""),
     defective: String(record.defective || ""),
@@ -1113,7 +1113,7 @@ function ReturnOrderDialog({ open, onOpenChange, order, onSuccess, initialData }
     date: today,
     refundDate: today,
     arrivalDate: today,
-    refundStatus: "待处理",
+    refundStatus: "已完成",
   });
   const [saving, setSaving] = useState(false);
   // 订单编号重复检测状态
@@ -1239,7 +1239,7 @@ function ReturnOrderDialog({ open, onOpenChange, order, onSuccess, initialData }
         remark: initialData.remark || initialData.specialNote || "",
         returnLogisticsNo: initialData.returnLogisticsNo || "",
         refundAmount: initialData.refundAmount || initialData.price || "", // 优先使用导入的退款金额
-        refundStatus: "待处理",
+        refundStatus: "已完成",
         specialNote: initialData.specialNote || "",
         model: initialData.model || "",
         recorder: initialData.recorder || "",
@@ -1259,7 +1259,7 @@ function ReturnOrderDialog({ open, onOpenChange, order, onSuccess, initialData }
     } else if (open) {
       // 新增模式（仅在对话框打开时重置）
       const today = new Date().toISOString().split("T")[0];
-      setFormData({ date: today, refundDate: today, arrivalDate: today, refundStatus: "待处理", afterSalesType: "退货" });
+      setFormData({ date: today, refundDate: today, arrivalDate: today, refundStatus: "已完成", afterSalesType: "退货" });
       // 新增模式重置重复检测状态
       setDuplicateOrderNo(false);
     }
@@ -1412,7 +1412,7 @@ function ReturnOrderDialog({ open, onOpenChange, order, onSuccess, initialData }
       return_logistics_no: formData.returnLogisticsNo,
       model: formData.model,
       special_note: formData.specialNote || formData.remark,
-      refund_status: formData.refundStatus || "待处理",
+      refund_status: formData.refundStatus || "已完成",
       after_sales_type: formData.afterSalesType,
       defective: formData.defective,
       sn_code: formData.snCode,
@@ -1685,7 +1685,7 @@ function ReturnOrderDialog({ open, onOpenChange, order, onSuccess, initialData }
             <div>
               <label className="text-sm font-medium text-gray-700">退款状态</label>
               <select
-                value={formData.refundStatus || "待处理"}
+                value={formData.refundStatus || "已完成"}
                 onChange={(e) => setFormData({ ...formData, refundStatus: e.target.value })}
                 className="w-full h-10 border border-gray-300 rounded px-3 text-sm"
               >
@@ -1867,7 +1867,7 @@ function AddReturnDialog({ open, onOpenChange, onSuccess, initialData }: {
           returnLogisticsNo: initialData.returnLogisticsNo || "",
           refundAmount: initialData.price || "",
           customerServiceNote: initialData.customerServiceNote || "",
-          refundStatus: "待处理",
+          refundStatus: "已完成",
           refundDate: new Date().toISOString().split("T")[0],
           arrivalDate: new Date().toISOString().split("T")[0],
           snCode: "",
@@ -1883,7 +1883,7 @@ function AddReturnDialog({ open, onOpenChange, onSuccess, initialData }: {
         // 新增模式
         setFormData({
           date: new Date().toISOString().split("T")[0],
-          refundStatus: "待处理",
+          refundStatus: "已完成",
         });
         setDuplicateOrderNo(false); // 重置重复检测状态
       }
@@ -2032,7 +2032,7 @@ function AddReturnDialog({ open, onOpenChange, onSuccess, initialData }: {
             </div>
             <div>
               <label className="text-sm font-medium text-gray-700">退款状态</label>
-              <select value={formData.refundStatus || "待处理"} onChange={(e) => setFormData({ ...formData, refundStatus: e.target.value })} className="w-full border border-gray-300 rounded px-3 py-2">
+              <select value={formData.refundStatus || "已完成"} onChange={(e) => setFormData({ ...formData, refundStatus: e.target.value })} className="w-full border border-gray-300 rounded px-3 py-2">
                 {refundStatuses.map((s) => <option key={s} value={s}>{s}</option>)}
               </select>
             </div>
