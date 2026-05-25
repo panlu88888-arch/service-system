@@ -55,7 +55,7 @@ const defaultDetailItem = (): SalesDetailItem => ({
   quantity: 0,
   unitPrice: 0,
   totalPrice: 0,
-  warehouse: '',
+  warehouse: '惠州仓',
   note: '',
 });
 
