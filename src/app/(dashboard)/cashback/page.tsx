@@ -70,7 +70,7 @@ export default function CashbackPage() {
   const [platform, setPlatform] = useState("");
   const [startDate, setStartDate] = useState<Date | undefined>();
   const [endDate, setEndDate] = useState<Date | undefined>();
-  const [timeType, setTimeType] = useState<"thisMonth" | "custom">("thisMonth");
+  const [timeType, setTimeType] = useState<"all" | "thisMonth" | "custom">("all");
   const [startDateStr, setStartDateStr] = useState("");
   const [endDateStr, setEndDateStr] = useState("");
   const [loading, setLoading] = useState(false);
@@ -101,16 +101,7 @@ export default function CashbackPage() {
     recorder: "",
   });
 
-  // 初始化本月日期
-  useEffect(() => {
-    const now = new Date();
-    const year = now.getFullYear();
-    const month = now.getMonth();
-    const firstDay = new Date(year, month, 1);
-    const lastDay = new Date(year, month + 1, 0);
-    setStartDate(firstDay);
-    setEndDate(lastDay);
-  }, []);
+
 
   useEffect(() => {
     fetchData();
@@ -162,9 +153,12 @@ export default function CashbackPage() {
     setPage(1);
   };
 
-  const handleTimeTypeChange = (type: "thisMonth" | "custom") => {
+  const handleTimeTypeChange = (type: "all" | "thisMonth" | "custom") => {
     setTimeType(type);
-    if (type === "thisMonth") {
+    if (type === "all") {
+      setStartDate(undefined);
+      setEndDate(undefined);
+    } else if (type === "thisMonth") {
       const now = new Date();
       const year = now.getFullYear();
       const month = now.getMonth();
@@ -580,6 +574,7 @@ export default function CashbackPage() {
             </SelectContent>
           </Select>
           <div className="flex items-center gap-1">
+            <Button size="sm" variant={timeType === "all" ? "default" : "outline"} onClick={() => handleTimeTypeChange("all")}>全部</Button>
             <Button size="sm" variant={timeType === "thisMonth" ? "default" : "outline"} onClick={() => handleTimeTypeChange("thisMonth")}>本月</Button>
             <Button size="sm" variant={timeType === "custom" ? "default" : "outline"} onClick={() => handleTimeTypeChange("custom")}>自定义</Button>
           </div>
