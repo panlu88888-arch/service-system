@@ -304,6 +304,18 @@ export default function SalesStatsPage() {
     setFilters((prev) => ({ ...prev, startDate: range.start, endDate: range.end }));
   };
 
+  const setToday = () => {
+    const today = new Date().toISOString().split("T")[0];
+    setFilters((prev) => ({ ...prev, startDate: today, endDate: today }));
+  };
+
+  const setYesterday = () => {
+    const yesterday = new Date();
+    yesterday.setDate(yesterday.getDate() - 1);
+    const yesterdayStr = yesterday.toISOString().split("T")[0];
+    setFilters((prev) => ({ ...prev, startDate: yesterdayStr, endDate: yesterdayStr }));
+  };
+
   // 下载导入模板
   const downloadTemplate = () => {
     window.open("/api/sales-stats/template", "_blank");
@@ -522,6 +534,8 @@ export default function SalesStatsPage() {
                   value={filters.endDate}
                   onChange={(e) => setFilters((f) => ({ ...f, endDate: e.target.value }))}
                 />
+                <Button variant="outline" size="sm" onClick={setToday}>今日</Button>
+                <Button variant="outline" size="sm" onClick={setYesterday}>昨日</Button>
                 <Button variant="outline" size="sm" onClick={setThisMonth}>本月</Button>
               </div>
             </div>
