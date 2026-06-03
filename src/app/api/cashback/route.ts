@@ -64,18 +64,21 @@ export async function GET(request: NextRequest) {
 
       if (error) throw error;
 
-      // 按 cashback_date 排序（空日期排最后），然后按登记日期降序
+      // 按 cashback_date 排序（空日期排最前），有日期的按返现日期降序
       let sortedData = [...(data || [])].sort((a, b) => {
         const dateA = a.cashback_date ? new Date(a.cashback_date).getTime() : 0;
         const dateB = b.cashback_date ? new Date(b.cashback_date).getTime() : 0;
-        // 有日期的排前面，空日期排后面
-        if (dateA && dateB) return dateB - dateA;
-        if (dateA) return -1;  // A有日期，B没有，A排前面
-        if (dateB) return 1;   // B有日期，A没有，B排前面
-        // 都没有返现日期，按登记日期降序
-        const regA = a.date ? new Date(a.date).getTime() : 0;
-        const regB = b.date ? new Date(b.date).getTime() : 0;
-        return regB - regA;
+        // 空日期排最前面，有日期的排后面
+        if (!dateA && !dateB) {
+          // 都没有返现日期，按登记日期降序
+          const regA = a.date ? new Date(a.date).getTime() : 0;
+          const regB = b.date ? new Date(b.date).getTime() : 0;
+          return regB - regA;
+        }
+        if (!dateA) return -1;  // A没有日期，排前面
+        if (!dateB) return 1;   // B没有日期，排前面
+        // 都有日期，按返现日期降序（最新的在前）
+        return dateB - dateA;
       });
 
       return NextResponse.json({
@@ -113,18 +116,21 @@ export async function GET(request: NextRequest) {
         );
       }
 
-      // Sort by cashback_date descending (空日期排最前)
+      // Sort by cashback_date (空日期排最前，有日期的按返现日期降序)
       filtered.sort((a, b) => {
         const dateA = a.cashback_date ? new Date(a.cashback_date).getTime() : 0;
         const dateB = b.cashback_date ? new Date(b.cashback_date).getTime() : 0;
-        // 有日期的排后面，空日期排前面
-        if (dateA && dateB) return dateB - dateA;
-        if (dateA) return 1;  // A有日期，B没有，B排前面
-        if (dateB) return -1; // B有日期，A没有，A排前面
-        // 都没有，按登记日期排序
-        const regA = a.date ? new Date(a.date).getTime() : 0;
-        const regB = b.date ? new Date(b.date).getTime() : 0;
-        return regB - regA;
+        // 空日期排最前面
+        if (!dateA && !dateB) {
+          // 都没有返现日期，按登记日期降序
+          const regA = a.date ? new Date(a.date).getTime() : 0;
+          const regB = b.date ? new Date(b.date).getTime() : 0;
+          return regB - regA;
+        }
+        if (!dateA) return -1;  // A没有日期，排前面
+        if (!dateB) return 1;   // B没有日期，排前面
+        // 都有日期，按返现日期降序（最新的在前）
+        return dateB - dateA;
       });
 
       // Pagination
