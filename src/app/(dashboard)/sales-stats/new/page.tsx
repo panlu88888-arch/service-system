@@ -72,6 +72,9 @@ export default function SalesStatsNewPage() {
     details: [defaultDetailItem()],
   });
 
+  // 计算总价合计
+  const totalAmount = formData.details.reduce((sum, item) => sum + (item.totalPrice || 0), 0);
+
   // Get flat model list for dropdown
   const getFlatModels = (configData: ConfigData | null): { label: string; value: string; category: string }[] => {
     if (!configData?.models) return [];
@@ -452,6 +455,17 @@ export default function SalesStatsNewPage() {
                     </tr>
                   ))}
                 </tbody>
+                <tfoot>
+                  <tr className="bg-gray-100 font-medium">
+                    <td className="px-4 py-3 border border-gray-200 text-center" colSpan={4}>
+                      总价合计
+                    </td>
+                    <td className="px-4 py-3 border border-gray-200 text-right text-blue-600 font-semibold">
+                      ¥{totalAmount.toFixed(2)}
+                    </td>
+                    <td className="px-4 py-3 border border-gray-200" colSpan={2}></td>
+                  </tr>
+                </tfoot>
               </table>
             </div>
           </div>
