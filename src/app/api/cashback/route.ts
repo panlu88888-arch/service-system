@@ -37,8 +37,7 @@ export async function GET(request: NextRequest) {
     if (supabase) {
       let query = supabase
         .from("cashback_orders")
-        .select("*", { count: "exact" })
-        .order("created_at", { ascending: false });
+        .select("*", { count: "exact" });
 
       // Apply filters
       if (platform) {
@@ -56,16 +55,13 @@ export async function GET(request: NextRequest) {
         );
       }
 
-      const from = (page - 1) * pageSize;
-      const to = from + pageSize - 1;
-      query = query.range(from, to);
-
-      const { data, error, count } = await query;
+      // 先获取所有数据，排序后再分页
+      const { data: allData, error, count } = await query;
 
       if (error) throw error;
 
       // 按 cashback_date 排序（空日期排最前），有日期的按返现日期降序
-      let sortedData = [...(data || [])].sort((a, b) => {
+      let sortedData = [...(allData || [])].sort((a, b) => {
         const dateA = a.cashback_date ? new Date(a.cashback_date).getTime() : 0;
         const dateB = b.cashback_date ? new Date(b.cashback_date).getTime() : 0;
         // 空日期排最前面，有日期的排后面
@@ -81,8 +77,13 @@ export async function GET(request: NextRequest) {
         return dateB - dateA;
       });
 
+      // 排序后再分页
+      const from = (page - 1) * pageSize;
+      const to = from + pageSize;
+      const paginatedData = sortedData.slice(from, to);
+
       return NextResponse.json({
-        data: sortedData,
+        data: paginatedData,
         total: count || 0,
         page,
         pageSize,
