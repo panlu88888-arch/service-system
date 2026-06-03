@@ -524,15 +524,17 @@ export default function SalesStatsPage() {
                 type="date"
                 value={filters.startDate}
                 onChange={(e) => setFilters((f) => ({ ...f, startDate: e.target.value }))}
+                className="min-w-[140px]"
               />
             </div>
             <div className="flex-1 min-w-[200px]">
               <div className="text-sm text-gray-500 mb-1">结束日期</div>
-              <div className="flex gap-2">
+              <div className="flex gap-2 items-center">
                 <Input
                   type="date"
                   value={filters.endDate}
                   onChange={(e) => setFilters((f) => ({ ...f, endDate: e.target.value }))}
+                  className="min-w-[140px]"
                 />
                 <Button variant="outline" size="sm" onClick={setToday}>今日</Button>
                 <Button variant="outline" size="sm" onClick={setYesterday}>昨日</Button>
