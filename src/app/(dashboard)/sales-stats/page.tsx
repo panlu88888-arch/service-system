@@ -518,13 +518,12 @@ export default function SalesStatsPage() {
                 </PopoverContent>
               </Popover>
             </div>
-            <div className="flex-1 min-w-[200px]">
+            <div className="w-[140px]">
               <div className="text-sm text-gray-500 mb-1">开始日期</div>
               <Input
                 type="date"
                 value={filters.startDate}
                 onChange={(e) => setFilters((f) => ({ ...f, startDate: e.target.value }))}
-                className="min-w-[140px]"
               />
             </div>
             <div className="flex-1 min-w-[200px]">
