@@ -37,7 +37,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
 import { CopyableCell } from "@/components/ui/copyable-cell";
-import { Plus, Search, Trash2, Edit, ChevronLeft, ChevronRight, Upload, X, Image as ImageIcon, Download, FileSpreadsheet } from "lucide-react";
+import { Plus, Search, Trash2, Edit, ChevronLeft, ChevronRight, Upload, X, Image as ImageIcon, Download, FileSpreadsheet, Clipboard } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { format } from "date-fns";
 
@@ -713,6 +713,32 @@ export default function CashbackPage() {
                     <div className="flex gap-1">
                       <Button variant="ghost" size="sm" onClick={() => handleEdit(order)}>
                         <Edit className="w-4 h-4" />
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => {
+                          // 复制订单信息到新增表单（排除返现日期、聊天截图）
+                          setFormData({
+                            date: format(new Date(), "yyyy-MM-dd"),
+                            platform: order.platform || "",
+                            order_no: order.order_no || "",
+                            customer_name: order.customer_name || "",
+                            price: order.price || "",
+                            cashback_reason: order.cashback_reason || "",
+                            cashback_amount: order.cashback_amount || "",
+                            cashback_account: order.cashback_account || "",
+                            cashback_date: "",
+                            account_set: order.account_set || "",
+                            chat_screenshot: "",
+                            recorder: order.recorder || "",
+                          });
+                          setEditingOrder(null);
+                          setDialogOpen(true);
+                        }}
+                        title="复制新增"
+                      >
+                        <Clipboard className="w-4 h-4 text-blue-500" />
                       </Button>
                       <Button
                         variant="ghost"

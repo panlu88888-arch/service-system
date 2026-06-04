@@ -30,6 +30,7 @@ import {
   X,
   Sparkles,
   Download,
+  Clipboard,
 } from "lucide-react";
 import { useConfig, defaultConfig } from "@/contexts/config-context";
 
@@ -645,6 +646,28 @@ export default function InvoicePage() {
                             className="p-1 hover:bg-gray-200 rounded transition-colors"
                           >
                             <Edit2 className="w-4 h-4 text-blue-600" />
+                          </button>
+                          <button
+                            onClick={() => {
+                              // 复制订单信息到新增表单（排除发票日期）
+                              setFormData({
+                                date: new Date().toISOString().split("T")[0],
+                                platform: order.platform || "",
+                                orderNo: order.orderNo || "",
+                                model: order.model || "",
+                                invoiceAmount: order.invoiceAmount || "",
+                                invoiceInfo: order.invoiceInfo || "",
+                                email: order.email || "",
+                                invoiceDate: "",
+                                customerServiceNote: order.customerServiceNote || "",
+                              });
+                              setEditOrder(null);
+                              setIsDialogOpen(true);
+                            }}
+                            className="p-1 hover:bg-blue-100 rounded transition-colors"
+                            title="复制新增"
+                          >
+                            <Clipboard className="w-4 h-4 text-blue-500" />
                           </button>
                           <button
                             onClick={() => handleDelete(order.id)}
