@@ -824,6 +824,30 @@ export default function ReplacePage() {
                         <button onClick={() => { setEditOrder(order); setEditDialogOpen(true); }} className="p-1 hover:bg-gray-200 rounded">
                           <Edit2 className="w-4 h-4 text-gray-600" />
                         </button>
+                        <button 
+                          onClick={() => {
+                            // 复制订单信息到新增表单（排除日期、寄出快递单号、出库日期）
+                            setImportData({
+                              orderNo: order.orderNo || "",
+                              customerName: order.customerName || "",
+                              phone: order.phone || "",
+                              address: order.address || "",
+                              model: order.model || "",
+                              defective: order.defective || "",
+                              afterSalesReason: order.afterSalesReason || "",
+                              specialNote: order.specialNote || "",
+                              platform: order.platform || "",
+                              afterSalesType: order.afterSalesType || "",
+                              returnLogisticsNo: order.returnLogisticsNo || "",
+                              recorder: order.recorder || "",
+                            });
+                            setAddDialogOpen(true);
+                          }} 
+                          className="p-1 hover:bg-blue-100 rounded" 
+                          title="复制新增"
+                        >
+                          <Clipboard className="w-4 h-4 text-blue-500" />
+                        </button>
                         <button onClick={() => handleDelete(order.id)} className="p-1 hover:bg-red-100 rounded">
                           <Trash2 className="w-4 h-4 text-red-500" />
                         </button>
