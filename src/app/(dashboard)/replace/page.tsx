@@ -665,6 +665,14 @@ export default function ReplacePage() {
                 今日
               </Button>
               <Button
+                variant={timeRange === "yesterday" ? "default" : "outline"}
+                size="sm"
+                onClick={() => handleTimeRangeChange("yesterday")}
+                className={timeRange === "yesterday" ? "bg-blue-500" : ""}
+              >
+                昨日
+              </Button>
+              <Button
                 variant={timeRange === "thisMonth" ? "default" : "outline"}
                 size="sm"
                 onClick={() => handleTimeRangeChange("thisMonth")}
