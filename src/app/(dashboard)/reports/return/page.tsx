@@ -1,16 +1,14 @@
 "use client";
 
-import { useState, useEffect, useCallback, useRef } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { BarChart3, Loader2, Download } from "lucide-react";
-import { domToPng } from "modern-screenshot";
-import jsPDF from "jspdf";
+import ExcelJS from "exceljs";
 
 export default function ReturnReportPage() {
-  // 退货原因分析导出ref
-  const analysisRef = useRef<HTMLDivElement>(null);
-  const [exportingPdf, setExportingPdf] = useState(false);
+  // 退货原因分析导出状态
+  const [exportingExcel, setExportingExcel] = useState(false);
 
   // 退货原因分析状态
   const [analysisTimeType, setAnalysisTimeType] = useState("thisMonth");
@@ -104,67 +102,78 @@ export default function ReturnReportPage() {
     fetchReturnRate();
   }, [fetchAnalysis, fetchReturnRate]);
 
-  // 导出退货原因分析PDF
-  const exportAnalysisPdf = async () => {
-    if (!analysisRef.current) return;
+  // 导出退货原因分析Excel
+  const exportAnalysisExcel = async () => {
+    if (!analysisData) return;
     
-    setExportingPdf(true);
+    setExportingExcel(true);
     try {
-      const dataUrl = await domToPng(analysisRef.current, {
-        scale: 2,
-        backgroundColor: "#ffffff",
+      // 创建工作簿
+      const workbook = new ExcelJS.Workbook();
+      const worksheet = workbook.addWorksheet('退货原因分析');
+
+      // 设置列宽
+      worksheet.columns = [
+        { header: '退货原因', key: 'reason', width: 30 },
+        { header: '数量', key: 'count', width: 15 },
+        { header: '占比', key: 'percentage', width: 15 },
+      ];
+
+      // 添加标题行样式
+      worksheet.getRow(1).font = { bold: true };
+      worksheet.getRow(1).alignment = { horizontal: 'center' };
+      worksheet.getRow(1).fill = {
+        type: 'pattern',
+        pattern: 'solid',
+        fgColor: { argb: 'FFE0E0E0' }
+      };
+
+      // 添加数据
+      analysisData.reasons.forEach((item) => {
+        worksheet.addRow({
+          reason: item.reason,
+          count: item.count,
+          percentage: item.percentage,
+        });
       });
 
-      const img = new window.Image();
-      img.src = dataUrl;
-      await new Promise((resolve) => {
-        img.onload = resolve;
+      // 添加合计行
+      const totalRow = worksheet.addRow({
+        reason: '合计',
+        count: analysisData.total,
+        percentage: '100%',
+      });
+      totalRow.font = { bold: true };
+      totalRow.fill = {
+        type: 'pattern',
+        pattern: 'solid',
+        fgColor: { argb: 'FFF0F0F0' }
+      };
+
+      // 设置所有数据行居中
+      worksheet.eachRow((row, rowNumber) => {
+        if (rowNumber > 1) {
+          row.alignment = { horizontal: 'center' };
+        }
       });
 
-      const pdf = new jsPDF({
-        orientation: "portrait",
-        unit: "mm",
-        format: "a4",
-      });
-
-      const pageWidth = pdf.internal.pageSize.getWidth();
-      const pageHeight = pdf.internal.pageSize.getHeight();
-      const margin = 10;
-      const contentWidth = pageWidth - margin * 2;
-
-      // 标题
-      pdf.setFontSize(16);
-      pdf.text("退货原因分析报告", pageWidth / 2, 15, { align: "center" });
-      
-      // 时间范围
-      const range = getAnalysisDateRange(analysisTimeType);
-      pdf.setFontSize(10);
-      pdf.text(`时间范围: ${range.start} 至 ${range.end}`, margin, 25);
-
-      // 图片
-      const imgWidth = contentWidth;
-      const imgHeight = (img.height * imgWidth) / img.width;
-      
-      if (imgHeight <= pageHeight - 35) {
-        pdf.addImage(dataUrl, "PNG", margin, 30, imgWidth, imgHeight);
-      } else {
-        // 如果内容太长，缩小图片
-        const maxHeight = pageHeight - 35;
-        const scale = maxHeight / imgHeight;
-        const scaledWidth = imgWidth * scale;
-        const scaledHeight = imgHeight * scale;
-        const xOffset = (pageWidth - scaledWidth) / 2;
-        pdf.addImage(dataUrl, "PNG", xOffset, 30, scaledWidth, scaledHeight);
-      }
-
+      // 生成文件名
       const today = new Date();
       const dateStr = `${today.getFullYear()}${String(today.getMonth() + 1).padStart(2, "0")}${String(today.getDate()).padStart(2, "0")}`;
-      pdf.save(`退货原因分析_${dateStr}.pdf`);
+      
+      // 导出
+      const buffer = await workbook.xlsx.writeBuffer();
+      const blob = new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(blob);
+      link.download = `退货原因分析_${dateStr}.xlsx`;
+      link.click();
+      URL.revokeObjectURL(link.href);
     } catch (error) {
-      console.error("导出PDF失败:", error);
-      alert("导出PDF失败，请重试");
+      console.error("导出Excel失败:", error);
+      alert("导出Excel失败，请重试");
     } finally {
-      setExportingPdf(false);
+      setExportingExcel(false);
     }
   };
 
@@ -182,11 +191,11 @@ export default function ReturnReportPage() {
               <Button
                 size="sm"
                 variant="outline"
-                onClick={exportAnalysisPdf}
-                disabled={exportingPdf || !analysisData || analysisData.total === 0}
+                onClick={exportAnalysisExcel}
+                disabled={exportingExcel || !analysisData || analysisData.total === 0}
                 className="text-blue-600 border-blue-300 hover:bg-blue-50"
               >
-                {exportingPdf ? (
+                {exportingExcel ? (
                   <>
                     <Loader2 className="w-4 h-4 mr-1 animate-spin" />
                     导出中...
@@ -194,7 +203,7 @@ export default function ReturnReportPage() {
                 ) : (
                   <>
                     <Download className="w-4 h-4 mr-1" />
-                    导出PDF
+                    导出Excel
                   </>
                 )}
               </Button>
@@ -246,7 +255,7 @@ export default function ReturnReportPage() {
               <span className="ml-2 text-gray-500">加载中...</span>
             </div>
           ) : analysisData && analysisData.total > 0 ? (
-            <div ref={analysisRef} className="space-y-3">
+            <div className="space-y-3">
               <div className="text-sm text-gray-500 mb-4">
                 共 <span className="font-semibold text-blue-600">{analysisData.total}</span> 条退货记录，<span className="font-semibold">{analysisData.reasons.length}</span> 种退货原因
               </div>
