@@ -138,35 +138,20 @@ export function AICustomerService() {
         if (done) break;
 
         const chunk = decoder.decode(value);
-        const lines = chunk.split("\n");
-
-        for (const line of lines) {
-          if (line.startsWith("data: ")) {
-            const data = line.slice(6);
-            if (data === "[DONE]") continue;
-
-            try {
-              const parsed = JSON.parse(data);
-              if (parsed.content) {
-                fullContent += parsed.content;
-                // 更新消息内容
-                setMessages((prev) =>
-                  prev.map((m) =>
-                    m.id === assistantMessageId
-                      ? { ...m, content: fullContent }
-                      : m
-                  )
-                );
-              }
-            } catch {
-              // 忽略解析错误
-            }
-          }
-        }
+        fullContent += chunk;
+        
+        // 实时更新消息内容（打字机效果）
+        setMessages((prev) =>
+          prev.map((m) =>
+            m.id === assistantMessageId
+              ? { ...m, content: fullContent }
+              : m
+          )
+        );
       }
 
       // 如果没有收到内容，显示默认回复
-      if (!fullContent) {
+      if (!fullContent.trim()) {
         setMessages((prev) =>
           prev.map((m) =>
             m.id === assistantMessageId
