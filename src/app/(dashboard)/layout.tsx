@@ -5,6 +5,7 @@ import { useRouter, usePathname } from "next/navigation";
 import Link from "next/link";
 import { Loader2, LogOut, User, ChevronDown, ChevronRight } from "lucide-react";
 import { UserWithRole } from "@/types";
+import { AICustomerService } from "./ai-customer-service";
 
 interface DashboardLayoutProps {
   children: React.ReactNode;
@@ -309,6 +310,9 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
           {children}
         </div>
       </main>
+
+      {/* AI Customer Service Window */}
+      <AICustomerService />
     </div>
   );
 }
