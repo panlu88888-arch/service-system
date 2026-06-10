@@ -3,295 +3,447 @@ import { LLMClient, Config, HeaderUtils } from "coze-coding-dev-sdk";
 import { supabase } from "@/storage/database/supabase-client";
 
 // 数据查询函数
-async function queryOrderData(orderNo: string) {
-  const results: {
-    afterSales: any[];
-    returns: any[];
-    replaces: any[];
-    cashback: any[];
-    invoice: any[];
-  } = {
-    afterSales: [],
-    returns: [],
-    replaces: [],
-    cashback: [],
-    invoice: [],
-  };
+async function executeQuery(functionName: string, params: Record<string, any>) {
+  switch (functionName) {
+    case "query_order":
+      return await queryOrderData(params.order_no || params.orderNo || "");
+    case "query_customer":
+      return await queryCustomerData(params.keyword || params.name || params.phone || "");
+    case "query_after_sales":
+      return await queryAfterSales(params);
+    case "query_returns":
+      return await queryReturns(params);
+    case "query_replaces":
+      return await queryReplaces(params);
+    case "query_cashback":
+      return await queryCashback(params);
+    case "query_invoice":
+      return await queryInvoice(params);
+    case "query_sales_stats":
+      return await querySalesStats(params);
+    case "get_statistics":
+      return await getStatistics(params);
+    default:
+      return { error: `未知函数: ${functionName}` };
+  }
+}
 
+// 查询订单号相关数据
+async function queryOrderData(orderNo: string) {
+  if (!orderNo) return { error: "请提供订单号" };
+
+  const results: Record<string, any[]> = {};
+  
   // 查询售后订单
-  const afterSalesResult = await supabase
+  const afterSales = await supabase
     .from("after_sales_orders")
     .select("*")
-    .ilike("order_no", orderNo);
-  if (afterSalesResult.data && afterSalesResult.data.length > 0) {
-    results.afterSales = afterSalesResult.data;
-  }
+    .ilike("order_no", `%${orderNo}%`);
+  if (afterSales.data?.length) results.afterSales = afterSales.data;
 
   // 查询退货订单
-  const returnsResult = await supabase
+  const returns = await supabase
     .from("return_orders")
     .select("*")
-    .ilike("order_no", orderNo);
-  if (returnsResult.data && returnsResult.data.length > 0) {
-    results.returns = returnsResult.data;
-  }
+    .ilike("order_no", `%${orderNo}%`);
+  if (returns.data?.length) results.returns = returns.data;
 
   // 查询补发订单
-  const replacesResult = await supabase
+  const replaces = await supabase
     .from("replace_orders")
     .select("*")
-    .ilike("order_no", orderNo);
-  if (replacesResult.data && replacesResult.data.length > 0) {
-    results.replaces = replacesResult.data;
-  }
+    .ilike("order_no", `%${orderNo}%`);
+  if (replaces.data?.length) results.replaces = replaces.data;
 
   // 查询返现订单
-  const cashbackResult = await supabase
+  const cashback = await supabase
     .from("cashback_orders")
     .select("*")
-    .ilike("order_no", orderNo);
-  if (cashbackResult.data && cashbackResult.data.length > 0) {
-    results.cashback = cashbackResult.data;
-  }
+    .ilike("order_no", `%${orderNo}%`);
+  if (cashback.data?.length) results.cashback = cashback.data;
 
   // 查询发票订单
-  const invoiceResult = await supabase
+  const invoice = await supabase
     .from("invoice_orders")
     .select("*")
-    .ilike("order_no", orderNo);
-  if (invoiceResult.data && invoiceResult.data.length > 0) {
-    results.invoice = invoiceResult.data;
-  }
+    .ilike("order_no", `%${orderNo}%`);
+  if (invoice.data?.length) results.invoice = invoice.data;
 
   return results;
 }
 
-// 查询客户订单（按客户姓名或电话）
+// 查询客户数据（按姓名或电话）
 async function queryCustomerData(keyword: string) {
-  const results: {
-    afterSales: any[];
-    returns: any[];
-    replaces: any[];
-    cashback: any[];
-  } = {
-    afterSales: [],
-    returns: [],
-    replaces: [],
-    cashback: [],
-  };
+  if (!keyword) return { error: "请提供客户姓名或电话" };
 
+  const results: Record<string, any[]> = {};
+  
   // 查询售后订单
-  const afterSalesResult = await supabase
+  const afterSales = await supabase
     .from("after_sales_orders")
     .select("*")
     .or(`customer_name.ilike.%${keyword}%,phone.ilike.%${keyword}%`);
-  if (afterSalesResult.data && afterSalesResult.data.length > 0) {
-    results.afterSales = afterSalesResult.data;
-  }
+  if (afterSales.data?.length) results.afterSales = afterSales.data;
 
   // 查询退货订单
-  const returnsResult = await supabase
+  const returns = await supabase
     .from("return_orders")
     .select("*")
     .or(`customer_name.ilike.%${keyword}%,phone.ilike.%${keyword}%`);
-  if (returnsResult.data && returnsResult.data.length > 0) {
-    results.returns = returnsResult.data;
-  }
+  if (returns.data?.length) results.returns = returns.data;
 
   // 查询补发订单
-  const replacesResult = await supabase
+  const replaces = await supabase
     .from("replace_orders")
     .select("*")
     .or(`customer_name.ilike.%${keyword}%,phone.ilike.%${keyword}%`);
-  if (replacesResult.data && replacesResult.data.length > 0) {
-    results.replaces = replacesResult.data;
-  }
+  if (replaces.data?.length) results.replaces = replaces.data;
 
   // 查询返现订单
-  const cashbackResult = await supabase
+  const cashback = await supabase
     .from("cashback_orders")
     .select("*")
-    .or(`name.ilike.%${keyword}%,order_no.ilike.%${keyword}%`);
-  if (cashbackResult.data && cashbackResult.data.length > 0) {
-    results.cashback = cashbackResult.data;
-  }
+    .or(`customer_name.ilike.%${keyword}%,phone.ilike.%${keyword}%`);
+  if (cashback.data?.length) results.cashback = cashback.data;
 
   return results;
 }
 
-// 查询今日统计数据
-async function queryTodayStats() {
-  const today = new Date().toISOString().split("T")[0];
+// 查询售后订单
+async function queryAfterSales(params: Record<string, any>) {
+  let query = supabase.from("after_sales_orders").select("*");
+  
+  if (params.date || params.query_date) {
+    query = query.ilike("date", `%${params.date || params.query_date}%`);
+  }
+  if (params.platform) {
+    query = query.ilike("platform", `%${params.platform}%`);
+  }
+  if (params.type || params.after_sales_type) {
+    query = query.ilike("after_sales_type", `%${params.type || params.after_sales_type}%`);
+  }
+  if (params.status) {
+    query = query.ilike("status", `%${params.status}%`);
+  }
+  
+  const result = await query.limit(50);
+  return { afterSales: result.data || [] };
+}
 
-  // 查询今日各类型订单数量
-  const [
-    afterSalesResult,
-    returnsResult,
-    replacesResult,
-    cashbackResult,
-    invoiceResult,
-  ] = await Promise.all([
-    supabase.from("after_sales_orders").select("id").gte("date", today),
-    supabase.from("return_orders").select("id").gte("refund_date", today),
-    supabase.from("replace_orders").select("id").gte("date", today),
-    supabase.from("cashback_orders").select("id").gte("register_date", today),
-    supabase.from("invoice_orders").select("id").gte("date", today),
-  ]);
+// 查询退货订单
+async function queryReturns(params: Record<string, any>) {
+  let query = supabase.from("return_orders").select("*");
+  
+  if (params.date || params.refund_date || params.query_date) {
+    query = query.ilike("refund_date", `%${params.date || params.refund_date || params.query_date}%`);
+  }
+  if (params.platform) {
+    query = query.ilike("platform", `%${params.platform}%`);
+  }
+  if (params.status || params.refund_status) {
+    query = query.ilike("refund_status", `%${params.status || params.refund_status}%`);
+  }
+  
+  const result = await query.limit(50);
+  return { returns: result.data || [] };
+}
 
+// 查询补发订单
+async function queryReplaces(params: Record<string, any>) {
+  let query = supabase.from("replace_orders").select("*");
+  
+  if (params.date || params.query_date) {
+    query = query.ilike("date", `%${params.date || params.query_date}%`);
+  }
+  if (params.platform) {
+    query = query.ilike("platform", `%${params.platform}%`);
+  }
+  
+  const result = await query.limit(50);
+  return { replaces: result.data || [] };
+}
+
+// 查询返现订单
+async function queryCashback(params: Record<string, any>) {
+  let query = supabase.from("cashback_orders").select("*");
+  
+  if (params.date || params.registration_date || params.query_date) {
+    query = query.ilike("registration_date", `%${params.date || params.registration_date || params.query_date}%`);
+  }
+  if (params.platform) {
+    query = query.ilike("platform", `%${params.platform}%`);
+  }
+  
+  const result = await query.limit(50);
+  return { cashback: result.data || [] };
+}
+
+// 查询发票订单
+async function queryInvoice(params: Record<string, any>) {
+  let query = supabase.from("invoice_orders").select("*");
+  
+  if (params.date || params.query_date) {
+    query = query.ilike("date", `%${params.date || params.query_date}%`);
+  }
+  if (params.platform) {
+    query = query.ilike("platform", `%${params.platform}%`);
+  }
+  
+  const result = await query.limit(50);
+  return { invoice: result.data || [] };
+}
+
+// 查询销售统计
+async function querySalesStats(params: Record<string, any>) {
+  let query = supabase.from("sales_stats").select("*");
+  
+  if (params.date || params.query_date) {
+    query = query.ilike("date", `%${params.date || params.query_date}%`);
+  }
+  if (params.platform) {
+    query = query.ilike("platform", `%${params.platform}%`);
+  }
+  if (params.model) {
+    query = query.ilike("model", `%${params.model}%`);
+  }
+  
+  const result = await query.limit(50);
+  return { salesStats: result.data || [] };
+}
+
+// 获取统计数据
+async function getStatistics(params: Record<string, any>) {
+  const orderType = params.order_type || params.type || "";
+  const date = params.query_date || params.date || "";
+  const startDate = params.start_date || params.startDate;
+  const endDate = params.end_date || params.endDate;
+  
+  if (orderType.includes("退货") || orderType === "return") {
+    let query = supabase.from("return_orders").select("*", { count: "exact" });
+    if (date) {
+      query = query.ilike("refund_date", `%${date}%`);
+    } else if (startDate && endDate) {
+      query = query.gte("refund_date", startDate).lte("refund_date", endDate);
+    }
+    const result = await query;
+    return { 
+      type: "退货订单",
+      count: result.count || 0,
+      details: result.data?.slice(0, 10) || []
+    };
+  }
+  
+  if (orderType.includes("售后") || orderType === "after_sales") {
+    let query = supabase.from("after_sales_orders").select("*", { count: "exact" });
+    if (date) {
+      query = query.ilike("date", `%${date}%`);
+    }
+    const result = await query;
+    return { 
+      type: "售后订单",
+      count: result.count || 0,
+      details: result.data?.slice(0, 10) || []
+    };
+  }
+  
+  if (orderType.includes("补发") || orderType === "replace") {
+    let query = supabase.from("replace_orders").select("*", { count: "exact" });
+    if (date) {
+      query = query.ilike("date", `%${date}%`);
+    }
+    const result = await query;
+    return { 
+      type: "补发订单",
+      count: result.count || 0,
+      details: result.data?.slice(0, 10) || []
+    };
+  }
+  
+  // 默认返回各类订单数量
+  const afterSalesCount = await supabase.from("after_sales_orders").select("*", { count: "exact" }).then(r => r.count || 0);
+  const returnsCount = await supabase.from("return_orders").select("*", { count: "exact" }).then(r => r.count || 0);
+  const replacesCount = await supabase.from("replace_orders").select("*", { count: "exact" }).then(r => r.count || 0);
+  const cashbackCount = await supabase.from("cashback_orders").select("*", { count: "exact" }).then(r => r.count || 0);
+  
   return {
-    afterSalesCount: afterSalesResult.data?.length || 0,
-    returnsCount: returnsResult.data?.length || 0,
-    replacesCount: replacesResult.data?.length || 0,
-    cashbackCount: cashbackResult.data?.length || 0,
-    invoiceCount: invoiceResult.data?.length || 0,
+    summary: {
+      afterSales: afterSalesCount,
+      returns: returnsCount,
+      replaces: replacesCount,
+      cashback: cashbackCount
+    }
   };
+}
+
+// 解析函数调用
+function parseFunctionCall(content: string): { name: string; parameters: Record<string, any> }[] | null {
+  const functionCallMatch = content.match(/<\|FunctionCallBegin\|>\s*(.*?)\s*<\|FunctionCallEnd\|>/);
+  if (!functionCallMatch) return null;
+  
+  try {
+    const jsonStr = functionCallMatch[1].trim();
+    const calls = JSON.parse(jsonStr);
+    return Array.isArray(calls) ? calls : [calls];
+  } catch (e) {
+    console.error("解析函数调用失败:", e);
+    return null;
+  }
 }
 
 // 系统提示词
-const SYSTEM_PROMPT = `你是视感科技的智能客服助手，可以帮助用户查询订单信息和解答售后相关问题。
+const SYSTEM_PROMPT = `你是视感科技的智能客服助手。你的任务是帮助用户查询订单信息。
 
-你的能力：
-1. 查询订单信息：当用户提供订单号时，可以查询该订单在售后、退货、补发、返现、发票等模块的记录
-2. 查询客户信息：可以根据客户姓名或电话查询相关订单
-3. 查询统计数据：可以查询今日或指定日期的订单统计
-4. 解答售后问题：可以解答关于退货流程、售后服务等常见问题
+你可以调用以下函数来获取数据：
 
-数据库结构说明：
-- 售后订单表(after_sales_orders)：包含 order_no(订单号)、customer_name(客户姓名)、phone(电话)、after_sales_type(售后类型：退款/换货/维修/拒收退回)、after_sales_reason(售后原因)、date(日期) 等字段
-- 退货订单表(return_orders)：包含 order_no(订单号)、customer_name(客户姓名)、refund_amount(退款金额)、refund_status(退款状态：已完成/待处理)、refund_date(退款日期) 等字段
-- 补发订单表(replace_orders)：包含 order_no(订单号)、customer_name(客户姓名)、after_sales_type(售后类型：补发/换货)、delivery_no(寄出快递单号)、delivery_date(出库日期) 等字段
-- 返现订单表(cashback_orders)：包含 order_no(订单号)、name(客户姓名)、cashback_amount(返现金额)、cashback_reason(返现原因)、cashback_date(返现日期)、cashback_status(返现状态) 等字段
-- 发票订单表(invoice_orders)：包含 order_no(订单号)、model(型号)、invoice_amount(发票金额)、invoice_date(发票日期)、email(邮箱) 等字段
+1. query_order(order_no) - 根据订单号查询所有相关订单（售后、退货、补发、返现、发票）
+2. query_customer(keyword) - 根据客户姓名或电话查询所有相关订单
+3. query_after_sales(date, platform, type, status) - 查询售后订单，可选筛选条件
+4. query_returns(date, platform, status) - 查询退货订单，可选筛选条件  
+5. query_replaces(date, platform) - 查询补发订单，可选筛选条件
+6. query_cashback(date, platform) - 查询返现订单，可选筛选条件
+7. query_invoice(date, platform) - 查询发票订单，可选筛选条件
+8. query_sales_stats(date, platform, model) - 查询销售统计数据
+9. get_statistics(order_type, query_date) - 获取统计数据，order_type可以是退货/售后/补发等，query_date格式为YYYY-MM-DD
 
-回复规则：
-1. 当用户询问订单时，优先识别订单号（通常是数字串），然后调用查询函数获取数据
-2. 如果查询到数据，清晰地展示订单状态和相关信息
-3. 如果没有查询到数据，告知用户没有找到相关记录，可能订单号不正确或该订单尚未录入系统
-4. 回复要简洁友好，使用中文
-5. 对于复杂问题，可以分步骤回答
+当用户询问订单信息时，请：
+1. 理解用户意图，识别要查询的数据类型和筛选条件
+2. 调用相应的函数获取数据
+3. 用友好的语言向用户展示查询结果
 
-注意：你只能查询系统中已有的数据，无法执行创建、修改、删除等操作。`;
+函数调用格式：
+<|FunctionCallBegin|>
+[{"name": "函数名", "parameters": {"参数名": "参数值"}}]
+<|FunctionCallEnd|>
 
-export async function POST(request: NextRequest) {
+重要提示：
+- 当前年份是2025年或2026年，不是2023年
+- 日期格式应为YYYY-MM-DD（如2025-05-01）
+- 如果用户说"5月1号"，应理解为2025-05-01或当前年份的5月1日
+- 查询结果后，请用简洁友好的中文回复用户
+- 如果没有找到数据，请告知用户`;
+
+export async function POST(req: NextRequest) {
   try {
-    const { messages, action, queryParam } = await request.json();
-
-    // 提取请求头
-    const customHeaders = HeaderUtils.extractForwardHeaders(request.headers);
-
-    // 初始化 LLM 客户端
-    const config = new Config();
-    const client = new LLMClient(config, customHeaders);
-
-    // 如果有明确的查询动作，先查询数据
-    let contextData = "";
-    if (action === "query_order" && queryParam) {
-      const orderData = await queryOrderData(queryParam);
-      contextData = `订单 ${queryParam} 的查询结果：
-- 售后订单：${orderData.afterSales.length > 0 ? JSON.stringify(orderData.afterSales.map(o => ({
-        类型: o.after_sales_type,
-        原因: o.after_sales_reason,
-        日期: o.date,
-        客户: o.customer_name,
-        状态: "已录入"
-      }))) : "无记录"}
-- 退货订单：${orderData.returns.length > 0 ? JSON.stringify(orderData.returns.map(o => ({
-        退款金额: o.refund_amount,
-        退款状态: o.refund_status,
-        退款日期: o.refund_date,
-        客户: o.customer_name
-      }))) : "无记录"}
-- 补发订单：${orderData.replaces.length > 0 ? JSON.stringify(orderData.replaces.map(o => ({
-        类型: o.after_sales_type,
-        寄出快递单号: o.delivery_no || "待填写",
-        出库日期: o.delivery_date || "待填写",
-        客户: o.customer_name
-      }))) : "无记录"}
-- 返现订单：${orderData.cashback.length > 0 ? JSON.stringify(orderData.cashback.map(o => ({
-        返现金额: o.cashback_amount,
-        返现原因: o.cashback_reason,
-        返现日期: o.cashback_date || "待返现",
-        客户: o.name
-      }))) : "无记录"}
-- 发票订单：${orderData.invoice.length > 0 ? JSON.stringify(orderData.invoice.map(o => ({
-        型号: o.model,
-        发票金额: o.invoice_amount,
-        发票日期: o.invoice_date || "待开票",
-        邮箱: o.email
-      }))) : "无记录"}`;
-    } else if (action === "query_customer" && queryParam) {
-      const customerData = await queryCustomerData(queryParam);
-      contextData = `客户 "${queryParam}" 的查询结果：
-- 售后订单：${customerData.afterSales.length} 条记录
-- 退货订单：${customerData.returns.length} 条记录
-- 补发订单：${customerData.replaces.length} 条记录
-- 返现订单：${customerData.cashback.length} 条记录`;
-    } else if (action === "query_stats") {
-      const stats = await queryTodayStats();
-      contextData = `今日订单统计：
-- 售后订单：${stats.afterSalesCount} 条
-- 退货订单：${stats.returnsCount} 条
-- 补发订单：${stats.replacesCount} 条
-- 返现订单：${stats.cashbackCount} 条
-- 发票订单：${stats.invoiceCount} 条
-总计：${stats.afterSalesCount + stats.returnsCount + stats.replacesCount + stats.cashbackCount + stats.invoiceCount} 条`;
-    }
-
-    // 构建对话消息
-    const conversationMessages = [
-      { role: "system", content: SYSTEM_PROMPT },
-      ...messages,
-    ];
-
-    // 如果有查询结果，添加到消息中
-    if (contextData) {
-      conversationMessages.push({
-        role: "system",
-        content: `查询数据结果：\n${contextData}\n请根据以上数据回答用户的问题。`,
+    const body = await req.json();
+    const { messages } = body;
+    
+    if (!messages || !Array.isArray(messages)) {
+      return new Response(JSON.stringify({ error: "请提供消息内容" }), {
+        status: 400,
+        headers: { "Content-Type": "application/json" }
       });
     }
-
-    // 使用流式响应
-    const encoder = new TextEncoder();
-    const stream = new ReadableStream({
-      async start(controller) {
-        try {
-          const llmStream = client.stream(conversationMessages, {
-            model: "doubao-seed-2-0-lite-260215",
-            temperature: 0.7,
-          });
-
-          for await (const chunk of llmStream) {
-            if (chunk.content) {
-              const text = chunk.content.toString();
-              controller.enqueue(encoder.encode(`data: ${JSON.stringify({ content: text })}\n\n`));
+    
+    // 提取请求头
+    const customHeaders = HeaderUtils.extractForwardHeaders(req.headers);
+    
+    // 初始化客户端
+    const config = new Config();
+    const client = new LLMClient(config, customHeaders);
+    
+    // 构建对话历史
+    const conversationHistory = [
+      { role: "system", content: SYSTEM_PROMPT },
+      ...messages
+    ];
+    
+    // 第一次调用LLM，获取函数调用
+    const firstResponse = await client.invoke(conversationHistory, {
+      model: "doubao-seed-1-8-251228",
+      temperature: 0.7
+    });
+    
+    const firstContent = firstResponse.content || "";
+    
+    // 检查是否有函数调用
+    const functionCalls = parseFunctionCall(firstContent);
+    
+    if (functionCalls && functionCalls.length > 0) {
+      // 执行函数调用
+      const queryResults: Record<string, any> = {};
+      
+      for (const call of functionCalls) {
+        const result = await executeQuery(call.name, call.parameters);
+        queryResults[call.name] = result;
+      }
+      
+      // 将查询结果添加到对话历史，让LLM生成最终回复
+      conversationHistory.push({ 
+        role: "assistant", 
+        content: firstContent 
+      });
+      conversationHistory.push({ 
+        role: "user", 
+        content: `查询结果：\n${JSON.stringify(queryResults, null, 2)}\n\n请根据这些数据用友好的语言回复用户。如果数据为空数组，说明没有找到相关记录。` 
+      });
+      
+      // 第二次调用LLM，流式生成用户友好的回复
+      const encoder = new TextEncoder();
+      const stream = new ReadableStream({
+        async start(controller) {
+          try {
+            const finalStream = client.stream(conversationHistory, {
+              model: "doubao-seed-1-8-251228",
+              temperature: 0.7
+            });
+            
+            for await (const chunk of finalStream) {
+              if (chunk.content) {
+                controller.enqueue(encoder.encode(chunk.content.toString()));
+              }
             }
+            controller.close();
+          } catch (error) {
+            console.error("流式响应错误:", error);
+            controller.enqueue(encoder.encode("抱歉，处理查询结果时出现错误。"));
+            controller.close();
           }
-
-          controller.enqueue(encoder.encode("data: [DONE]\n\n"));
-          controller.close();
-        } catch (error) {
-          console.error("Stream error:", error);
-          controller.enqueue(
-            encoder.encode(`data: ${JSON.stringify({ error: "生成回复时出错" })}\n\n`)
-          );
-          controller.close();
         }
-      },
-    });
-
-    return new Response(stream, {
-      headers: {
-        "Content-Type": "text/event-stream",
-        "Cache-Control": "no-cache",
-        "Connection": "keep-alive",
-      },
-    });
+      });
+      
+      return new Response(stream, {
+        headers: {
+          "Content-Type": "text/plain; charset=utf-8",
+          "Transfer-Encoding": "chunked"
+        }
+      });
+    } else {
+      // 没有函数调用，直接流式返回响应
+      const encoder = new TextEncoder();
+      const stream = new ReadableStream({
+        async start(controller) {
+          try {
+            const streamResponse = client.stream(conversationHistory, {
+              model: "doubao-seed-1-8-251228",
+              temperature: 0.7
+            });
+            
+            for await (const chunk of streamResponse) {
+              if (chunk.content) {
+                controller.enqueue(encoder.encode(chunk.content.toString()));
+              }
+            }
+            controller.close();
+          } catch (error) {
+            console.error("流式响应错误:", error);
+            controller.enqueue(encoder.encode("抱歉，处理请求时出现错误。"));
+            controller.close();
+          }
+        }
+      });
+      
+      return new Response(stream, {
+        headers: {
+          "Content-Type": "text/plain; charset=utf-8",
+          "Transfer-Encoding": "chunked"
+        }
+      });
+    }
   } catch (error) {
-    console.error("AI chat error:", error);
-    return new Response(
-      JSON.stringify({ error: "处理请求时出错，请稍后重试" }),
-      { status: 500, headers: { "Content-Type": "application/json" } }
-    );
+    console.error("AI聊天错误:", error);
+    return new Response(JSON.stringify({ error: "服务器错误" }), {
+      status: 500,
+      headers: { "Content-Type": "application/json" }
+    });
   }
 }
