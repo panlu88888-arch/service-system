@@ -23,6 +23,8 @@ async function executeQuery(functionName: string, params: Record<string, any>) {
       return await querySalesStats(params);
     case "get_statistics":
       return await getStatistics(params);
+    case "query_product_params":
+      return await queryProductParams(params);
     default:
       return { error: `未知函数: ${functionName}` };
   }
@@ -275,6 +277,20 @@ async function getStatistics(params: Record<string, any>) {
   };
 }
 
+// 查询产品参数
+async function queryProductParams(params: Record<string, any>) {
+  const productName = params.product_name || params.name || params.keyword || "";
+  
+  let query = supabase.from("product_params").select("*");
+  
+  if (productName) {
+    query = query.ilike("product_name", `%${productName}%`);
+  }
+  
+  const result = await query.limit(20);
+  return { productParams: result.data || [] };
+}
+
 // 解析函数调用
 function parseFunctionCall(content: string): { name: string; parameters: Record<string, any> }[] | null {
   const functionCallMatch = content.match(/<\|FunctionCallBegin\|>\s*(.*?)\s*<\|FunctionCallEnd\|>/);
@@ -291,7 +307,7 @@ function parseFunctionCall(content: string): { name: string; parameters: Record<
 }
 
 // 系统提示词
-const SYSTEM_PROMPT = `你是视感科技的智能客服助手。你的任务是帮助用户查询订单信息。
+const SYSTEM_PROMPT = `你是视感科技的智能客服助手。你的任务是帮助用户查询订单信息和产品参数。
 
 你可以调用以下函数来获取数据：
 
@@ -304,8 +320,9 @@ const SYSTEM_PROMPT = `你是视感科技的智能客服助手。你的任务是
 7. query_invoice(date, platform) - 查询发票订单，可选筛选条件
 8. query_sales_stats(date, platform, model) - 查询销售统计数据
 9. get_statistics(order_type, query_date) - 获取统计数据，order_type可以是退货/售后/补发等，query_date格式为YYYY-MM-DD
+10. query_product_params(product_name) - 查询产品参数，包括产品尺寸、净重、包装尺寸、毛重、自定义参数等。product_name可以是产品名称关键词，如"单键盘"、"双键盘"等
 
-当用户询问订单信息时，请：
+当用户询问订单信息或产品参数时，请：
 1. 理解用户意图，识别要查询的数据类型和筛选条件
 2. 调用相应的函数获取数据
 3. 用友好的语言向用户展示查询结果
@@ -320,7 +337,9 @@ const SYSTEM_PROMPT = `你是视感科技的智能客服助手。你的任务是
 - 日期格式应为YYYY-MM-DD（如2025-05-01）
 - 如果用户说"5月1号"，应理解为2025-05-01或当前年份的5月1日
 - 查询结果后，请用简洁友好的中文回复用户
-- 如果没有找到数据，请告知用户`;
+- 如果没有找到数据，请告知用户
+- 产品参数包含：产品尺寸(长宽高cm)、净重(kg)、包装尺寸(长宽高cm)、毛重(kg)、自定义参数(如材质、颜色等)
+- 当用户询问产品重量、尺寸、参数等信息时，使用query_product_params函数`;
 
 export async function POST(req: NextRequest) {
   try {
