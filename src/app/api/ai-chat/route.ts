@@ -25,6 +25,8 @@ async function executeQuery(functionName: string, params: Record<string, any>) {
       return await getStatistics(params);
     case "query_product_params":
       return await queryProductParams(params);
+    case "calculate_return_rate":
+      return await calculateReturnRate(params);
     default:
       return { error: `未知函数: ${functionName}` };
   }
@@ -291,6 +293,66 @@ async function queryProductParams(params: Record<string, any>) {
   return { productParams: result.data || [] };
 }
 
+// 计算退货率
+async function calculateReturnRate(params: Record<string, any>) {
+  const platform = params.platform || "";
+  const startDate = params.start_date || params.startDate || params.start;
+  const endDate = params.end_date || params.endDate || params.end;
+  const model = params.model || "";  // 型号筛选
+  
+  // 查询销售数据
+  let salesQuery = supabase.from("sales_stats").select("quantity, model, platform");
+  
+  if (startDate && endDate) {
+    salesQuery = salesQuery.gte("date", startDate).lte("date", endDate);
+  }
+  if (platform) {
+    salesQuery = salesQuery.ilike("platform", `%${platform}%`);
+  }
+  if (model) {
+    salesQuery = salesQuery.ilike("model", `%${model}%`);
+  }
+  
+  const salesResult = await salesQuery;
+  const salesData = salesResult.data || [];
+  
+  // 计算总销售数量
+  const totalSales = salesData.reduce((sum: number, item: any) => sum + (item.quantity || 0), 0);
+  
+  // 查询退货数据
+  let returnQuery = supabase.from("return_orders").select("*", { count: "exact" });
+  
+  if (startDate && endDate) {
+    returnQuery = returnQuery.gte("refund_date", startDate).lte("refund_date", endDate);
+  }
+  if (platform) {
+    returnQuery = returnQuery.ilike("platform", `%${platform}%`);
+  }
+  if (model) {
+    returnQuery = returnQuery.ilike("model", `%${model}%`);
+  }
+  
+  const returnResult = await returnQuery;
+  const returnCount = returnResult.count || 0;
+  
+  // 计算退货率
+  const returnRate = totalSales > 0 ? (returnCount / totalSales * 100).toFixed(2) : "0";
+  
+  return {
+    platform: platform || "全部平台",
+    startDate: startDate || "全部",
+    endDate: endDate || "全部",
+    model: model || "全部型号",
+    totalSales,
+    returnCount,
+    returnRate: `${returnRate}%`,
+    details: {
+      salesBreakdown: salesData.slice(0, 10),
+      returnBreakdown: returnResult.data?.slice(0, 10) || []
+    }
+  };
+}
+
 // 解析函数调用
 function parseFunctionCall(content: string): { name: string; parameters: Record<string, any> }[] | null {
   const functionCallMatch = content.match(/<\|FunctionCallBegin\|>\s*(.*?)\s*<\|FunctionCallEnd\|>/);
@@ -307,7 +369,7 @@ function parseFunctionCall(content: string): { name: string; parameters: Record<
 }
 
 // 系统提示词
-const SYSTEM_PROMPT = `你是视感科技的智能客服助手。你的任务是帮助用户查询订单信息和产品参数。
+const SYSTEM_PROMPT = `你是视感科技的智能客服助手。你的任务是帮助用户查询订单信息、产品参数和统计数据。
 
 你可以调用以下函数来获取数据：
 
@@ -320,7 +382,8 @@ const SYSTEM_PROMPT = `你是视感科技的智能客服助手。你的任务是
 7. query_invoice(date, platform) - 查询发票订单，可选筛选条件
 8. query_sales_stats(date, platform, model) - 查询销售统计数据
 9. get_statistics(order_type, query_date) - 获取统计数据，order_type可以是退货/售后/补发等，query_date格式为YYYY-MM-DD
-10. query_product_params(product_name) - 查询产品参数，包括产品尺寸、净重、包装尺寸、毛重、自定义参数等。product_name可以是产品名称关键词，如"单键盘"、"双键盘"等
+10. query_product_params(product_name) - 查询产品参数，包括产品尺寸、净重、包装尺寸、毛重、自定义参数等
+11. calculate_return_rate(platform, start_date, end_date, model) - 计算退货率，需要指定平台、开始日期、结束日期（格式YYYY-MM-DD），可选型号筛选。退货率 = 退货数量 / 销售数量 × 100%
 
 当用户询问订单信息或产品参数时，请：
 1. 理解用户意图，识别要查询的数据类型和筛选条件
@@ -336,10 +399,13 @@ const SYSTEM_PROMPT = `你是视感科技的智能客服助手。你的任务是
 - 当前年份是2025年或2026年，不是2023年
 - 日期格式应为YYYY-MM-DD（如2025-05-01）
 - 如果用户说"5月1号"，应理解为2025-05-01或当前年份的5月1日
+- 如果用户说"5月1号到5月20号"，理解为start_date为2025-05-01，end_date为2025-05-20
 - 查询结果后，请用简洁友好的中文回复用户
 - 如果没有找到数据，请告知用户
 - 产品参数包含：产品尺寸(长宽高cm)、净重(kg)、包装尺寸(长宽高cm)、毛重(kg)、自定义参数(如材质、颜色等)
-- 当用户询问产品重量、尺寸、参数等信息时，使用query_product_params函数`;
+- 当用户询问产品重量、尺寸、参数等信息时，使用query_product_params函数
+- 当用户询问退货率时，必须使用calculate_return_rate函数，该函数会同时查询销售数据和退货数据来计算准确的退货率
+- 退货率计算公式：退货率 = 退货数量 / 销售数量 × 100%`;
 
 export async function POST(req: NextRequest) {
   try {
