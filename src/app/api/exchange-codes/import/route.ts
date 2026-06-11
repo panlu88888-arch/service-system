@@ -28,6 +28,7 @@ export async function POST(request: NextRequest) {
     const codeTypes = headers.filter((h, index) => index < headers.length - 1); // 排除最后一列（虚拟号）
 
     // 准备插入数据
+    // 用户要求：尤克里里、吉他、亲子课三列不带虚拟号，虚拟号单独一页
     const insertData: Array<{
       code_type: string;
       code: string;
@@ -38,15 +39,25 @@ export async function POST(request: NextRequest) {
       const row = data[i] as string[];
       const virtualNumber = row[headers.length - 1] ? String(row[headers.length - 1]) : null;
 
+      // 尤克里里、吉他、亲子课三列不带虚拟号
       for (let j = 0; j < codeTypes.length; j++) {
         const code = row[j];
         if (code && typeof code === 'string' && code.trim()) {
           insertData.push({
             code_type: codeTypes[j],
             code: code.trim(),
-            virtual_number: virtualNumber,
+            virtual_number: null, // 不带虚拟号
           });
         }
+      }
+
+      // 虚拟号单独存储（类型为"虚拟号"，code为虚拟号值）
+      if (virtualNumber) {
+        insertData.push({
+          code_type: '虚拟号',
+          code: virtualNumber, // 虚拟号作为code存储
+          virtual_number: virtualNumber,
+        });
       }
     }
 
