@@ -48,6 +48,7 @@ const navItems: NavItem[] = [
     icon: "🗄️",
     children: [
       { href: "/database/offline-store", label: "线下门店", icon: "🏪" },
+      { href: "/exchange-codes", label: "兑换码", icon: "🎫" },
     ]
   },
 ];
