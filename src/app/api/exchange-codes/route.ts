@@ -6,6 +6,7 @@ export async function GET(request: NextRequest) {
   try {
     const searchParams = request.nextUrl.searchParams;
     const codeType = searchParams.get('code_type');
+    const hasVirtualNumber = searchParams.get('has_virtual_number');
     const isUsed = searchParams.get('is_used');
     const search = searchParams.get('search');
     const page = parseInt(searchParams.get('page') || '1');
@@ -18,6 +19,11 @@ export async function GET(request: NextRequest) {
     // 按类型筛选
     if (codeType) {
       query = query.eq('code_type', codeType);
+    }
+
+    // 查询有虚拟号的兑换码
+    if (hasVirtualNumber === 'true') {
+      query = query.not('virtual_number', 'is', null);
     }
 
     // 按使用状态筛选

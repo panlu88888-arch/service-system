@@ -27,6 +27,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from '@/components/ui/dialog';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Label } from '@/components/ui/label';
 import { toast } from 'sonner';
 import { Copy, Check, Search, RefreshCw, Plus, Trash2 } from 'lucide-react';
@@ -41,18 +42,37 @@ interface ExchangeCode {
   created_at: string;
 }
 
-const CODE_TYPES = ['尤克里里', '吉他', '尤克里里亲子课'];
+interface CodeTypeData {
+  codes: ExchangeCode[];
+  total: number;
+  page: number;
+  pageSize: number;
+  loading: boolean;
+  selectedIds: number[];
+}
+
+const CODE_TYPES = ['尤克里里', '吉他', '尤克里里亲子课', '虚拟号'];
 
 export default function ExchangeCodesPage() {
-  const [codes, setCodes] = useState<ExchangeCode[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [total, setTotal] = useState(0);
-  const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(20);
+  // 每个类型独立的状态
+  const [typeData, setTypeData] = useState<Record<string, CodeTypeData>>(() => {
+    const initial: Record<string, CodeTypeData> = {};
+    CODE_TYPES.forEach(type => {
+      initial[type] = {
+        codes: [],
+        total: 0,
+        page: 1,
+        pageSize: 20,
+        loading: false,
+        selectedIds: [],
+      };
+    });
+    return initial;
+  });
+  
+  const [activeType, setActiveType] = useState('尤克里里');
   const [search, setSearch] = useState('');
-  const [codeTypeFilter, setCodeTypeFilter] = useState<string | undefined>(undefined);
   const [usedFilter, setUsedFilter] = useState<string | undefined>(undefined);
-  const [selectedIds, setSelectedIds] = useState<number[]>([]);
   const [copyingId, setCopyingId] = useState<number | null>(null);
   const [copiedId, setCopiedId] = useState<number | null>(null);
   const [addDialogOpen, setAddDialogOpen] = useState(false);
@@ -60,34 +80,64 @@ export default function ExchangeCodesPage() {
   const [newCode, setNewCode] = useState('');
   const [newVirtualNumber, setNewVirtualNumber] = useState('');
 
-  const fetchCodes = useCallback(async () => {
-    setLoading(true);
+  // 获取指定类型的数据
+  const fetchCodesByType = useCallback(async (codeType: string) => {
+    const data = typeData[codeType];
+    setTypeData(prev => ({
+      ...prev,
+      [codeType]: { ...prev[codeType], loading: true }
+    }));
+    
     try {
       const params = new URLSearchParams();
-      params.set('page', String(page));
-      params.set('pageSize', String(pageSize));
+      params.set('page', String(data.page));
+      params.set('pageSize', String(data.pageSize));
+      // 虚拟号Tab特殊处理：查询所有有虚拟号的兑换码
+      if (codeType === '虚拟号') {
+        params.set('has_virtual_number', 'true');
+      } else {
+        params.set('code_type', codeType);
+      }
       if (search) params.set('search', search);
-      if (codeTypeFilter) params.set('code_type', codeTypeFilter);
       if (usedFilter) params.set('is_used', usedFilter);
 
       const res = await fetch(`/api/exchange-codes?${params}`);
-      const data = await res.json();
+      const result = await res.json();
       if (res.ok) {
-        setCodes(data.data || []);
-        setTotal(data.total || 0);
+        setTypeData(prev => ({
+          ...prev,
+          [codeType]: {
+            ...prev[codeType],
+            codes: result.data || [],
+            total: result.total || 0,
+            loading: false,
+          }
+        }));
       } else {
-        toast.error(data.error || '获取数据失败');
+        toast.error(result.error || '获取数据失败');
+        setTypeData(prev => ({
+          ...prev,
+          [codeType]: { ...prev[codeType], loading: false }
+        }));
       }
     } catch {
       toast.error('获取数据失败');
-    } finally {
-      setLoading(false);
+      setTypeData(prev => ({
+        ...prev,
+        [codeType]: { ...prev[codeType], loading: false }
+      }));
     }
-  }, [page, pageSize, search, codeTypeFilter, usedFilter]);
+  }, [search, usedFilter, typeData]);
 
+  // 当切换Tab或筛选条件变化时，刷新所有类型的数据
   useEffect(() => {
-    fetchCodes();
-  }, [fetchCodes]);
+    CODE_TYPES.forEach(type => fetchCodesByType(type));
+  }, [search, usedFilter]); // 不依赖 fetchCodesByType
+
+  // 初始化加载
+  useEffect(() => {
+    CODE_TYPES.forEach(type => fetchCodesByType(type));
+  }, []);
 
   // 一键复制
   const handleCopy = async (id: number, code: string) => {
@@ -105,7 +155,7 @@ export default function ExchangeCodesPage() {
   };
 
   // 标记已用
-  const handleMarkUsed = async (id: number, isUsed: boolean) => {
+  const handleMarkUsed = async (id: number, isUsed: boolean, codeType: string) => {
     try {
       const res = await fetch('/api/exchange-codes', {
         method: 'PUT',
@@ -115,7 +165,7 @@ export default function ExchangeCodesPage() {
       const data = await res.json();
       if (res.ok) {
         toast.success(isUsed ? '已标记为已使用' : '已标记为未使用');
-        fetchCodes();
+        fetchCodesByType(codeType);
       } else {
         toast.error(data.error || '操作失败');
       }
@@ -125,7 +175,8 @@ export default function ExchangeCodesPage() {
   };
 
   // 批量标记已用
-  const handleBatchMarkUsed = async () => {
+  const handleBatchMarkUsed = async (codeType: string) => {
+    const selectedIds = typeData[codeType].selectedIds;
     if (selectedIds.length === 0) {
       toast.error('请选择要标记的兑换码');
       return;
@@ -139,8 +190,11 @@ export default function ExchangeCodesPage() {
       const data = await res.json();
       if (res.ok) {
         toast.success(`已标记 ${data.count} 个兑换码为已使用`);
-        setSelectedIds([]);
-        fetchCodes();
+        setTypeData(prev => ({
+          ...prev,
+          [codeType]: { ...prev[codeType], selectedIds: [] }
+        }));
+        fetchCodesByType(codeType);
       } else {
         toast.error(data.error || '操作失败');
       }
@@ -150,7 +204,8 @@ export default function ExchangeCodesPage() {
   };
 
   // 批量删除
-  const handleBatchDelete = async () => {
+  const handleBatchDelete = async (codeType: string) => {
+    const selectedIds = typeData[codeType].selectedIds;
     if (selectedIds.length === 0) {
       toast.error('请选择要删除的兑换码');
       return;
@@ -165,8 +220,11 @@ export default function ExchangeCodesPage() {
       const data = await res.json();
       if (res.ok) {
         toast.success(`已删除 ${data.count} 个兑换码`);
-        setSelectedIds([]);
-        fetchCodes();
+        setTypeData(prev => ({
+          ...prev,
+          [codeType]: { ...prev[codeType], selectedIds: [] }
+        }));
+        fetchCodesByType(codeType);
       } else {
         toast.error(data.error || '删除失败');
       }
@@ -197,7 +255,15 @@ export default function ExchangeCodesPage() {
         setAddDialogOpen(false);
         setNewCode('');
         setNewVirtualNumber('');
-        fetchCodes();
+        fetchCodesByType(newCodeType);
+        // 如果新增了虚拟号，也要刷新虚拟号Tab
+        if (newVirtualNumber.trim()) {
+          fetchCodesByType('虚拟号');
+        }
+        // 如果新增的类型不是当前Tab，切换到该Tab
+        if (newCodeType !== activeType) {
+          setActiveType(newCodeType);
+        }
       } else {
         toast.error(data.error || '新增失败');
       }
@@ -207,37 +273,124 @@ export default function ExchangeCodesPage() {
   };
 
   // 全选/取消全选
-  const handleSelectAll = (checked: boolean) => {
+  const handleSelectAll = (codeType: string, checked: boolean) => {
+    const codes = typeData[codeType].codes;
     if (checked) {
-      setSelectedIds(codes.map(c => c.id));
+      setTypeData(prev => ({
+        ...prev,
+        [codeType]: { ...prev[codeType], selectedIds: codes.map(c => c.id) }
+      }));
     } else {
-      setSelectedIds([]);
+      setTypeData(prev => ({
+        ...prev,
+        [codeType]: { ...prev[codeType], selectedIds: [] }
+      }));
     }
   };
 
   // 单个选择
-  const handleSelect = (id: number, checked: boolean) => {
+  const handleSelect = (codeType: string, id: number, checked: boolean) => {
+    const selectedIds = typeData[codeType].selectedIds;
     if (checked) {
-      setSelectedIds([...selectedIds, id]);
+      setTypeData(prev => ({
+        ...prev,
+        [codeType]: { ...prev[codeType], selectedIds: [...selectedIds, id] }
+      }));
     } else {
-      setSelectedIds(selectedIds.filter(i => i !== id));
+      setTypeData(prev => ({
+        ...prev,
+        [codeType]: { ...prev[codeType], selectedIds: selectedIds.filter(i => i !== id) }
+      }));
     }
   };
 
-  // 统计
-  const unusedCount = codes.filter(c => !c.is_used).length;
-  const usedCount = codes.filter(c => c.is_used).length;
+  // 分页变化
+  const handlePageChange = (codeType: string, newPage: number) => {
+    setTypeData(prev => ({
+      ...prev,
+      [codeType]: { ...prev[codeType], page: newPage }
+    }));
+    // 立即获取数据
+    const data = typeData[codeType];
+    const params = new URLSearchParams();
+    params.set('page', String(newPage));
+    params.set('pageSize', String(data.pageSize));
+    // 虚拟号Tab特殊处理
+    if (codeType === '虚拟号') {
+      params.set('has_virtual_number', 'true');
+    } else {
+      params.set('code_type', codeType);
+    }
+    if (search) params.set('search', search);
+    if (usedFilter) params.set('is_used', usedFilter);
+    
+    fetch(`/api/exchange-codes?${params}`).then(res => res.json()).then(result => {
+      if (result.data) {
+        setTypeData(prev => ({
+          ...prev,
+          [codeType]: {
+            ...prev[codeType],
+            codes: result.data,
+            total: result.total,
+            loading: false,
+          }
+        }));
+      }
+    });
+  };
+
+  // 分页大小变化
+  const handlePageSizeChange = (codeType: string, newSize: number) => {
+    setTypeData(prev => ({
+      ...prev,
+      [codeType]: { ...prev[codeType], pageSize: newSize, page: 1 }
+    }));
+    // 立即获取数据
+    const params = new URLSearchParams();
+    params.set('page', '1');
+    params.set('pageSize', String(newSize));
+    // 虚拟号Tab特殊处理
+    if (codeType === '虚拟号') {
+      params.set('has_virtual_number', 'true');
+    } else {
+      params.set('code_type', codeType);
+    }
+    if (search) params.set('search', search);
+    if (usedFilter) params.set('is_used', usedFilter);
+    
+    fetch(`/api/exchange-codes?${params}`).then(res => res.json()).then(result => {
+      if (result.data) {
+        setTypeData(prev => ({
+          ...prev,
+          [codeType]: {
+            ...prev[codeType],
+            codes: result.data,
+            total: result.total,
+            loading: false,
+          }
+        }));
+      }
+    });
+  };
+
+  // 刷新所有数据
+  const refreshAll = () => {
+    CODE_TYPES.forEach(type => fetchCodesByType(type));
+  };
+
+  // 计算总数
+  const totalCount = CODE_TYPES.reduce((sum, type) => sum + typeData[type].total, 0);
 
   return (
     <div className="p-6">
       <div className="mb-6">
         <h1 className="text-2xl font-bold">兑换码管理</h1>
         <p className="text-muted-foreground mt-1">
-          已导入 {total} 个兑换码，当前页未使用 {unusedCount} 个，已使用 {usedCount} 个
+          共 {totalCount} 个兑换码
         </p>
       </div>
 
-      {/* 筛选区域 */}
+      {/* 顶部筛选区域 */}
       <div className="flex gap-4 mb-4 flex-wrap">
         <div className="flex items-center gap-2">
           <Search className="h-4 w-4 text-muted-foreground" />
@@ -248,17 +401,6 @@ export default function ExchangeCodesPage() {
             className="w-200"
           />
         </div>
-        <Select value={codeTypeFilter ?? 'all'} onValueChange={(v) => setCodeTypeFilter(v === 'all' ? undefined : v)}>
-          <SelectTrigger className="w-150">
-            <SelectValue placeholder="全部类型" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">全部类型</SelectItem>
-            {CODE_TYPES.map(type => (
-              <SelectItem key={type} value={type}>{type}</SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
         <Select value={usedFilter ?? 'all'} onValueChange={(v) => setUsedFilter(v === 'all' ? undefined : v)}>
           <SelectTrigger className="w-150">
             <SelectValue placeholder="全部状态" />
@@ -269,27 +411,11 @@ export default function ExchangeCodesPage() {
             <SelectItem value="true">已使用</SelectItem>
           </SelectContent>
         </Select>
-        <Button variant="outline" size="icon" onClick={fetchCodes}>
+        <Button variant="outline" size="icon" onClick={refreshAll}>
           <RefreshCw className="h-4 w-4" />
         </Button>
-      </div>
-
-      {/* 批量操作 */}
-      {selectedIds.length > 0 && (
-        <div className="flex gap-2 mb-4">
-          <Button onClick={handleBatchMarkUsed}>
-            <Check className="h-4 w-4 mr-2" />
-            批量标记已用 ({selectedIds.length})
-          </Button>
-          <Button variant="destructive" onClick={handleBatchDelete}>
-            <Trash2 className="h-4 w-4 mr-2" />
-            批量删除 ({selectedIds.length})
-          </Button>
-        </div>
-      )}
-
-      {/* 新增按钮 */}
-      <div className="flex gap-2 mb-4">
+        
+        {/* 新增按钮 */}
         <Dialog open={addDialogOpen} onOpenChange={setAddDialogOpen}>
           <DialogTrigger asChild>
             <Button>
@@ -309,7 +435,7 @@ export default function ExchangeCodesPage() {
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    {CODE_TYPES.map(type => (
+                    {CODE_TYPES.filter(type => type !== '虚拟号').map(type => (
                       <SelectItem key={type} value={type}>{type}</SelectItem>
                     ))}
                   </SelectContent>
@@ -317,24 +443,105 @@ export default function ExchangeCodesPage() {
               </div>
               <div>
                 <Label>兑换码</Label>
-                <Input
-                  value={newCode}
-                  onChange={(e) => setNewCode(e.target.value)}
-                  placeholder="输入兑换码"
-                />
+                <Input value={newCode} onChange={(e) => setNewCode(e.target.value)} placeholder="输入兑换码" />
               </div>
               <div>
                 <Label>虚拟号（可选）</Label>
-                <Input
-                  value={newVirtualNumber}
-                  onChange={(e) => setNewVirtualNumber(e.target.value)}
-                  placeholder="输入虚拟号"
-                />
+                <Input value={newVirtualNumber} onChange={(e) => setNewVirtualNumber(e.target.value)} placeholder="输入虚拟号" />
               </div>
-              <Button onClick={handleAddCode}>保存</Button>
+              <Button onClick={handleAddCode} className="w-full">保存</Button>
             </div>
           </DialogContent>
         </Dialog>
+      </div>
+
+      {/* Tabs 分类显示 */}
+      <Tabs value={activeType} onValueChange={setActiveType}>
+        <TabsList>
+          {CODE_TYPES.map(type => (
+            <TabsTrigger key={type} value={type}>
+              {type} ({typeData[type].total})
+            </TabsTrigger>
+          ))}
+        </TabsList>
+
+        {CODE_TYPES.map(codeType => (
+          <TabsContent key={codeType} value={codeType}>
+            <CodeTypeTable
+              codeType={codeType}
+              data={typeData[codeType]}
+              copyingId={copyingId}
+              copiedId={copiedId}
+              onCopy={handleCopy}
+              onMarkUsed={handleMarkUsed}
+              onBatchMarkUsed={handleBatchMarkUsed}
+              onBatchDelete={handleBatchDelete}
+              onSelectAll={handleSelectAll}
+              onSelect={handleSelect}
+              onPageChange={handlePageChange}
+              onPageSizeChange={handlePageSizeChange}
+            />
+          </TabsContent>
+        ))}
+      </Tabs>
+    </div>
+  );
+}
+
+// 单个类型的表格组件
+interface CodeTypeTableProps {
+  codeType: string;
+  data: CodeTypeData;
+  copyingId: number | null;
+  copiedId: number | null;
+  onCopy: (id: number, code: string) => void;
+  onMarkUsed: (id: number, isUsed: boolean, codeType: string) => void;
+  onBatchMarkUsed: (codeType: string) => void;
+  onBatchDelete: (codeType: string) => void;
+  onSelectAll: (codeType: string, checked: boolean) => void;
+  onSelect: (codeType: string, id: number, checked: boolean) => void;
+  onPageChange: (codeType: string, page: number) => void;
+  onPageSizeChange: (codeType: string, pageSize: number) => void;
+}
+
+function CodeTypeTable({
+  codeType,
+  data,
+  copyingId,
+  copiedId,
+  onCopy,
+  onMarkUsed,
+  onBatchMarkUsed,
+  onBatchDelete,
+  onSelectAll,
+  onSelect,
+  onPageChange,
+  onPageSizeChange,
+}: CodeTypeTableProps) {
+  const { codes, total, page, pageSize, loading, selectedIds } = data;
+  const totalPages = Math.ceil(total / pageSize);
+  const unusedCount = codes.filter(c => !c.is_used).length;
+  const usedCount = codes.filter(c => c.is_used).length;
+
+  return (
+    <div>
+      {/* 批量操作 */}
+      {selectedIds.length > 0 && (
+        <div className="flex gap-2 mb-4">
+          <Button onClick={() => onBatchMarkUsed(codeType)}>
+            <Check className="h-4 w-4 mr-2" />
+            批量标记已用 ({selectedIds.length})
+          </Button>
+          <Button variant="destructive" onClick={() => onBatchDelete(codeType)}>
+            <Trash2 className="h-4 w-4 mr-2" />
+            批量删除 ({selectedIds.length})
+          </Button>
+        </div>
+      )}
+
+      {/* 统计 */}
+      <div className="mb-2 text-sm text-muted-foreground">
+        当前页：未使用 {unusedCount} 个，已使用 {usedCount} 个
       </div>
 
       {/* 表格 */}
@@ -345,27 +552,26 @@ export default function ExchangeCodesPage() {
               <TableHead className="w-50">
                 <Checkbox
                   checked={selectedIds.length === codes.length && codes.length > 0}
-                  onCheckedChange={handleSelectAll}
+                  onCheckedChange={(checked) => onSelectAll(codeType, checked as boolean)}
                 />
               </TableHead>
-              <TableHead className="w-100">类型</TableHead>
+              <TableHead className="w-150">虚拟号</TableHead>
               <TableHead>兑换码</TableHead>
-              <TableHead className="w-100">虚拟号</TableHead>
-              <TableHead className="w-80">状态</TableHead>
-              <TableHead className="w-150">使用时间</TableHead>
+              <TableHead className="w-100">状态</TableHead>
+              <TableHead className="w-100">使用时间</TableHead>
               <TableHead className="w-200">操作</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {loading ? (
               <TableRow>
-                <TableCell colSpan={7} className="text-center py-8">
+                <TableCell colSpan={6} className="text-center py-8 text-muted-foreground">
                   加载中...
                 </TableCell>
               </TableRow>
             ) : codes.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={7} className="text-center py-8">
+                <TableCell colSpan={6} className="text-center py-8 text-muted-foreground">
                   暂无数据
                 </TableCell>
               </TableRow>
@@ -375,32 +581,25 @@ export default function ExchangeCodesPage() {
                   <TableCell>
                     <Checkbox
                       checked={selectedIds.includes(code.id)}
-                      onCheckedChange={(checked) => handleSelect(code.id, checked as boolean)}
+                      onCheckedChange={(checked) => onSelect(codeType, code.id, checked as boolean)}
                     />
                   </TableCell>
-                  <TableCell>
-                    <Badge variant="outline">{code.code_type}</Badge>
-                  </TableCell>
-                  <TableCell className="font-mono">
-                    {code.code}
-                  </TableCell>
                   <TableCell>{code.virtual_number || '-'}</TableCell>
+                  <TableCell className="font-medium">{code.code}</TableCell>
                   <TableCell>
-                    {code.is_used ? (
-                      <Badge className="bg-gray-500">已使用</Badge>
-                    ) : (
-                      <Badge className="bg-green-500">未使用</Badge>
-                    )}
+                    <Badge variant={code.is_used ? 'secondary' : 'default'}>
+                      {code.is_used ? '已使用' : '未使用'}
+                    </Badge>
                   </TableCell>
-                  <TableCell className="text-sm text-muted-foreground">
-                    {code.used_at ? new Date(code.used_at).toLocaleString('zh-CN') : '-'}
+                  <TableCell className="text-sm">
+                    {code.used_at ? new Date(code.used_at).toLocaleDateString() : '-'}
                   </TableCell>
                   <TableCell>
                     <div className="flex gap-2">
                       <Button
-                        size="sm"
                         variant="outline"
-                        onClick={() => handleCopy(code.id, code.code)}
+                        size="sm"
+                        onClick={() => onCopy(code.id, code.code)}
                         disabled={copyingId === code.id}
                       >
                         {copiedId === code.id ? (
@@ -408,12 +607,11 @@ export default function ExchangeCodesPage() {
                         ) : (
                           <Copy className="h-4 w-4" />
                         )}
-                        {copiedId === code.id ? '已复制' : '复制'}
                       </Button>
                       <Button
-                        size="sm"
                         variant={code.is_used ? 'outline' : 'default'}
-                        onClick={() => handleMarkUsed(code.id, !code.is_used)}
+                        size="sm"
+                        onClick={() => onMarkUsed(code.id, !code.is_used, codeType)}
                       >
                         {code.is_used ? '取消已用' : '标记已用'}
                       </Button>
@@ -427,48 +625,62 @@ export default function ExchangeCodesPage() {
       </div>
 
       {/* 分页 */}
-      <div className="flex items-center justify-between mt-4">
-        <div className="flex items-center gap-2">
-          <span className="text-sm text-muted-foreground">
-            共 {total} 条
-          </span>
-          <Select
-            value={String(pageSize)}
-            onValueChange={(val) => {
-              setPageSize(Number(val));
-              setPage(1);
-            }}
-          >
-            <SelectTrigger className="w-100">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="20">20条/页</SelectItem>
-              <SelectItem value="50">50条/页</SelectItem>
-              <SelectItem value="100">100条/页</SelectItem>
-            </SelectContent>
-          </Select>
+      {total > 0 && (
+        <div className="flex items-center justify-between mt-4">
+          <div className="flex items-center gap-2">
+            <span className="text-sm text-muted-foreground">每页显示</span>
+            <Select value={String(pageSize)} onValueChange={(v) => onPageSizeChange(codeType, Number(v))}>
+              <SelectTrigger className="w-80">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="20">20条</SelectItem>
+                <SelectItem value="50">50条</SelectItem>
+                <SelectItem value="100">100条</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="flex items-center gap-2">
+            <span className="text-sm text-muted-foreground">
+              共 {total} 条，第 {page}/{totalPages} 页
+            </span>
+            <div className="flex gap-1">
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={page <= 1}
+                onClick={() => onPageChange(codeType, 1)}
+              >
+                首页
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={page <= 1}
+                onClick={() => onPageChange(codeType, page - 1)}
+              >
+                上一页
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={page >= totalPages}
+                onClick={() => onPageChange(codeType, page + 1)}
+              >
+                下一页
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={page >= totalPages}
+                onClick={() => onPageChange(codeType, totalPages)}
+              >
+                末页
+              </Button>
+            </div>
+          </div>
         </div>
-        <div className="flex gap-2">
-          <Button
-            variant="outline"
-            disabled={page === 1}
-            onClick={() => setPage(page - 1)}
-          >
-            上一页
-          </Button>
-          <span className="text-sm">
-            第 {page} / {Math.ceil(total / pageSize) || 1} 页
-          </span>
-          <Button
-            variant="outline"
-            disabled={page >= Math.ceil(total / pageSize)}
-            onClick={() => setPage(page + 1)}
-          >
-            下一页
-          </Button>
-        </div>
-      </div>
+      )}
     </div>
   );
 }
