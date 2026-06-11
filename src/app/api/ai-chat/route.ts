@@ -27,6 +27,12 @@ async function executeQuery(functionName: string, params: Record<string, any>) {
       return await queryProductParams(params);
     case "calculate_return_rate":
       return await calculateReturnRate(params);
+    case "query_exchange_codes":
+      return await queryExchangeCodes(params);
+    case "allocate_exchange_code":
+      return await allocateExchangeCode(params);
+    case "allocate_virtual_number":
+      return await allocateVirtualNumber(params);
     default:
       return { error: `未知函数: ${functionName}` };
   }
@@ -353,6 +359,139 @@ async function calculateReturnRate(params: Record<string, any>) {
   };
 }
 
+// 查询兑换码
+async function queryExchangeCodes(params: Record<string, any>) {
+  const codeType = params.code_type || params.type || "";
+  const status = params.status || params.is_used;
+  
+  let query = supabase.from("exchange_codes").select("*", { count: "exact" });
+  
+  if (codeType) {
+    query = query.ilike("code_type", `%${codeType}%`);
+  }
+  
+  if (status === "unused" || status === "未使用" || status === false) {
+    query = query.eq("is_used", false);
+  } else if (status === "used" || status === "已使用" || status === true) {
+    query = query.eq("is_used", true);
+  }
+  
+  const result = await query.order("is_used", { ascending: true }).order("id", { ascending: true }).limit(50);
+  
+  // 统计各类型数量
+  const stats = {
+    total: result.count || 0,
+    unused: result.data?.filter(c => !c.is_used).length || 0,
+    used: result.data?.filter(c => c.is_used).length || 0
+  };
+  
+  return { 
+    exchangeCodes: result.data || [],
+    statistics: stats
+  };
+}
+
+// 分配兑换码（提供一个未使用的兑换码并自动标记已用）
+async function allocateExchangeCode(params: Record<string, any>) {
+  const codeType = params.code_type || params.type || "";
+  
+  if (!codeType) {
+    return { error: "请指定兑换码类型（尤克里里、吉他、尤克里里亲子课）" };
+  }
+  
+  // 查询一个未使用的兑换码
+  const result = await supabase
+    .from("exchange_codes")
+    .select("*")
+    .ilike("code_type", `%${codeType}%`)
+    .eq("is_used", false)
+    .order("id", { ascending: true })
+    .limit(1);
+  
+  if (!result.data || result.data.length === 0) {
+    return { error: `没有可用的${codeType}兑换码了` };
+  }
+  
+  const code = result.data[0];
+  
+  // 标记为已使用
+  const updateResult = await supabase
+    .from("exchange_codes")
+    .update({ 
+      is_used: true, 
+      used_at: new Date().toISOString() 
+    })
+    .eq("id", code.id);
+  
+  if (updateResult.error) {
+    return { error: "标记兑换码失败" };
+  }
+  
+  // 查询剩余数量
+  const remainingCount = await supabase
+    .from("exchange_codes")
+    .select("*", { count: "exact" })
+    .ilike("code_type", `%${codeType}%`)
+    .eq("is_used", false);
+  
+  return {
+    allocated: {
+      id: code.id,
+      code: code.code,
+      code_type: code.code_type,
+      used_at: new Date().toISOString()
+    },
+    remaining: remainingCount.count || 0
+  };
+}
+
+// 分配虚拟号（提供一个未使用的虚拟号并自动标记已用）
+async function allocateVirtualNumber(params: Record<string, any>) {
+  // 查询一个未使用的虚拟号
+  const result = await supabase
+    .from("exchange_codes")
+    .select("*")
+    .eq("code_type", "虚拟号")
+    .eq("is_used", false)
+    .order("id", { ascending: true })
+    .limit(1);
+  
+  if (!result.data || result.data.length === 0) {
+    return { error: "没有可用的虚拟号了" };
+  }
+  
+  const code = result.data[0];
+  
+  // 标记为已使用
+  const updateResult = await supabase
+    .from("exchange_codes")
+    .update({ 
+      is_used: true, 
+      used_at: new Date().toISOString() 
+    })
+    .eq("id", code.id);
+  
+  if (updateResult.error) {
+    return { error: "标记虚拟号失败" };
+  }
+  
+  // 查询剩余数量
+  const remainingCount = await supabase
+    .from("exchange_codes")
+    .select("*", { count: "exact" })
+    .eq("code_type", "虚拟号")
+    .eq("is_used", false);
+  
+  return {
+    allocated: {
+      id: code.id,
+      virtual_number: code.virtual_number || code.code,
+      used_at: new Date().toISOString()
+    },
+    remaining: remainingCount.count || 0
+  };
+}
+
 // 解析函数调用
 function parseFunctionCall(content: string): { name: string; parameters: Record<string, any> }[] | null {
   const functionCallMatch = content.match(/<\|FunctionCallBegin\|>\s*(.*?)\s*<\|FunctionCallEnd\|>/);
@@ -384,11 +523,19 @@ const SYSTEM_PROMPT = `你是视感科技的智能客服助手。你的任务是
 9. get_statistics(order_type, query_date) - 获取统计数据，order_type可以是退货/售后/补发等，query_date格式为YYYY-MM-DD
 10. query_product_params(product_name) - 查询产品参数，包括产品尺寸、净重、包装尺寸、毛重、自定义参数等
 11. calculate_return_rate(platform, start_date, end_date, model) - 计算退货率，需要指定平台、开始日期、结束日期（格式YYYY-MM-DD），可选型号筛选。退货率 = 退货数量 / 销售数量 × 100%
+12. query_exchange_codes(code_type, status) - 查询兑换码，code_type可以是尤克里里/吉他/尤克里里亲子课/虚拟号，status可以是未使用/已使用
+13. allocate_exchange_code(code_type) - 分配一个未使用的兑换码并自动标记已用，code_type可以是尤克里里/吉他/尤克里里亲子课
+14. allocate_virtual_number() - 分配一个未使用的虚拟号并自动标记已用
 
 当用户询问订单信息或产品参数时，请：
 1. 理解用户意图，识别要查询的数据类型和筛选条件
 2. 调用相应的函数获取数据
 3. 用友好的语言向用户展示查询结果
+
+当用户请求兑换码或虚拟号时：
+1. 如果用户只是查询兑换码/虚拟号的库存或状态，使用query_exchange_codes
+2. 如果用户明确要求"给我一个兑换码"或"给我一个虚拟号"，使用allocate_exchange_code或allocate_virtual_number
+3. 分配后会自动标记已用，告知用户分配的号码和剩余数量
 
 函数调用格式：
 <|FunctionCallBegin|>
@@ -405,7 +552,9 @@ const SYSTEM_PROMPT = `你是视感科技的智能客服助手。你的任务是
 - 产品参数包含：产品尺寸(长宽高cm)、净重(kg)、包装尺寸(长宽高cm)、毛重(kg)、自定义参数(如材质、颜色等)
 - 当用户询问产品重量、尺寸、参数等信息时，使用query_product_params函数
 - 当用户询问退货率时，必须使用calculate_return_rate函数，该函数会同时查询销售数据和退货数据来计算准确的退货率
-- 退货率计算公式：退货率 = 退货数量 / 销售数量 × 100%`;
+- 退货率计算公式：退货率 = 退货数量 / 销售数量 × 100%
+- 兑换码类型：尤克里里、吉他、尤克里里亲子课、虚拟号
+- 分配兑换码/虚拟号时会自动标记已用，确保不会重复分配`;
 
 export async function POST(req: NextRequest) {
   try {
