@@ -50,8 +50,8 @@ export default function ExchangeCodesPage() {
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(20);
   const [search, setSearch] = useState('');
-  const [codeTypeFilter, setCodeTypeFilter] = useState('');
-  const [usedFilter, setUsedFilter] = useState('');
+  const [codeTypeFilter, setCodeTypeFilter] = useState<string | undefined>(undefined);
+  const [usedFilter, setUsedFilter] = useState<string | undefined>(undefined);
   const [selectedIds, setSelectedIds] = useState<number[]>([]);
   const [copyingId, setCopyingId] = useState<number | null>(null);
   const [copiedId, setCopiedId] = useState<number | null>(null);
@@ -248,23 +248,23 @@ export default function ExchangeCodesPage() {
             className="w-200"
           />
         </div>
-        <Select value={codeTypeFilter} onValueChange={setCodeTypeFilter}>
+        <Select value={codeTypeFilter ?? 'all'} onValueChange={(v) => setCodeTypeFilter(v === 'all' ? undefined : v)}>
           <SelectTrigger className="w-150">
             <SelectValue placeholder="全部类型" />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="">全部类型</SelectItem>
+            <SelectItem value="all">全部类型</SelectItem>
             {CODE_TYPES.map(type => (
               <SelectItem key={type} value={type}>{type}</SelectItem>
             ))}
           </SelectContent>
         </Select>
-        <Select value={usedFilter} onValueChange={setUsedFilter}>
+        <Select value={usedFilter ?? 'all'} onValueChange={(v) => setUsedFilter(v === 'all' ? undefined : v)}>
           <SelectTrigger className="w-150">
             <SelectValue placeholder="全部状态" />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="">全部状态</SelectItem>
+            <SelectItem value="all">全部状态</SelectItem>
             <SelectItem value="false">未使用</SelectItem>
             <SelectItem value="true">已使用</SelectItem>
           </SelectContent>
