@@ -32,7 +32,6 @@ const navItems: NavItem[] = [
   { href: "/sales-stats", label: "销售订单", icon: "📈" },
   { href: "/cashback", label: "返现订单", icon: "💰" },
   { href: "/invoice", label: "发票订单", icon: "🧾" },
-  { href: "/product-params", label: "产品参数", icon: "📐" },
   { 
     href: "/reports", 
     label: "报表数据", 
@@ -50,6 +49,7 @@ const navItems: NavItem[] = [
     children: [
       { href: "/database/offline-store", label: "线下门店", icon: "🏪" },
       { href: "/exchange-codes", label: "兑换码", icon: "🎫" },
+      { href: "/product-params", label: "产品参数", icon: "📐" },
     ]
   },
 ];
