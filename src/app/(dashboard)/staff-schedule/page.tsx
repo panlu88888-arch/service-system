@@ -372,15 +372,21 @@ export default function StaffSchedulePage() {
                     return (
                       <th 
                         key={day} 
-                        className={`p-2 border text-center font-semibold min-w-[60px] ${!isValid ? 'bg-red-50' : ''} ${isWeekend(day) ? 'bg-yellow-50' : ''}`}
+                        className={`p-2 border text-center font-semibold min-w-[60px] ${!isValid ? 'bg-red-100 border-red-400' : ''} ${isWeekend(day) && isValid ? 'bg-yellow-50' : ''}`}
                       >
-                        <div>{day}日</div>
-                        <div className="text-xs text-gray-500 font-normal">
+                        <div className={!isValid ? 'text-red-600' : ''}>{day}日</div>
+                        <div className={`text-xs font-normal ${!isValid ? 'text-red-500' : 'text-gray-500'}`}>
                           {getWeekdayName(day)}
                         </div>
-                        <div className="text-xs text-gray-500 mt-1">
+                        <div className={`text-xs mt-1 ${!isValid ? 'text-red-600 font-semibold' : 'text-gray-500'}`}>
                           {getDayStats(day).morning}早/{getDayStats(day).evening}晚
                         </div>
+                        {!isValid && (
+                          <div className="text-xs text-red-600 font-bold mt-1 flex items-center justify-center gap-1">
+                            <span>⚠️</span>
+                            <span>缺少排班</span>
+                          </div>
+                        )}
                       </th>
                     );
                   })}
