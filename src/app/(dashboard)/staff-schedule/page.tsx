@@ -176,7 +176,7 @@ export default function StaffSchedulePage() {
         body: JSON.stringify({
           year,
           month,
-          schedule: scheduleData
+          schedules: scheduleData
         })
       });
 
