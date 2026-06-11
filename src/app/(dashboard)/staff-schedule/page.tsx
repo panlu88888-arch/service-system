@@ -330,7 +330,7 @@ export default function StaffSchedulePage() {
                   <div key={config.staff_name} className="border p-3 rounded bg-white">
                     <div className="font-medium mb-2">{config.staff_name}</div>
                     <div className="flex items-center gap-2 mb-1">
-                      <span className="text-sm text-gray-500">每月休息:</span>
+                      <span className="text-sm text-gray-500">当月休息:</span>
                       <Input
                         type="number"
                         min={0}
@@ -342,7 +342,7 @@ export default function StaffSchedulePage() {
                       <span className="text-gray-500 text-sm">天</span>
                     </div>
                     <div className="flex items-center gap-2">
-                      <span className="text-sm text-gray-500">每年年假:</span>
+                      <span className="text-sm text-gray-500">本年年假:</span>
                       <Input
                         type="number"
                         min={0}
