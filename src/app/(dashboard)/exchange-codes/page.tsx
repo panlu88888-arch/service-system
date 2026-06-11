@@ -81,6 +81,7 @@ export default function ExchangeCodesPage() {
   const [newVirtualNumber, setNewVirtualNumber] = useState('');
   const [importDialogOpen, setImportDialogOpen] = useState(false);
   const [importing, setImporting] = useState(false);
+  const [selectedImportFile, setSelectedImportFile] = useState<File | null>(null);
 
   // 获取指定类型的数据
   const fetchCodesByType = useCallback(async (codeType: string) => {
@@ -296,10 +297,7 @@ export default function ExchangeCodesPage() {
   };
 
   // 批量导入
-  const handleImport = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    
+  const handleImport = async (file: File) => {
     setImporting(true);
     try {
       const formData = new FormData();
@@ -314,6 +312,7 @@ export default function ExchangeCodesPage() {
       if (res.ok) {
         toast.success(`导入成功，共导入 ${result.total || 0} 条数据`);
         setImportDialogOpen(false);
+        setSelectedImportFile(null);
         // 刷新所有数据
         refreshAll();
       } else {
@@ -323,8 +322,6 @@ export default function ExchangeCodesPage() {
       toast.error('导入失败');
     } finally {
       setImporting(false);
-      // 清空input
-      e.target.value = '';
     }
   };
 
@@ -504,11 +501,40 @@ export default function ExchangeCodesPage() {
                 <Input
                   type="file"
                   accept=".xlsx,.xls,.csv"
-                  onChange={handleImport}
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    if (file) {
+                      setSelectedImportFile(file);
+                    }
+                  }}
                   disabled={importing}
                 />
+                {selectedImportFile && (
+                  <p className="text-sm text-muted-foreground mt-2">
+                    已选择: {selectedImportFile.name} ({(selectedImportFile.size / 1024).toFixed(1)} KB)
+                  </p>
+                )}
               </div>
               {importing && <p className="text-sm text-muted-foreground">正在导入...</p>}
+              <div className="flex justify-end gap-2">
+                <Button variant="outline" onClick={() => {
+                  setSelectedImportFile(null);
+                  const fileInput = document.querySelector('input[type="file"]') as HTMLInputElement | null;
+                  if (fileInput) fileInput.value = '';
+                }}>
+                  取消
+                </Button>
+                <Button 
+                  onClick={() => {
+                    if (selectedImportFile) {
+                      handleImport(selectedImportFile);
+                    }
+                  }}
+                  disabled={!selectedImportFile || importing}
+                >
+                  确认导入
+                </Button>
+              </div>
             </div>
           </DialogContent>
         </Dialog>
