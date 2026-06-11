@@ -392,9 +392,6 @@ export default function StaffSchedulePage() {
                     <td className="p-2 border font-medium sticky left-0 bg-white z-10 min-w-[100px] whitespace-nowrap">
                       <div className="flex flex-col">
                         <span className="text-sm">{staff.staff_name}</span>
-                        <div className="text-xs text-gray-500">
-                          休{staffConfig.find(c => c.staff_name === staff.staff_name)?.rest_days_per_month || 4}天/年假{staffConfig.find(c => c.staff_name === staff.staff_name)?.annual_days_per_year || 5}天
-                        </div>
                       </div>
                     </td>
                     {Array.from({ length: daysInMonth }, (_, i) => i + 1).map(day => {
