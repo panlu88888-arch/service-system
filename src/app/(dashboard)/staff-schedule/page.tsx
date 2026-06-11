@@ -5,10 +5,11 @@ import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
+import { Input } from '@/components/ui/input';
 import { toast } from 'sonner';
-import { ChevronLeft, ChevronRight, Save, RefreshCw } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Save, RefreshCw, Settings } from 'lucide-react';
 
-const STAFF_NAMES = ['客服A', '客服B', '客服C'];
+const STAFF_NAMES = ['程媛媛', '康静', '李义欣'];
 const SHIFT_TYPES = ['早班', '中班', '晚班', '休息'];
 
 const SHIFT_TIMES: Record<string, string> = {
@@ -36,17 +37,19 @@ interface StaffConfig {
   rest_days_per_month: number;
 }
 
-interface DaySchedule {
-  day: number;
-  schedules: Record<string, string>;
+// 新的数据结构：按客服组织，每个客服有每天的班次
+interface StaffSchedule {
+  staff_name: string;
+  shifts: Record<number, string>; // day -> shift_type
 }
 
 export default function StaffSchedulePage() {
   const [currentDate, setCurrentDate] = useState(new Date());
-  const [monthSchedules, setMonthSchedules] = useState<DaySchedule[]>([]);
+  const [staffSchedules, setStaffSchedules] = useState<StaffSchedule[]>([]);
   const [staffConfig, setStaffConfig] = useState<StaffConfig[]>([]);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [showConfig, setShowConfig] = useState(false);
 
   const year = currentDate.getFullYear();
   const month = currentDate.getMonth() + 1;
@@ -63,32 +66,28 @@ export default function StaffSchedulePage() {
       if (data.staffConfig && data.staffConfig.length > 0) {
         setStaffConfig(data.staffConfig);
       } else {
-        // 默认配置
         setStaffConfig(STAFF_NAMES.map(name => ({
           staff_name: name,
           rest_days_per_month: 4
         })));
       }
 
-      // 处理排班数据
-      const schedules: DaySchedule[] = [];
-      for (let day = 1; day <= daysInMonth; day++) {
-        const daySchedule: DaySchedule = {
-          day,
-          schedules: {}
-        };
-        
-        STAFF_NAMES.forEach(name => {
+      // 处理排班数据：按客服组织
+      const schedules: StaffSchedule[] = STAFF_NAMES.map(staffName => {
+        const shifts: Record<number, string> = {};
+        for (let day = 1; day <= daysInMonth; day++) {
           const existing = data.schedule?.find(
-            (s: ScheduleItem) => s.day === day && s.staff_name === name
+            (s: ScheduleItem) => s.day === day && s.staff_name === staffName
           );
-          daySchedule.schedules[name] = existing?.shift_type || '休息';
-        });
-        
-        schedules.push(daySchedule);
-      }
+          shifts[day] = existing?.shift_type || '';
+        }
+        return {
+          staff_name: staffName,
+          shifts
+        };
+      });
       
-      setMonthSchedules(schedules);
+      setStaffSchedules(schedules);
     } catch (error) {
       console.error('加载排班数据失败:', error);
       toast.error('加载排班数据失败');
@@ -100,20 +99,95 @@ export default function StaffSchedulePage() {
     loadScheduleData();
   }, [loadScheduleData]);
 
-  // 更新班次
-  const updateShift = (day: number, staffName: string, shiftType: string) => {
-    setMonthSchedules(prev => prev.map(d => {
-      if (d.day === day) {
+  // 切换月份
+  const changeMonth = (delta: number) => {
+    setCurrentDate(new Date(year, month - 1 + delta, 1));
+  };
+
+  // 更新单个班次
+  const updateShift = (staffName: string, day: number, shiftType: string) => {
+    setStaffSchedules(prev => prev.map(staff => {
+      if (staff.staff_name === staffName) {
         return {
-          ...d,
-          schedules: { ...d.schedules, [staffName]: shiftType }
+          ...staff,
+          shifts: { ...staff.shifts, [day]: shiftType }
         };
       }
-      return d;
+      return staff;
     }));
   };
 
-  // 更新休息天数配置
+  // 保存排班
+  const saveSchedule = async () => {
+    setSaving(true);
+    try {
+      // 转换数据格式为API需要的格式
+      const scheduleData: { day: number; staff_name: string; shift_type: string }[] = [];
+      staffSchedules.forEach(staff => {
+        Object.entries(staff.shifts).forEach(([day, shiftType]) => {
+          if (shiftType) {
+            scheduleData.push({
+              day: parseInt(day),
+              staff_name: staff.staff_name,
+              shift_type: shiftType
+            });
+          }
+        });
+      });
+
+      const response = await fetch('/api/staff-schedule', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          year,
+          month,
+          schedule: scheduleData
+        })
+      });
+
+      const result = await response.json();
+      if (result.success) {
+        toast.success('排班保存成功');
+      } else {
+        toast.error(result.error || '保存失败');
+      }
+    } catch (error) {
+      console.error('保存排班失败:', error);
+      toast.error('保存排班失败');
+    }
+    setSaving(false);
+  };
+
+  // 自动生成排班
+  const generateSchedule = async () => {
+    setLoading(true);
+    try {
+      const response = await fetch('/api/staff-schedule/generate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          year,
+          month,
+          staff_names: STAFF_NAMES,
+          rest_days: staffConfig.map(c => c.rest_days_per_month)
+        })
+      });
+
+      const result = await response.json();
+      if (result.success) {
+        toast.success('排班生成成功');
+        loadScheduleData();
+      } else {
+        toast.error(result.error || '生成失败');
+      }
+    } catch (error) {
+      console.error('生成排班失败:', error);
+      toast.error('生成排班失败');
+    }
+    setLoading(false);
+  };
+
+  // 更新客服休息天数
   const updateRestDays = async (staffName: string, restDays: number) => {
     try {
       const response = await fetch('/api/staff-schedule/config', {
@@ -124,296 +198,194 @@ export default function StaffSchedulePage() {
           rest_days_per_month: restDays
         })
       });
-      
-      if (response.ok) {
+
+      const result = await response.json();
+      if (result.success) {
         setStaffConfig(prev => prev.map(c => 
           c.staff_name === staffName ? { ...c, rest_days_per_month: restDays } : c
         ));
-        toast.success('休息天数配置已更新');
+        toast.success('休息天数更新成功');
       }
     } catch (error) {
-      toast.error('更新配置失败');
+      toast.error('更新失败');
     }
   };
 
-  // 计算某人的休息天数
-  const calculateRestDays = (staffName: string): number => {
-    return monthSchedules.filter(d => d.schedules[staffName] === '休息').length;
-  };
-
-  // 验证排班规则
-  const validateSchedule = (): boolean => {
-    for (const daySchedule of monthSchedules) {
-      const shifts = Object.values(daySchedule.schedules);
-      const hasEarly = shifts.includes('早班');
-      const hasLate = shifts.includes('晚班');
-      
-      if (!hasEarly || !hasLate) {
-        toast.error(`${daySchedule.day}号缺少早班或晚班，每天至少需要一个人早班一个人晚班`);
-        return false;
-      }
-    }
-    return true;
-  };
-
-  // 保存排班
-  const saveSchedule = async () => {
-    if (!validateSchedule()) return;
-    
-    setSaving(true);
-    try {
-      const schedules: ScheduleItem[] = [];
-      monthSchedules.forEach(daySchedule => {
-        STAFF_NAMES.forEach(name => {
-          schedules.push({
-            day: daySchedule.day,
-            staff_name: name,
-            shift_type: daySchedule.schedules[name]
-          });
-        });
-      });
-
-      const response = await fetch('/api/staff-schedule', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ year, month, schedules })
-      });
-
-      if (response.ok) {
-        toast.success('排班保存成功');
-      } else {
-        toast.error('保存失败');
-      }
-    } catch (error) {
-      toast.error('保存失败');
-    }
-    setSaving(false);
-  };
-
-  // 自动排班
-  const autoSchedule = () => {
-    const newSchedules: DaySchedule[] = [];
-    
-    for (let day = 1; day <= daysInMonth; day++) {
-      const daySchedule: DaySchedule = {
-        day,
-        schedules: {}
-      };
-      
-      // 获取每个客服的配置休息天数
-      const restDaysConfig = staffConfig.find(c => c.staff_name)?.rest_days_per_month || 4;
-      
-      // 简单的轮换算法：确保每天至少一个早班一个晚班
-      const dayOfWeek = new Date(year, month - 1, day).getDay();
-      
-      // 基于日期轮换分配
-      const rotation = (day - 1) % 3;
-      
-      STAFF_NAMES.forEach((name, idx) => {
-        const staffIdx = (idx + rotation) % 3;
-        
-        if (staffIdx === 0) {
-          daySchedule.schedules[name] = '早班';
-        } else if (staffIdx === 1) {
-          daySchedule.schedules[name] = '晚班';
-        } else {
-          // 第三个人随机分配中班或休息
-          daySchedule.schedules[name] = day % 7 === 0 ? '休息' : '中班';
-        }
-      });
-      
-      newSchedules.push(daySchedule);
-    }
-    
-    setMonthSchedules(newSchedules);
-    toast.success('自动排班完成，请检查并保存');
-  };
-
-  // 切换月份
-  const changeMonth = (delta: number) => {
-    setCurrentDate(prev => {
-      const newDate = new Date(prev);
-      newDate.setMonth(newDate.getMonth() + delta);
-      return newDate;
+  // 获取某天的统计
+  const getDayStats = (day: number) => {
+    const stats = { morning: 0, noon: 0, evening: 0, rest: 0 };
+    staffSchedules.forEach(staff => {
+      const shift = staff.shifts[day];
+      if (shift === '早班') stats.morning++;
+      else if (shift === '中班') stats.noon++;
+      else if (shift === '晚班') stats.evening++;
+      else if (shift === '休息') stats.rest++;
     });
+    return stats;
   };
 
-  // 获取星期名称
-  const getWeekdayName = (day: number): string => {
-    const weekdays = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
-    return weekdays[new Date(year, month - 1, day).getDay()];
+  // 检查某天是否满足条件（至少一人早班一人晚班）
+  const checkDayValid = (day: number) => {
+    const stats = getDayStats(day);
+    return stats.morning >= 1 && stats.evening >= 1;
   };
 
   return (
-    <div className="p-6 space-y-6">
-      <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-bold">客服排班管理</h1>
-        <div className="flex gap-2">
-          <Button variant="outline" onClick={loadScheduleData} disabled={loading}>
-            <RefreshCw className="w-4 h-4 mr-2" />
-            刷新
-          </Button>
-          <Button variant="outline" onClick={autoSchedule}>
-            自动排班
-          </Button>
-          <Button onClick={saveSchedule} disabled={saving}>
-            <Save className="w-4 h-4 mr-2" />
-            保存排班
-          </Button>
-        </div>
-      </div>
-
-      {/* 班次说明 */}
+    <div className="p-6">
       <Card>
-        <CardHeader className="pb-2">
-          <CardTitle className="text-lg">班次时间说明</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="flex gap-4 flex-wrap">
-            {SHIFT_TYPES.filter(s => s !== '休息').map(shift => (
-              <Badge key={shift} variant="outline" className={SHIFT_COLORS[shift]}>
-                {shift}: {SHIFT_TIMES[shift]}
-              </Badge>
-            ))}
+        <CardHeader className="flex flex-row items-center justify-between">
+          <CardTitle className="flex items-center gap-4">
+            <span>客服排班表</span>
+            <div className="flex items-center gap-2">
+              <Button variant="outline" size="icon" onClick={() => changeMonth(-1)}>
+                <ChevronLeft className="h-4 w-4" />
+              </Button>
+              <span className="text-lg font-semibold">
+                {year}年{month}月
+              </span>
+              <Button variant="outline" size="icon" onClick={() => changeMonth(1)}>
+                <ChevronRight className="h-4 w-4" />
+              </Button>
+            </div>
+          </CardTitle>
+          <div className="flex gap-2">
+            <Button variant="outline" onClick={() => setShowConfig(!showConfig)}>
+              <Settings className="h-4 w-4 mr-2" />
+              配置休息天数
+            </Button>
+            <Button variant="outline" onClick={generateSchedule} disabled={loading}>
+              <RefreshCw className="h-4 w-4 mr-2" />
+              自动排班
+            </Button>
+            <Button onClick={saveSchedule} disabled={saving}>
+              <Save className="h-4 w-4 mr-2" />
+              {saving ? '保存中...' : '保存排班'}
+            </Button>
           </div>
-          <p className="text-sm text-muted-foreground mt-2">
-            规则：每天至少需要一个人早班、一个人晚班
-          </p>
-        </CardContent>
-      </Card>
-
-      {/* 客服休息天数配置 */}
-      <Card>
-        <CardHeader className="pb-2">
-          <CardTitle className="text-lg">客服休息天数配置（每月）</CardTitle>
         </CardHeader>
+
         <CardContent>
-          <div className="flex gap-6 flex-wrap">
-            {staffConfig.map(config => (
-              <div key={config.staff_name} className="flex items-center gap-2">
-                <span className="font-medium">{config.staff_name}</span>
-                <Select
-                  value={config.rest_days_per_month.toString()}
-                  onValueChange={(value) => updateRestDays(config.staff_name, parseInt(value))}
-                >
-                  <SelectTrigger className="w-20">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {[0, 1, 2, 3, 4, 5, 6, 7, 8].map(d => (
-                      <SelectItem key={d} value={d.toString()}>
-                        {d}天
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-                <span className="text-sm text-muted-foreground">
-                  （本月已休: {calculateRestDays(config.staff_name)}天）
-                </span>
+          {/* 班次说明 */}
+          <div className="mb-4 flex gap-4 text-sm">
+            {SHIFT_TYPES.map(shift => (
+              <div key={shift} className="flex items-center gap-2">
+                <Badge className={SHIFT_COLORS[shift]}>
+                  {shift}
+                </Badge>
+                <span className="text-gray-500">{SHIFT_TIMES[shift]}</span>
               </div>
             ))}
           </div>
-        </CardContent>
-      </Card>
 
-      {/* 月份导航 */}
-      <div className="flex items-center justify-center gap-4">
-        <Button variant="ghost" onClick={() => changeMonth(-1)}>
-          <ChevronLeft className="w-4 h-4" />
-          上月
-        </Button>
-        <span className="text-xl font-semibold">
-          {year}年 {month}月
-        </span>
-        <Button variant="ghost" onClick={() => changeMonth(1)}>
-          下月
-          <ChevronRight className="w-4 h-4" />
-        </Button>
-      </div>
-
-      {/* 排班表 */}
-      <Card>
-        <CardContent className="p-4">
-          {loading ? (
-            <div className="text-center py-8">加载中...</div>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full border-collapse">
-                <thead>
-                  <tr className="bg-gray-50">
-                    <th className="border p-2 text-center font-medium">日期</th>
-                    <th className="border p-2 text-center font-medium">星期</th>
-                    {STAFF_NAMES.map(name => (
-                      <th key={name} className="border p-2 text-center font-medium">{name}</th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {monthSchedules.map(daySchedule => {
-                    const isWeekend = ['周六', '周日'].includes(getWeekdayName(daySchedule.day));
-                    return (
-                      <tr key={daySchedule.day} className={isWeekend ? 'bg-gray-50' : ''}>
-                        <td className="border p-2 text-center font-medium">
-                          {daySchedule.day}
-                        </td>
-                        <td className="border p-2 text-center text-sm">
-                          {getWeekdayName(daySchedule.day)}
-                        </td>
-                        {STAFF_NAMES.map(name => (
-                          <td key={name} className="border p-2 text-center">
-                            <Select
-                              value={daySchedule.schedules[name]}
-                              onValueChange={(value) => updateShift(daySchedule.day, name, value)}
-                            >
-                              <SelectTrigger className="w-full h-8">
-                                <SelectValue>
-                                  <Badge variant="outline" className={SHIFT_COLORS[daySchedule.schedules[name]]}>
-                                    {daySchedule.schedules[name]}
-                                  </Badge>
-                                </SelectValue>
-                              </SelectTrigger>
-                              <SelectContent>
-                                {SHIFT_TYPES.map(shift => (
-                                  <SelectItem key={shift} value={shift}>
-                                    {shift}
-                                  </SelectItem>
-                                ))}
-                              </SelectContent>
-                            </Select>
-                          </td>
-                        ))}
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
+          {/* 配置休息天数 */}
+          {showConfig && (
+            <div className="mb-4 p-4 bg-gray-50 rounded-lg">
+              <h3 className="font-semibold mb-2">客服每月休息天数配置</h3>
+              <div className="flex gap-4">
+                {staffConfig.map(config => (
+                  <div key={config.staff_name} className="flex items-center gap-2">
+                    <span className="font-medium">{config.staff_name}:</span>
+                    <Input
+                      type="number"
+                      min={0}
+                      max={15}
+                      value={config.rest_days_per_month}
+                      onChange={(e) => updateRestDays(config.staff_name, parseInt(e.target.value) || 0)}
+                      className="w-16"
+                    />
+                    <span className="text-gray-500">天</span>
+                  </div>
+                ))}
+              </div>
             </div>
           )}
-        </CardContent>
-      </Card>
 
-      {/* 统计 */}
-      <Card>
-        <CardHeader className="pb-2">
-          <CardTitle className="text-lg">本月统计</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="grid grid-cols-3 gap-4">
-            {STAFF_NAMES.map(name => (
-              <div key={name} className="space-y-2">
-                <div className="font-medium">{name}</div>
-                <div className="flex gap-2 flex-wrap">
-                  {SHIFT_TYPES.map(shift => {
-                    const count = monthSchedules.filter(d => d.schedules[name] === shift).length;
+          {/* 排班表 */}
+          <div className="overflow-x-auto">
+            <table className="w-full border-collapse">
+              <thead>
+                <tr className="bg-gray-50">
+                  <th className="p-2 border text-left font-semibold sticky left-0 bg-gray-50 z-10 w-24">
+                    客服姓名
+                  </th>
+                  {Array.from({ length: daysInMonth }, (_, i) => i + 1).map(day => {
+                    const isValid = checkDayValid(day);
                     return (
-                      <Badge key={shift} variant="outline" className={SHIFT_COLORS[shift]}>
-                        {shift}: {count}天
-                      </Badge>
+                      <th 
+                        key={day} 
+                        className={`p-2 border text-center font-semibold min-w-[60px] ${!isValid ? 'bg-red-50' : ''}`}
+                      >
+                        <div>{day}日</div>
+                        <div className="text-xs text-gray-500">
+                          {getDayStats(day).morning}早/{getDayStats(day).evening}晚
+                        </div>
+                      </th>
                     );
                   })}
-                </div>
-              </div>
-            ))}
+                </tr>
+              </thead>
+              <tbody>
+                {staffSchedules.map(staff => (
+                  <tr key={staff.staff_name}>
+                    <td className="p-2 border font-medium sticky left-0 bg-white z-10">
+                      {staff.staff_name}
+                      <div className="text-xs text-gray-500">
+                        休息{staffConfig.find(c => c.staff_name === staff.staff_name)?.rest_days_per_month || 4}天
+                      </div>
+                    </td>
+                    {Array.from({ length: daysInMonth }, (_, i) => i + 1).map(day => {
+                      const shift = staff.shifts[day] || '';
+                      return (
+                        <td key={day} className="p-1 border text-center">
+                          <Select
+                            value={shift}
+                            onValueChange={(value) => updateShift(staff.staff_name, day, value)}
+                          >
+                            <SelectTrigger className="h-8 min-w-[50px]">
+                              {shift ? (
+                                <Badge className={`${SHIFT_COLORS[shift]} text-xs`}>
+                                  {shift === '休息' ? '休' : shift.charAt(0)}
+                                </Badge>
+                              ) : (
+                                <span className="text-gray-300">-</span>
+                              )}
+                            </SelectTrigger>
+                            <SelectContent>
+                              {SHIFT_TYPES.map(type => (
+                                <SelectItem key={type} value={type}>
+                                  <Badge className={SHIFT_COLORS[type]}>
+                                    {type} ({SHIFT_TIMES[type]})
+                                  </Badge>
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        </td>
+                      );
+                    })}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+
+          {/* 统计信息 */}
+          <div className="mt-4 p-4 bg-gray-50 rounded-lg">
+            <h3 className="font-semibold mb-2">本月统计</h3>
+            <div className="grid grid-cols-3 gap-4">
+              {staffSchedules.map(staff => {
+                const restCount = Object.values(staff.shifts).filter(s => s === '休息').length;
+                const morningCount = Object.values(staff.shifts).filter(s => s === '早班').length;
+                const noonCount = Object.values(staff.shifts).filter(s => s === '中班').length;
+                const eveningCount = Object.values(staff.shifts).filter(s => s === '晚班').length;
+                return (
+                  <div key={staff.staff_name} className="text-sm">
+                    <span className="font-medium">{staff.staff_name}:</span>
+                    早班{morningCount}天, 中班{noonCount}天, 晚班{eveningCount}天, 休息{restCount}天
+                  </div>
+                );
+              })}
+            </div>
           </div>
         </CardContent>
       </Card>
