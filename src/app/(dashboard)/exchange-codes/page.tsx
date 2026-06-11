@@ -555,8 +555,11 @@ function CodeTypeTable({
                   onCheckedChange={(checked) => onSelectAll(codeType, checked as boolean)}
                 />
               </TableHead>
-              {codeType === '虚拟号' && <TableHead className="w-150">虚拟号</TableHead>}
-              <TableHead>兑换码</TableHead>
+              {codeType === '虚拟号' ? (
+                <TableHead>虚拟号</TableHead>
+              ) : (
+                <TableHead>兑换码</TableHead>
+              )}
               <TableHead className="w-100">状态</TableHead>
               <TableHead className="w-100">使用时间</TableHead>
               <TableHead className="w-200">操作</TableHead>
@@ -565,13 +568,13 @@ function CodeTypeTable({
           <TableBody>
             {loading ? (
               <TableRow>
-                <TableCell colSpan={codeType === '虚拟号' ? 6 : 5} className="text-center py-8 text-muted-foreground">
+                <TableCell colSpan={5} className="text-center py-8 text-muted-foreground">
                   加载中...
                 </TableCell>
               </TableRow>
             ) : codes.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={codeType === '虚拟号' ? 6 : 5} className="text-center py-8 text-muted-foreground">
+                <TableCell colSpan={5} className="text-center py-8 text-muted-foreground">
                   暂无数据
                 </TableCell>
               </TableRow>
@@ -584,8 +587,11 @@ function CodeTypeTable({
                       onCheckedChange={(checked) => onSelect(codeType, code.id, checked as boolean)}
                     />
                   </TableCell>
-                  {codeType === '虚拟号' && <TableCell>{code.virtual_number || '-'}</TableCell>}
-                  <TableCell className="font-medium">{code.code}</TableCell>
+                  {codeType === '虚拟号' ? (
+                    <TableCell className="font-medium">{code.virtual_number || '-'}</TableCell>
+                  ) : (
+                    <TableCell className="font-medium">{code.code}</TableCell>
+                  )}
                   <TableCell>
                     <Badge variant={code.is_used ? 'secondary' : 'default'}>
                       {code.is_used ? '已使用' : '未使用'}
@@ -599,7 +605,7 @@ function CodeTypeTable({
                       <Button
                         variant="outline"
                         size="sm"
-                        onClick={() => onCopy(code.id, code.code)}
+                        onClick={() => onCopy(code.id, codeType === '虚拟号' ? code.virtual_number || code.code : code.code)}
                         disabled={copyingId === code.id}
                       >
                         {copiedId === code.id ? (
