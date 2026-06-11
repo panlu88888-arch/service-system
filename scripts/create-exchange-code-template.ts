@@ -5,35 +5,27 @@ export function createExchangeCodeTemplate(): Buffer {
   const workbook = XLSX.utils.book_new();
   
   // 尤克里里模板
-  const ukuleleSheet = XLSX.utils.aoa_to_array([
-    ['兑换码', '状态']
-  ]);
-  const ukuleleWs = XLSX.utils.aoa_to_sheet(ukuleleSheet);
+  const ukuleleData = [['兑换码', '状态']];
+  const ukuleleWs = XLSX.utils.aoa_to_sheet(ukuleleData);
   XLSX.utils.book_append_sheet(workbook, ukuleleWs, '尤克里里');
   
   // 吉他模板
-  const guitarSheet = XLSX.utils.aoa_to_array([
-    ['兑换码', '状态']
-  ]);
-  const guitarWs = XLSX.utils.aoa_to_sheet(guitarSheet);
+  const guitarData = [['兑换码', '状态']];
+  const guitarWs = XLSX.utils.aoa_to_sheet(guitarData);
   XLSX.utils.book_append_sheet(workbook, guitarWs, '吉他');
   
   // 尤克里里亲子课模板
-  const parentChildSheet = XLSX.utils.aoa_to_array([
-    ['兑换码', '状态']
-  ]);
-  const parentChildWs = XLSX.utils.aoa_to_sheet(parentChildSheet);
+  const parentChildData = [['兑换码', '状态']];
+  const parentChildWs = XLSX.utils.aoa_to_sheet(parentChildData);
   XLSX.utils.book_append_sheet(workbook, parentChildWs, '尤克里里亲子课');
   
-  // 虚拟号模板
-  const virtualSheet = XLSX.utils.aoa_to_array([
-    ['虚拟号', '状态']
-  ]);
-  const virtualWs = XLSX.utils.aoa_to_sheet(virtualSheet);
+  // 拟号模板
+  const virtualData = [['虚拟号', '状态']];
+  const virtualWs = XLSX.utils.aoa_to_sheet(virtualData);
   XLSX.utils.book_append_sheet(workbook, virtualWs, '虚拟号');
   
   // 说明页
-  const instructionSheet = XLSX.utils.aoa_to_array([
+  const instructionData = [
     ['兑换码批量导入模板说明'],
     [''],
     ['一、模板格式'],
@@ -49,12 +41,14 @@ export function createExchangeCodeTemplate(): Buffer {
     ['3. 不要在此模板中添加其他列'],
     [''],
     ['四、导入方式'],
-    ['1. 点击"批量导入"按钮'],
-    ['2. 选择填写好的Excel文件'],
-    ['3. 系统自动识别Sheet名称导入对应类型']
-  ]);
-  const instructionWs = XLSX.utils.aoa_to_sheet(instructionSheet);
+    ['1. 填写对应Sheet中的兑换码/虚拟号数据'],
+    ['2. 保存文件'],
+    ['3. 在兑换码管理页面点击"批量导入"'],
+    ['4. 选择填写好的文件并确认导入']
+  ];
+  const instructionWs = XLSX.utils.aoa_to_sheet(instructionData);
   XLSX.utils.book_append_sheet(workbook, instructionWs, '说明');
   
+  // 生成Buffer
   return XLSX.write(workbook, { type: 'buffer', bookType: 'xlsx' });
 }
