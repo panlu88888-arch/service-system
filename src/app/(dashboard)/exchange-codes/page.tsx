@@ -555,7 +555,7 @@ function CodeTypeTable({
                   onCheckedChange={(checked) => onSelectAll(codeType, checked as boolean)}
                 />
               </TableHead>
-              <TableHead className="w-150">虚拟号</TableHead>
+              {codeType === '虚拟号' && <TableHead className="w-150">虚拟号</TableHead>}
               <TableHead>兑换码</TableHead>
               <TableHead className="w-100">状态</TableHead>
               <TableHead className="w-100">使用时间</TableHead>
@@ -565,13 +565,13 @@ function CodeTypeTable({
           <TableBody>
             {loading ? (
               <TableRow>
-                <TableCell colSpan={6} className="text-center py-8 text-muted-foreground">
+                <TableCell colSpan={codeType === '虚拟号' ? 6 : 5} className="text-center py-8 text-muted-foreground">
                   加载中...
                 </TableCell>
               </TableRow>
             ) : codes.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={6} className="text-center py-8 text-muted-foreground">
+                <TableCell colSpan={codeType === '虚拟号' ? 6 : 5} className="text-center py-8 text-muted-foreground">
                   暂无数据
                 </TableCell>
               </TableRow>
@@ -584,7 +584,7 @@ function CodeTypeTable({
                       onCheckedChange={(checked) => onSelect(codeType, code.id, checked as boolean)}
                     />
                   </TableCell>
-                  <TableCell>{code.virtual_number || '-'}</TableCell>
+                  {codeType === '虚拟号' && <TableCell>{code.virtual_number || '-'}</TableCell>}
                   <TableCell className="font-medium">{code.code}</TableCell>
                   <TableCell>
                     <Badge variant={code.is_used ? 'secondary' : 'default'}>
