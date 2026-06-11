@@ -344,10 +344,12 @@ export default function StaffSchedulePage() {
               <tbody>
                 {staffSchedules.map(staff => (
                   <tr key={staff.staff_name}>
-                    <td className="p-2 border font-medium sticky left-0 bg-white z-10">
-                      {staff.staff_name}
-                      <div className="text-xs text-gray-500">
-                        休息{staffConfig.find(c => c.staff_name === staff.staff_name)?.rest_days_per_month || 4}天
+                    <td className="p-2 border font-medium sticky left-0 bg-white z-10 min-w-[100px] whitespace-nowrap">
+                      <div className="flex flex-col">
+                        <span className="text-sm">{staff.staff_name}</span>
+                        <div className="text-xs text-gray-500">
+                          休息{staffConfig.find(c => c.staff_name === staff.staff_name)?.rest_days_per_month || 4}天
+                        </div>
                       </div>
                     </td>
                     {Array.from({ length: daysInMonth }, (_, i) => i + 1).map(day => {
