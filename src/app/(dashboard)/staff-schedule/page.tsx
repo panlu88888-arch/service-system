@@ -99,6 +99,20 @@ export default function StaffSchedulePage() {
     loadScheduleData();
   }, [loadScheduleData]);
 
+  // 获取周几名称
+  const getWeekdayName = (day: number) => {
+    const date = new Date(year, month - 1, day);
+    const weekdays = ['日', '一', '二', '三', '四', '五', '六'];
+    return `周${weekdays[date.getDay()]}`;
+  };
+
+  // 判断是否是周末
+  const isWeekend = (day: number) => {
+    const date = new Date(year, month - 1, day);
+    const dayOfWeek = date.getDay();
+    return dayOfWeek === 0 || dayOfWeek === 6;
+  };
+
   // 切换月份
   const changeMonth = (delta: number) => {
     setCurrentDate(new Date(year, month - 1 + delta, 1));
@@ -313,10 +327,13 @@ export default function StaffSchedulePage() {
                     return (
                       <th 
                         key={day} 
-                        className={`p-2 border text-center font-semibold min-w-[60px] ${!isValid ? 'bg-red-50' : ''}`}
+                        className={`p-2 border text-center font-semibold min-w-[60px] ${!isValid ? 'bg-red-50' : ''} ${isWeekend(day) ? 'bg-yellow-50' : ''}`}
                       >
                         <div>{day}日</div>
-                        <div className="text-xs text-gray-500">
+                        <div className="text-xs text-gray-500 font-normal">
+                          {getWeekdayName(day)}
+                        </div>
+                        <div className="text-xs text-gray-500 mt-1">
                           {getDayStats(day).morning}早/{getDayStats(day).evening}晚
                         </div>
                       </th>
