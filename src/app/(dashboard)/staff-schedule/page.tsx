@@ -109,6 +109,13 @@ export default function StaffSchedulePage() {
       });
       
       setStaffSchedules(schedules);
+
+      // 同时加载加班记录用于统计
+      const overtimeResponse = await fetch(`/api/overtime?year=${year}&month=${month}`);
+      const overtimeResult = await overtimeResponse.json();
+      if (overtimeResult.success) {
+        setOvertimeRecords(overtimeResult.data || []);
+      }
     } catch (error) {
       console.error('加载排班数据失败:', error);
       toast.error('加载排班数据失败');
@@ -622,17 +629,30 @@ export default function StaffSchedulePage() {
 
           {/* 统计信息 */}
           <div className="mt-4 p-4 bg-gray-50 rounded-lg">
-            <h3 className="font-semibold mb-2">本月统计</h3>
-            <div className="grid grid-cols-3 gap-4">
+            <h3 className="font-semibold mb-3">本月统计</h3>
+            <div className="space-y-2">
               {staffSchedules.map(staff => {
                 const restCount = Object.values(staff.shifts).filter(s => s === '休息').length;
                 const morningCount = Object.values(staff.shifts).filter(s => s === '早班').length;
                 const noonCount = Object.values(staff.shifts).filter(s => s === '中班').length;
                 const eveningCount = Object.values(staff.shifts).filter(s => s === '晚班').length;
+                const annualCount = Object.values(staff.shifts).filter(s => s === '年假').length;
+                const leaveCount = Object.values(staff.shifts).filter(s => s === '请假').length;
+                const overtimeHours = overtimeRecords
+                  .filter(r => r.staff_name === staff.staff_name)
+                  .reduce((sum, r) => sum + r.duration_hours, 0);
                 return (
-                  <div key={staff.staff_name} className="text-sm">
-                    <span className="font-medium">{staff.staff_name}:</span>
-                    早班{morningCount}天, 中班{noonCount}天, 晚班{eveningCount}天, 休息{restCount}天
+                  <div key={staff.staff_name} className="flex items-center gap-4 text-sm p-2 bg-white rounded border">
+                    <span className="font-semibold w-20">{staff.staff_name}</span>
+                    <span className="text-yellow-600">早班{morningCount}天</span>
+                    <span className="text-blue-600">中班{noonCount}天</span>
+                    <span className="text-purple-600">晚班{eveningCount}天</span>
+                    <span className="text-gray-500">休息{restCount}天</span>
+                    <span className="text-green-600">年假{annualCount}天</span>
+                    <span className="text-red-600">请假{leaveCount}天</span>
+                    {overtimeHours > 0 && (
+                      <span className="text-orange-600 font-medium">加班{overtimeHours}小时</span>
+                    )}
                   </div>
                 );
               })}
