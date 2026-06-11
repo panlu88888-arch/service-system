@@ -6,8 +6,10 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from '@/components/ui/dialog';
+import { Label } from '@/components/ui/label';
 import { toast } from 'sonner';
-import { ChevronLeft, ChevronRight, Save, RefreshCw, Settings } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Save, RefreshCw, Settings, Clock, Plus, Trash2 } from 'lucide-react';
 
 const STAFF_NAMES = ['程媛媛', '康静', '李义欣'];
 const SHIFT_TYPES = ['早班', '中班', '晚班', '休息', '年假', '请假'];
@@ -48,6 +50,16 @@ interface StaffSchedule {
   shifts: Record<number, string>; // day -> shift_type
 }
 
+// 加班记录
+interface OvertimeRecord {
+  id: number;
+  staff_name: string;
+  overtime_date: string;
+  duration_hours: number;
+  reason: string | null;
+  created_at: string;
+}
+
 export default function StaffSchedulePage() {
   const [currentDate, setCurrentDate] = useState(new Date());
   const [staffSchedules, setStaffSchedules] = useState<StaffSchedule[]>([]);
@@ -55,6 +67,9 @@ export default function StaffSchedulePage() {
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [showConfig, setShowConfig] = useState(false);
+  const [showOvertime, setShowOvertime] = useState(false);
+  const [overtimeRecords, setOvertimeRecords] = useState<OvertimeRecord[]>([]);
+  const [newOvertime, setNewOvertime] = useState({ staff_name: '', date: '', hours: '', reason: '' });
 
   const year = currentDate.getFullYear();
   const month = currentDate.getMonth() + 1;
@@ -235,6 +250,74 @@ export default function StaffSchedulePage() {
     }
   };
 
+  // 加载加班记录
+  const loadOvertimeRecords = async () => {
+    try {
+      const response = await fetch(`/api/overtime?year=${year}&month=${month}`);
+      const result = await response.json();
+      if (result.success) {
+        setOvertimeRecords(result.data || []);
+      }
+    } catch (error) {
+      console.error('加载加班记录失败:', error);
+    }
+  };
+
+  // 新增加班记录
+  const addOvertimeRecord = async () => {
+    if (!newOvertime.staff_name || !newOvertime.date || !newOvertime.hours) {
+      toast.error('请填写完整信息');
+      return;
+    }
+
+    try {
+      const response = await fetch('/api/overtime', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          staff_name: newOvertime.staff_name,
+          overtime_date: newOvertime.date,
+          duration_hours: parseFloat(newOvertime.hours),
+          reason: newOvertime.reason || null
+        })
+      });
+
+      const result = await response.json();
+      if (result.success) {
+        toast.success('加班记录添加成功');
+        setNewOvertime({ staff_name: '', date: '', hours: '', reason: '' });
+        loadOvertimeRecords();
+      } else {
+        toast.error(result.error || '添加失败');
+      }
+    } catch (error) {
+      toast.error('添加失败');
+    }
+  };
+
+  // 删除加班记录
+  const deleteOvertimeRecord = async (id: number) => {
+    try {
+      const response = await fetch(`/api/overtime?id=${id}`, { method: 'DELETE' });
+      const result = await response.json();
+      if (result.success) {
+        toast.success('删除成功');
+        loadOvertimeRecords();
+      } else {
+        toast.error(result.error || '删除失败');
+      }
+    } catch (error) {
+      toast.error('删除失败');
+    }
+  };
+
+  // 打开加班记录弹窗时加载数据
+  useEffect(() => {
+    if (showOvertime) {
+      loadOvertimeRecords();
+    }
+  }, [showOvertime, year, month]);
+
   // 更新客服年假天数
   const updateAnnualDays = async (staffName: string, annualDays: number) => {
     try {
@@ -304,6 +387,100 @@ export default function StaffSchedulePage() {
               <Settings className="h-4 w-4 mr-2" />
               配置休息天数
             </Button>
+            <Dialog open={showOvertime} onOpenChange={setShowOvertime}>
+              <DialogTrigger asChild>
+                <Button variant="outline">
+                  <Clock className="h-4 w-4 mr-2" />
+                  加班记录
+                </Button>
+              </DialogTrigger>
+              <DialogContent className="max-w-2xl">
+                <DialogHeader>
+                  <DialogTitle>加班记录 - {year}年{month}月</DialogTitle>
+                </DialogHeader>
+                <div className="space-y-4">
+                  {/* 新增加班记录表单 */}
+                  <div className="border p-4 rounded-lg bg-gray-50">
+                    <h4 className="font-medium mb-3">新增加班记录</h4>
+                    <div className="grid grid-cols-4 gap-3">
+                      <div>
+                        <Label className="text-sm">客服</Label>
+                        <Select value={newOvertime.staff_name} onValueChange={(v) => setNewOvertime(prev => ({ ...prev, staff_name: v }))}>
+                          <SelectTrigger className="h-9">
+                            <SelectValue placeholder="选择客服" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {STAFF_NAMES.map(name => (
+                              <SelectItem key={name} value={name}>{name}</SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
+                      <div>
+                        <Label className="text-sm">日期</Label>
+                        <Input 
+                          type="date" 
+                          className="h-9"
+                          value={newOvertime.date}
+                          onChange={(e) => setNewOvertime(prev => ({ ...prev, date: e.target.value }))}
+                        />
+                      </div>
+                      <div>
+                        <Label className="text-sm">时长(小时)</Label>
+                        <Input 
+                          type="number" 
+                          step="0.5"
+                          min="0.5"
+                          max="12"
+                          className="h-9"
+                          value={newOvertime.hours}
+                          onChange={(e) => setNewOvertime(prev => ({ ...prev, hours: e.target.value }))}
+                        />
+                      </div>
+                      <div>
+                        <Label className="text-sm">原因</Label>
+                        <Input 
+                          className="h-9"
+                          value={newOvertime.reason}
+                          onChange={(e) => setNewOvertime(prev => ({ ...prev, reason: e.target.value }))}
+                          placeholder="可选"
+                        />
+                      </div>
+                    </div>
+                    <Button className="mt-3" onClick={addOvertimeRecord}>
+                      <Plus className="h-4 w-4 mr-2" />
+                      添加
+                    </Button>
+                  </div>
+
+                  {/* 加班记录列表 */}
+                  <div className="border rounded-lg">
+                    <div className="p-3 bg-gray-100 font-medium">
+                      当月加班记录（共{overtimeRecords.length}条，{overtimeRecords.reduce((sum, r) => sum + r.duration_hours, 0)}小时）
+                    </div>
+                    {overtimeRecords.length === 0 ? (
+                      <div className="p-4 text-center text-gray-500">暂无加班记录</div>
+                    ) : (
+                      <div className="divide-y">
+                        {overtimeRecords.map(record => (
+                          <div key={record.id} className="p-3 flex items-center justify-between hover:bg-gray-50">
+                            <div className="flex items-center gap-4">
+                              <Badge variant="outline">{record.staff_name}</Badge>
+                              <span className="text-sm">{record.overtime_date}</span>
+                              <span className="text-sm font-medium text-blue-600">{record.duration_hours}小时</span>
+                              {record.reason && <span className="text-sm text-gray-500">{record.reason}</span>}
+                            </div>
+                            <Button variant="ghost" size="icon" className="h-8 w-8 text-red-500" onClick={() => deleteOvertimeRecord(record.id)}>
+                              <Trash2 className="h-4 w-4" />
+                            </Button>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </DialogContent>
+            </Dialog>
             <Button variant="outline" onClick={generateSchedule} disabled={loading}>
               <RefreshCw className="h-4 w-4 mr-2" />
               自动排班
