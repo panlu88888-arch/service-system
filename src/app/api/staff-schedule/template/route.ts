@@ -48,10 +48,12 @@ export async function GET(request: NextRequest) {
     // 生成文件
     const buffer = await workbook.xlsx.writeBuffer();
 
+    const encodedFilename = encodeURIComponent('排班导入模板.xlsx');
+
     return new NextResponse(buffer, {
       headers: {
         'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-        'Content-Disposition': `attachment; filename="排班导入模板.xlsx"`
+        'Content-Disposition': `attachment; filename*=UTF-8''${encodedFilename}`
       }
     });
   } catch (error) {

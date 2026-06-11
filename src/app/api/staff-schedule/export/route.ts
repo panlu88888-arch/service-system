@@ -112,14 +112,17 @@ export async function GET(request: NextRequest) {
     // 生成文件
     const buffer = await workbook.xlsx.writeBuffer();
 
+    const encodedFilename = encodeURIComponent(`排班表_${year}年${month}月.xlsx`);
+
     return new NextResponse(buffer, {
       headers: {
         'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-        'Content-Disposition': `attachment; filename="排班表_${year}年${month}月.xlsx"`
+        'Content-Disposition': `attachment; filename*=UTF-8''${encodedFilename}`
       }
     });
   } catch (error) {
     console.error('导出排班表失败:', error);
-    return NextResponse.json({ error: '导出排班表失败' }, { status: 500 });
+    const errorMessage = error instanceof Error ? error.message : '导出排班表失败';
+    return NextResponse.json({ error: errorMessage }, { status: 500 });
   }
 }
