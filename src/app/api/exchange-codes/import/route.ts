@@ -86,7 +86,10 @@ export async function POST(request: NextRequest) {
     }
 
     if (insertData.length === 0) {
-      return NextResponse.json({ error: '没有有效的兑换码数据' }, { status: 400 });
+      return NextResponse.json({ 
+        error: '没有有效的兑换码数据，请确保文件中填写了兑换码/虚拟号数据',
+        hint: '模板文件需要填写实际数据后才能导入，请先下载模板、填写数据后再上传'
+      }, { status: 400 });
     }
 
     // 批量插入（忽略重复）
