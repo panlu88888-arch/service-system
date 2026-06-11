@@ -10,20 +10,24 @@ import { toast } from 'sonner';
 import { ChevronLeft, ChevronRight, Save, RefreshCw, Settings } from 'lucide-react';
 
 const STAFF_NAMES = ['程媛媛', '康静', '李义欣'];
-const SHIFT_TYPES = ['早班', '中班', '晚班', '休息'];
+const SHIFT_TYPES = ['早班', '中班', '晚班', '休息', '年假', '请假'];
 
 const SHIFT_TIMES: Record<string, string> = {
   '早班': '8:00-16:00',
   '中班': '12:00-20:00',
   '晚班': '15:30-24:00',
-  '休息': '休息'
+  '休息': '休息',
+  '年假': '年假',
+  '请假': '请假'
 };
 
 const SHIFT_COLORS: Record<string, string> = {
   '早班': 'bg-yellow-100 text-yellow-800 border-yellow-300',
   '中班': 'bg-blue-100 text-blue-800 border-blue-300',
   '晚班': 'bg-purple-100 text-purple-800 border-purple-300',
-  '休息': 'bg-gray-100 text-gray-500 border-gray-300'
+  '休息': 'bg-gray-100 text-gray-500 border-gray-300',
+  '年假': 'bg-green-100 text-green-800 border-green-300',
+  '请假': 'bg-red-100 text-red-800 border-red-300'
 };
 
 interface ScheduleItem {
@@ -35,6 +39,7 @@ interface ScheduleItem {
 interface StaffConfig {
   staff_name: string;
   rest_days_per_month: number;
+  annual_days_per_year: number;
 }
 
 // 新的数据结构：按客服组织，每个客服有每天的班次
@@ -68,7 +73,8 @@ export default function StaffSchedulePage() {
       } else {
         setStaffConfig(STAFF_NAMES.map(name => ({
           staff_name: name,
-          rest_days_per_month: 4
+          rest_days_per_month: 4,
+          annual_days_per_year: 5
         })));
       }
 
@@ -225,6 +231,30 @@ export default function StaffSchedulePage() {
     }
   };
 
+  // 更新客服年假天数
+  const updateAnnualDays = async (staffName: string, annualDays: number) => {
+    try {
+      const response = await fetch('/api/staff-schedule/config', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          staff_name: staffName,
+          annual_days_per_year: annualDays
+        })
+      });
+
+      const result = await response.json();
+      if (result.success) {
+        setStaffConfig(prev => prev.map(c => 
+          c.staff_name === staffName ? { ...c, annual_days_per_year: annualDays } : c
+        ));
+        toast.success('年假天数更新成功');
+      }
+    } catch (error) {
+      toast.error('更新失败');
+    }
+  };
+
   // 获取某天的统计
   const getDayStats = (day: number) => {
     const stats = { morning: 0, noon: 0, evening: 0, rest: 0 };
@@ -294,20 +324,35 @@ export default function StaffSchedulePage() {
           {/* 配置休息天数 */}
           {showConfig && (
             <div className="mb-4 p-4 bg-gray-50 rounded-lg">
-              <h3 className="font-semibold mb-2">客服每月休息天数配置</h3>
-              <div className="flex gap-4">
+              <h3 className="font-semibold mb-2">客服配置</h3>
+              <div className="grid grid-cols-3 gap-4">
                 {staffConfig.map(config => (
-                  <div key={config.staff_name} className="flex items-center gap-2">
-                    <span className="font-medium">{config.staff_name}:</span>
-                    <Input
-                      type="number"
-                      min={0}
-                      max={15}
-                      value={config.rest_days_per_month}
-                      onChange={(e) => updateRestDays(config.staff_name, parseInt(e.target.value) || 0)}
-                      className="w-16"
-                    />
-                    <span className="text-gray-500">天</span>
+                  <div key={config.staff_name} className="border p-3 rounded bg-white">
+                    <div className="font-medium mb-2">{config.staff_name}</div>
+                    <div className="flex items-center gap-2 mb-1">
+                      <span className="text-sm text-gray-500">每月休息:</span>
+                      <Input
+                        type="number"
+                        min={0}
+                        max={15}
+                        value={config.rest_days_per_month}
+                        onChange={(e) => updateRestDays(config.staff_name, parseInt(e.target.value) || 0)}
+                        className="w-12 h-8"
+                      />
+                      <span className="text-gray-500 text-sm">天</span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <span className="text-sm text-gray-500">每年年假:</span>
+                      <Input
+                        type="number"
+                        min={0}
+                        max={15}
+                        value={config.annual_days_per_year || 5}
+                        onChange={(e) => updateAnnualDays(config.staff_name, parseInt(e.target.value) || 0)}
+                        className="w-12 h-8"
+                      />
+                      <span className="text-gray-500 text-sm">天</span>
+                    </div>
                   </div>
                 ))}
               </div>
@@ -348,7 +393,7 @@ export default function StaffSchedulePage() {
                       <div className="flex flex-col">
                         <span className="text-sm">{staff.staff_name}</span>
                         <div className="text-xs text-gray-500">
-                          休息{staffConfig.find(c => c.staff_name === staff.staff_name)?.rest_days_per_month || 4}天
+                          休{staffConfig.find(c => c.staff_name === staff.staff_name)?.rest_days_per_month || 4}天/年假{staffConfig.find(c => c.staff_name === staff.staff_name)?.annual_days_per_year || 5}天
                         </div>
                       </div>
                     </td>
