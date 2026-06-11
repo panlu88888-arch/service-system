@@ -46,11 +46,13 @@ export async function POST(request: NextRequest) {
           const row = data[i] as string[];
           const code = row[0];
 
-          if (code && typeof code === 'string' && code.trim()) {
+          // 支持数字和字符串格式
+          const codeStr = code?.toString?.() || '';
+          if (codeStr.trim()) {
             insertData.push({
               code_type: sheetName,
-              code: code.trim(),
-              virtual_number: sheetName === '虚拟号' ? code.trim() : null,
+              code: codeStr.trim(),
+              virtual_number: sheetName === '虚拟号' ? codeStr.trim() : null,
             });
           }
         }
