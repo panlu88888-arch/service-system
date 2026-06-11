@@ -9,7 +9,7 @@ import { Input } from '@/components/ui/input';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
 import { toast } from 'sonner';
-import { ChevronLeft, ChevronRight, Save, RefreshCw, Settings, Clock, Plus, Trash2 } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Save, RefreshCw, Settings, Clock, Plus, Trash2, Download, Upload, Calendar } from 'lucide-react';
 
 const STAFF_NAMES = ['程媛媛', '康静', '李义欣'];
 const SHIFT_TYPES = ['早班', '中班', '晚班', '休息', '年假', '请假'];
@@ -60,6 +60,15 @@ interface OvertimeRecord {
   created_at: string;
 }
 
+// 节假日配置
+interface Holiday {
+  id: number;
+  year: number;
+  month: number;
+  day: number;
+  holiday_name: string;
+}
+
 export default function StaffSchedulePage() {
   const [currentDate, setCurrentDate] = useState(new Date());
   const [staffSchedules, setStaffSchedules] = useState<StaffSchedule[]>([]);
@@ -70,6 +79,10 @@ export default function StaffSchedulePage() {
   const [showOvertime, setShowOvertime] = useState(false);
   const [overtimeRecords, setOvertimeRecords] = useState<OvertimeRecord[]>([]);
   const [newOvertime, setNewOvertime] = useState({ staff_name: '', date: '', hours: '', reason: '' });
+  const [showImport, setShowImport] = useState(false);
+  const [importFile, setImportFile] = useState<File | null>(null);
+  const [holidays, setHolidays] = useState<Holiday[]>([]);
+  const [newHoliday, setNewHoliday] = useState({ day: '', name: '' });
 
   const year = currentDate.getFullYear();
   const month = currentDate.getMonth() + 1;
@@ -115,6 +128,13 @@ export default function StaffSchedulePage() {
       const overtimeResult = await overtimeResponse.json();
       if (overtimeResult.success) {
         setOvertimeRecords(overtimeResult.data || []);
+      }
+
+      // 加载节假日配置
+      const holidayResponse = await fetch(`/api/holidays?year=${year}&month=${month}`);
+      const holidayResult = await holidayResponse.json();
+      if (holidayResult.success) {
+        setHolidays(holidayResult.data || []);
       }
     } catch (error) {
       console.error('加载排班数据失败:', error);
@@ -318,6 +338,139 @@ export default function StaffSchedulePage() {
     }
   };
 
+  // 添加节假日
+  const addHoliday = async () => {
+    if (!newHoliday.day || !newHoliday.name) {
+      toast.error('请填写完整信息');
+      return;
+    }
+
+    const dayNum = parseInt(newHoliday.day);
+    if (dayNum < 1 || dayNum > daysInMonth) {
+      toast.error(`日期必须在1-${daysInMonth}之间`);
+      return;
+    }
+
+    try {
+      const response = await fetch('/api/holidays', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          year,
+          month,
+          day: dayNum,
+          holiday_name: newHoliday.name
+        })
+      });
+      const result = await response.json();
+      if (result.success) {
+        toast.success('节假日添加成功');
+        setNewHoliday({ day: '', name: '' });
+        loadScheduleData();
+      } else {
+        toast.error(result.message || '添加失败');
+      }
+    } catch (error) {
+      toast.error('添加失败');
+    }
+  };
+
+  // 删除节假日
+  const deleteHoliday = async (id: number) => {
+    try {
+      const response = await fetch(`/api/holidays?id=${id}`, { method: 'DELETE' });
+      const result = await response.json();
+      if (result.success) {
+        toast.success('删除成功');
+        loadScheduleData();
+      } else {
+        toast.error(result.message || '删除失败');
+      }
+    } catch (error) {
+      toast.error('删除失败');
+    }
+  };
+
+  // 导出排班表为Excel
+  const exportSchedule = async () => {
+    try {
+      const response = await fetch(`/api/staff-schedule/export?year=${year}&month=${month}`);
+      if (!response.ok) {
+        throw new Error('导出失败');
+      }
+      
+      const blob = await response.blob();
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `排班表_${year}年${month}月.xlsx`;
+      document.body.appendChild(a);
+      a.click();
+      window.URL.revokeObjectURL(url);
+      document.body.removeChild(a);
+      
+      toast.success('导出成功');
+    } catch (error) {
+      toast.error('导出失败');
+    }
+  };
+
+  // 导入排班表
+  const importSchedule = async () => {
+    if (!importFile) {
+      toast.error('请选择文件');
+      return;
+    }
+
+    setLoading(true);
+    try {
+      const formData = new FormData();
+      formData.append('file', importFile);
+      formData.append('year', year.toString());
+      formData.append('month', month.toString());
+
+      const response = await fetch('/api/staff-schedule/import', {
+        method: 'POST',
+        body: formData
+      });
+
+      const result = await response.json();
+      if (result.success) {
+        toast.success(`导入成功，共${result.count}条记录`);
+        setShowImport(false);
+        setImportFile(null);
+        loadScheduleData();
+      } else {
+        toast.error(result.error || '导入失败');
+      }
+    } catch (error) {
+      toast.error('导入失败');
+    }
+    setLoading(false);
+  };
+
+  // 下载导入模板
+  const downloadTemplate = async () => {
+    try {
+      const response = await fetch('/api/staff-schedule/template');
+      if (!response.ok) {
+        throw new Error('下载模板失败');
+      }
+      
+      const blob = await response.blob();
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `排班表导入模板.xlsx`;
+      document.body.appendChild(a);
+      a.click();
+      window.URL.revokeObjectURL(url);
+      document.body.removeChild(a);
+    } catch (error) {
+      toast.error('下载模板失败');
+    }
+  };
+
   // 打开加班记录弹窗时加载数据
   useEffect(() => {
     if (showOvertime) {
@@ -496,6 +649,50 @@ export default function StaffSchedulePage() {
               <Save className="h-4 w-4 mr-2" />
               {saving ? '保存中...' : '保存排班'}
             </Button>
+            <Button variant="outline" onClick={exportSchedule}>
+              <Download className="h-4 w-4 mr-2" />
+              导出
+            </Button>
+            <Dialog open={showImport} onOpenChange={setShowImport}>
+              <DialogTrigger asChild>
+                <Button variant="outline">
+                  <Upload className="h-4 w-4 mr-2" />
+                  导入
+                </Button>
+              </DialogTrigger>
+              <DialogContent>
+                <DialogHeader>
+                  <DialogTitle>导入排班表</DialogTitle>
+                </DialogHeader>
+                <div className="space-y-4">
+                  <div className="text-sm text-gray-500">
+                    请上传Excel文件，文件格式需与模板一致。
+                  </div>
+                  <Button variant="outline" onClick={downloadTemplate}>
+                    下载导入模板
+                  </Button>
+                  <div className="border-2 border-dashed rounded-lg p-4">
+                    <input
+                      type="file"
+                      accept=".xlsx,.xls"
+                      onChange={(e) => setImportFile(e.target.files?.[0] || null)}
+                      className="w-full"
+                    />
+                    {importFile && (
+                      <div className="mt-2 text-sm text-gray-600">
+                        已选择: {importFile.name}
+                      </div>
+                    )}
+                  </div>
+                </div>
+                <DialogFooter>
+                  <Button variant="outline" onClick={() => setShowImport(false)}>取消</Button>
+                  <Button onClick={importSchedule} disabled={loading}>
+                    {loading ? '导入中...' : '确认导入'}
+                  </Button>
+                </DialogFooter>
+              </DialogContent>
+            </Dialog>
           </div>
         </CardHeader>
 
@@ -547,6 +744,45 @@ export default function StaffSchedulePage() {
                   </div>
                 ))}
               </div>
+
+              {/* 节假日配置 */}
+              <h3 className="font-semibold mb-2 mt-4">法定节假日配置</h3>
+              <div className="flex items-center gap-2 mb-2">
+                <Input
+                  type="number"
+                  min={1}
+                  max={daysInMonth}
+                  placeholder="日期"
+                  value={newHoliday.day}
+                  onChange={(e) => setNewHoliday({ ...newHoliday, day: e.target.value })}
+                  className="w-16 h-8"
+                />
+                <Input
+                  type="text"
+                  placeholder="节日名称"
+                  value={newHoliday.name}
+                  onChange={(e) => setNewHoliday({ ...newHoliday, name: e.target.value })}
+                  className="w-32 h-8"
+                />
+                <Button size="sm" onClick={addHoliday}>
+                  <Plus className="h-4 w-4" />
+                </Button>
+              </div>
+              {holidays.length > 0 && (
+                <div className="flex flex-wrap gap-2">
+                  {holidays.map(h => (
+                    <Badge key={h.id} variant="outline" className="bg-orange-100 text-orange-800 border-orange-300">
+                      {h.day}号 - {h.holiday_name}
+                      <button
+                        onClick={() => deleteHoliday(h.id)}
+                        className="ml-1 text-orange-600 hover:text-orange-800"
+                      >
+                        ×
+                      </button>
+                    </Badge>
+                  ))}
+                </div>
+              )}
             </div>
           )}
 
@@ -641,8 +877,17 @@ export default function StaffSchedulePage() {
                 const overtimeHours = overtimeRecords
                   .filter(r => r.staff_name === staff.staff_name)
                   .reduce((sum, r) => sum + r.duration_hours, 0);
+                
+                // 计算节假日值班天数
+                const holidayDays = holidays.map(h => h.day);
+                const dutyCount = Object.entries(staff.shifts)
+                  .filter(([day, shift]) => 
+                    holidayDays.includes(parseInt(day)) && 
+                    ['早班', '中班', '晚班'].includes(shift)
+                  ).length;
+                
                 return (
-                  <div key={staff.staff_name} className="flex items-center gap-4 text-sm p-2 bg-white rounded border">
+                  <div key={staff.staff_name} className="flex items-center gap-4 text-sm p-2 bg-white rounded border flex-wrap">
                     <span className="font-semibold w-20">{staff.staff_name}</span>
                     <span className="text-yellow-600">早班{morningCount}天</span>
                     <span className="text-blue-600">中班{noonCount}天</span>
@@ -650,6 +895,9 @@ export default function StaffSchedulePage() {
                     <span className="text-gray-500">休息{restCount}天</span>
                     <span className="text-green-600">年假{annualCount}天</span>
                     <span className="text-red-600">请假{leaveCount}天</span>
+                    {dutyCount > 0 && (
+                      <span className="text-orange-700 font-medium bg-orange-50 px-2 rounded">值班{dutyCount}天</span>
+                    )}
                     {overtimeHours > 0 && (
                       <span className="text-orange-600 font-medium">加班{overtimeHours}小时</span>
                     )}
