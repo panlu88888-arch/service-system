@@ -24,14 +24,32 @@ export async function GET(request: NextRequest) {
       console.error('查询排班数据失败:', scheduleError);
     }
 
-    // 获取客服配置
-    const { data: staffConfig, error: configError } = await supabase
-      .from('staff_config')
-      .select('*');
+    // 获取客服月配置
+    const { data: monthlyConfig, error: configError } = await supabase
+      .from('staff_monthly_config')
+      .select('*')
+      .eq('year', parseInt(year))
+      .eq('month', parseInt(month));
 
     if (configError) {
-      console.error('查询客服配置失败:', configError);
+      console.error('查询客服月配置失败:', configError);
     }
+
+    // 如果月配置不存在，从staff_config获取默认配置
+    let rawConfig = monthlyConfig || [];
+    if (rawConfig.length === 0) {
+      const { data: defaultConfig } = await supabase
+        .from('staff_config')
+        .select('*');
+      rawConfig = defaultConfig || [];
+    }
+
+    // 统一字段名给前端
+    const staffConfig = rawConfig.map(c => ({
+      staff_name: c.staff_name,
+      rest_days_per_month: c.rest_days || c.rest_days_per_month || 4,
+      annual_days_per_year: c.annual_days || c.annual_days_per_year || 5
+    }));
 
     return NextResponse.json({
       schedule: scheduleData || [],

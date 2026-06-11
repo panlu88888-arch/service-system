@@ -215,7 +215,9 @@ export default function StaffSchedulePage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           staff_name: staffName,
-          rest_days_per_month: restDays
+          rest_days_per_month: restDays,
+          year,
+          month
         })
       });
 
@@ -225,6 +227,8 @@ export default function StaffSchedulePage() {
           c.staff_name === staffName ? { ...c, rest_days_per_month: restDays } : c
         ));
         toast.success('休息天数更新成功');
+      } else {
+        toast.error(result.error || '更新失败');
       }
     } catch (error) {
       toast.error('更新失败');
@@ -239,7 +243,8 @@ export default function StaffSchedulePage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           staff_name: staffName,
-          annual_days_per_year: annualDays
+          annual_days_per_year: annualDays,
+          year
         })
       });
 
@@ -249,6 +254,8 @@ export default function StaffSchedulePage() {
           c.staff_name === staffName ? { ...c, annual_days_per_year: annualDays } : c
         ));
         toast.success('年假天数更新成功');
+      } else {
+        toast.error(result.error || '更新失败');
       }
     } catch (error) {
       toast.error('更新失败');
