@@ -30,7 +30,7 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Label } from '@/components/ui/label';
 import { toast } from 'sonner';
-import { Copy, Check, Search, RefreshCw, Plus, Trash2 } from 'lucide-react';
+import { Copy, Check, Search, RefreshCw, Plus, Trash2, Upload, Download } from 'lucide-react';
 
 interface ExchangeCode {
   id: number;
@@ -79,6 +79,8 @@ export default function ExchangeCodesPage() {
   const [newCodeType, setNewCodeType] = useState('尤克里里');
   const [newCode, setNewCode] = useState('');
   const [newVirtualNumber, setNewVirtualNumber] = useState('');
+  const [importDialogOpen, setImportDialogOpen] = useState(false);
+  const [importing, setImporting] = useState(false);
 
   // 获取指定类型的数据
   const fetchCodesByType = useCallback(async (codeType: string) => {
@@ -272,6 +274,60 @@ export default function ExchangeCodesPage() {
     }
   };
 
+  // 下载导入模板
+  const handleDownloadTemplate = async () => {
+    try {
+      const res = await fetch('/api/exchange-codes/template');
+      if (!res.ok) {
+        toast.error('下载模板失败');
+        return;
+      }
+      const blob = await res.blob();
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = '兑换码导入模板.xlsx';
+      a.click();
+      window.URL.revokeObjectURL(url);
+      toast.success('模板下载成功');
+    } catch {
+      toast.error('下载模板失败');
+    }
+  };
+
+  // 批量导入
+  const handleImport = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    
+    setImporting(true);
+    try {
+      const formData = new FormData();
+      formData.append('file', file);
+      
+      const res = await fetch('/api/exchange-codes/import', {
+        method: 'POST',
+        body: formData,
+      });
+      
+      const result = await res.json();
+      if (res.ok) {
+        toast.success(`导入成功，共导入 ${result.total || 0} 条数据`);
+        setImportDialogOpen(false);
+        // 刷新所有数据
+        refreshAll();
+      } else {
+        toast.error(result.error || '导入失败');
+      }
+    } catch {
+      toast.error('导入失败');
+    } finally {
+      setImporting(false);
+      // 清空input
+      e.target.value = '';
+    }
+  };
+
   // 全选/取消全选
   const handleSelectAll = (codeType: string, checked: boolean) => {
     const codes = typeData[codeType].codes;
@@ -414,6 +470,48 @@ export default function ExchangeCodesPage() {
         <Button variant="outline" size="icon" onClick={refreshAll}>
           <RefreshCw className="h-4 w-4" />
         </Button>
+        
+        {/* 下载模板 */}
+        <Button variant="outline" onClick={handleDownloadTemplate}>
+          <Download className="h-4 w-4 mr-2" />
+          下载模板
+        </Button>
+        
+        {/* 批量导入 */}
+        <Dialog open={importDialogOpen} onOpenChange={setImportDialogOpen}>
+          <DialogTrigger asChild>
+            <Button variant="outline">
+              <Upload className="h-4 w-4 mr-2" />
+              批量导入
+            </Button>
+          </DialogTrigger>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>批量导入兑换码</DialogTitle>
+            </DialogHeader>
+            <div className="space-y-4">
+              <p className="text-sm text-muted-foreground">
+                请先下载模板，按模板格式填写后上传。每个Sheet对应一种类型。
+              </p>
+              <div className="flex gap-2">
+                <Button variant="outline" onClick={handleDownloadTemplate}>
+                  <Download className="h-4 w-4 mr-2" />
+                  下载模板
+                </Button>
+              </div>
+              <div>
+                <Label>选择文件</Label>
+                <Input
+                  type="file"
+                  accept=".xlsx,.xls,.csv"
+                  onChange={handleImport}
+                  disabled={importing}
+                />
+              </div>
+              {importing && <p className="text-sm text-muted-foreground">正在导入...</p>}
+            </div>
+          </DialogContent>
+        </Dialog>
         
         {/* 新增按钮 */}
         <Dialog open={addDialogOpen} onOpenChange={setAddDialogOpen}>
