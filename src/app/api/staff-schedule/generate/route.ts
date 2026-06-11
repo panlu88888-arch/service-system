@@ -16,6 +16,8 @@ interface StaffState {
   consecutiveMorning: number;
   consecutiveEvening: number;
   restDaysList: number[];
+  lastMonthEndRest: boolean; // 上月底是否休息
+  lastMonthLastRestDay: number; // 上月最后休息日期
 }
 
 interface ScheduleEntry {
@@ -33,17 +35,26 @@ interface DaySchedule {
   leave: string[];
 }
 
+interface ConsecutiveRestPlan {
+  days: number[];
+  length: number;
+}
+
 // 检查某客服在某周是否有休息
 function hasRestInWeek(restDays: number[], weekStart: number, weekEnd: number): boolean {
   return restDays.some(d => d >= weekStart && d <= weekEnd);
 }
 
-// 检查某客服是否有连休2天
-function hasConsecutiveRest(restDays: number[]): boolean {
+// 检查某客服是否有指定长度的连休
+function hasConsecutiveRestOfLength(restDays: number[], minLength: number): boolean {
   const sorted = [...restDays].sort((a, b) => a - b);
+  let consecutive = 1;
   for (let i = 0; i < sorted.length - 1; i++) {
     if (sorted[i + 1] - sorted[i] === 1) {
-      return true;
+      consecutive++;
+      if (consecutive >= minLength) return true;
+    } else {
+      consecutive = 1;
     }
   }
   return false;
@@ -52,6 +63,29 @@ function hasConsecutiveRest(restDays: number[]): boolean {
 // 检查某天是否被其他客服占用为休息
 function isDayOccupiedByOthers(day: number, staffName: string, allStaff: StaffState[]): boolean {
   return allStaff.filter(s => s.name !== staffName).some(s => s.restDaysList.includes(day));
+}
+
+// 计算连休计划
+function calculateConsecutiveRestPlan(restDays: number, daysInMonth: number): ConsecutiveRestPlan[] {
+  const plans: ConsecutiveRestPlan[] = [];
+  
+  if (restDays >= 7 && restDays <= 8) {
+    // 月休7-8天：安排一次连休3天
+    plans.push({ days: [], length: 3 });
+    const remaining = restDays - 3;
+    if (remaining >= 2) {
+      plans.push({ days: [], length: 2 });
+    }
+  } else if (restDays >= 6 && restDays <= 7) {
+    // 月休6-7天：安排2次连休2天
+    plans.push({ days: [], length: 2 });
+    plans.push({ days: [], length: 2 });
+  } else if (restDays >= 6) {
+    // 其他情况：安排一次连休2天
+    plans.push({ days: [], length: 2 });
+  }
+  
+  return plans;
 }
 
 export async function POST(request: NextRequest) {
@@ -65,6 +99,42 @@ export async function POST(request: NextRequest) {
 
     const daysInMonth = new Date(year, month, 0).getDate();
     const weeksCount = Math.ceil(daysInMonth / 7);
+
+    // =====================
+    // 查询上个月排班数据（跨月衔接）
+    // =====================
+    let prevMonth = month - 1;
+    let prevYear = year;
+    if (prevMonth === 0) {
+      prevMonth = 12;
+      prevYear = year - 1;
+    }
+    
+    const prevDaysInMonth = new Date(prevYear, prevMonth, 0).getDate();
+    
+    // 查询上个月最后3天的排班数据
+    const { data: prevScheduleData } = await supabase
+      .from('staff_schedule')
+      .select('*')
+      .eq('year', prevYear)
+      .eq('month', prevMonth)
+      .gte('day', prevDaysInMonth - 2);
+
+    // 分析每位客服上月底的休息情况
+    const lastMonthRestInfo: Record<string, { hasRest: boolean; lastRestDay: number }> = {};
+    
+    for (const name of staff_names) {
+      const staffPrevRest = prevScheduleData?.filter(
+        (s: any) => s.staff_name === name && s.shift_type === '休息'
+      ) || [];
+      
+      if (staffPrevRest.length > 0) {
+        const lastRestDay = Math.max(...staffPrevRest.map((s: any) => s.day));
+        lastMonthRestInfo[name] = { hasRest: true, lastRestDay };
+      } else {
+        lastMonthRestInfo[name] = { hasRest: false, lastRestDay: 0 };
+      }
+    }
 
     // 初始化客服状态
     const staffState: StaffState[] = staff_names.map((name: string, index: number) => ({
@@ -81,6 +151,8 @@ export async function POST(request: NextRequest) {
       consecutiveMorning: 0,
       consecutiveEvening: 0,
       restDaysList: [],
+      lastMonthEndRest: lastMonthRestInfo[name]?.hasRest || false,
+      lastMonthLastRestDay: lastMonthRestInfo[name]?.lastRestDay || 0,
     }));
 
     // 每天的排班安排
@@ -93,13 +165,8 @@ export async function POST(request: NextRequest) {
     // =====================
     // 第一步：智能分配休息日（核心算法）
     // =====================
-    
-    // 新策略：轮换分配休息日，确保：
-    // 1. 每周都有休息（每人）
-    // 2. 月休>=6天时有连休2天
-    // 3. 每天最多1人休息
 
-    // 先计算每周的范围
+    // 计算每周的范围
     const weeks: { week: number; start: number; end: number }[] = [];
     for (let w = 1; w <= weeksCount; w++) {
       weeks.push({
@@ -109,62 +176,86 @@ export async function POST(request: NextRequest) {
       });
     }
 
+    // 确定本月前3天是否可用于休息（跨月衔接）
+    const forbiddenDays: Record<string, number[]> = {};
+    for (const staff of staffState) {
+      forbiddenDays[staff.name] = [];
+      if (staff.lastMonthEndRest) {
+        // 上月底休息过，本月初前几天不安排休息
+        // 如果上月最后一天休息，本月前3天不安排
+        // 如果上月倒数第二天休息，本月前2天不安排
+        // 如果上月倒数第三天休息，本月前1天不安排
+        const gapDays = prevDaysInMonth - staff.lastMonthLastRestDay;
+        const forbidCount = Math.max(1, 4 - gapDays);
+        for (let d = 1; d <= forbidCount && d <= 3; d++) {
+          forbiddenDays[staff.name].push(d);
+        }
+      }
+    }
+
     // 对每个客服按轮换方式分配休息日
     for (let staffIndex = 0; staffIndex < staffState.length; staffIndex++) {
       const staff = staffState[staffIndex];
       const targetRestDays = staff.restDays;
-      const needConsecutive = targetRestDays >= 6;
+      const forbidden = forbiddenDays[staff.name] || [];
 
       let assigned: number[] = [];
       let remaining = targetRestDays;
 
-      // 策略：
-      // 1. 如果需要连休（月休>=6），优先在某周的周末安排连休2天
-      // 2. 然后为其他周安排单日休息
-
-      if (needConsecutive && remaining >= 2) {
-        // 优先找一周安排连休（周末：周六周日对应月末两天）
-        // 选择第1周或第2周安排连休，确保其他周也有休息
+      // 计算连休计划
+      const consecutivePlans = calculateConsecutiveRestPlan(targetRestDays, daysInMonth);
+      
+      // 先安排连休
+      for (const plan of consecutivePlans) {
+        if (remaining < plan.length) continue;
         
-        // 找一个可用连休位置（连续两天都没被其他人占用）
         let consecutiveAssigned = false;
         
+        // 尝试在不同周安排连休
         for (const week of weeks) {
-          if (consecutiveAssigned || remaining < 2) break;
+          if (consecutiveAssigned) break;
           
-          // 在周末位置找连休机会（周的最后两天）
-          const day1 = week.end - 1;
-          const day2 = week.end;
+          // 在周末位置找连休机会
+          const candidates: number[][] = [];
           
-          if (day1 >= week.start && day2 <= week.end && day2 <= daysInMonth) {
-            const day1Free = !isDayOccupiedByOthers(day1, staff.name, staffState);
-            const day2Free = !isDayOccupiedByOthers(day2, staff.name, staffState);
-            
-            if (day1Free && day2Free && !assigned.includes(day1) && !assigned.includes(day2)) {
-              assigned.push(day1, day2);
-              remaining -= 2;
-              consecutiveAssigned = true;
+          // 周末位置（周的最后几天）
+          for (let start = week.end - plan.length + 1; start <= week.end; start++) {
+            if (start >= week.start && start + plan.length - 1 <= week.end && start + plan.length - 1 <= daysInMonth) {
+              const days: number[] = [];
+              for (let d = start; d < start + plan.length; d++) {
+                days.push(d);
+              }
+              candidates.push(days);
             }
           }
-        }
-
-        // 如果周末位置没找到，尝试周的起始两天
-        if (!consecutiveAssigned) {
-          for (const week of weeks) {
-            if (consecutiveAssigned || remaining < 2) break;
-            
-            const day1 = week.start;
-            const day2 = week.start + 1;
-            
-            if (day2 <= week.end && day2 <= daysInMonth) {
-              const day1Free = !isDayOccupiedByOthers(day1, staff.name, staffState);
-              const day2Free = !isDayOccupiedByOthers(day2, staff.name, staffState);
-              
-              if (day1Free && day2Free && !assigned.includes(day1) && !assigned.includes(day2)) {
-                assigned.push(day1, day2);
-                remaining -= 2;
-                consecutiveAssigned = true;
+          
+          // 周起始位置
+          for (let start = week.start; start <= week.start + plan.length - 1 && start + plan.length - 1 <= week.end; start++) {
+            if (start + plan.length - 1 <= daysInMonth) {
+              const days: number[] = [];
+              for (let d = start; d < start + plan.length; d++) {
+                days.push(d);
               }
+              // 避免与已有计划重叠
+              const hasOverlap = days.some(d => assigned.includes(d));
+              if (!hasOverlap && !candidates.some(c => c.every(d => days.includes(d)))) {
+                candidates.push(days);
+              }
+            }
+          }
+          
+          for (const days of candidates) {
+            const allFree = days.every(d => 
+              !assigned.includes(d) && 
+              !forbidden.includes(d) &&
+              !isDayOccupiedByOthers(d, staff.name, staffState)
+            );
+            
+            if (allFree) {
+              assigned.push(...days);
+              remaining -= plan.length;
+              consecutiveAssigned = true;
+              break;
             }
           }
         }
@@ -178,14 +269,13 @@ export async function POST(request: NextRequest) {
         if (hasRestInWeek(assigned, week.start, week.end)) continue;
 
         // 在这周找一个未被占用的休息日
-        // 优先选择周中间的日子（避开周末便于其他人连休）
         const candidates = [
           Math.floor((week.start + week.end) / 2),
           week.start,
           week.end,
           week.start + 1,
           week.end - 1,
-        ].filter(d => d >= week.start && d <= week.end && d <= daysInMonth);
+        ].filter(d => d >= week.start && d <= week.end && d <= daysInMonth && !forbidden.includes(d));
 
         for (const day of candidates) {
           if (!assigned.includes(day) && !isDayOccupiedByOthers(day, staff.name, staffState) && remaining > 0) {
@@ -198,16 +288,18 @@ export async function POST(request: NextRequest) {
 
       // 分配剩余休息日（分散到未被占用的日子）
       while (remaining > 0) {
+        let assignedInLoop = false;
         for (let day = 1; day <= daysInMonth; day++) {
-          if (!assigned.includes(day) && !isDayOccupiedByOthers(day, staff.name, staffState) && remaining > 0) {
+          if (!assigned.includes(day) && !forbidden.includes(day) && !isDayOccupiedByOthers(day, staff.name, staffState) && remaining > 0) {
             assigned.push(day);
             remaining--;
+            assignedInLoop = true;
           }
         }
-        if (remaining > 0) {
-          // 如果还有剩余，强制分配（即使与其他人重叠）
+        if (!assignedInLoop && remaining > 0) {
+          // 如果还有剩余，强制分配（忽略其他人的占用，但不违反禁令）
           for (let day = 1; day <= daysInMonth; day++) {
-            if (!assigned.includes(day) && remaining > 0) {
+            if (!assigned.includes(day) && !forbidden.includes(day) && remaining > 0) {
               assigned.push(day);
               remaining--;
               break;
@@ -301,14 +393,38 @@ export async function POST(request: NextRequest) {
     // 第三步：验证规则
     // =====================
     
-    const validationResults = staffState.map(s => ({
-      name: s.name,
-      restDaysList: s.restDaysList,
-      weeksWithRest: weeks.filter(w => hasRestInWeek(s.restDaysList, w.start, w.end)).length,
-      hasConsecutiveRest: hasConsecutiveRest(s.restDaysList),
-      targetRestDays: s.restDays,
-      actualRestDays: s.restDaysList.length,
-    }));
+    const validationResults = staffState.map(s => {
+      // 统计连休次数
+      const sorted = [...s.restDaysList].sort((a, b) => a - b);
+      let consecutive2Count = 0;
+      let consecutive3Count = 0;
+      let consecutive = 1;
+      
+      for (let i = 0; i < sorted.length - 1; i++) {
+        if (sorted[i + 1] - sorted[i] === 1) {
+          consecutive++;
+        } else {
+          if (consecutive >= 3) consecutive3Count++;
+          else if (consecutive >= 2) consecutive2Count++;
+          consecutive = 1;
+        }
+      }
+      // 处理最后一组
+      if (consecutive >= 3) consecutive3Count++;
+      else if (consecutive >= 2) consecutive2Count++;
+
+      return {
+        name: s.name,
+        restDaysList: s.restDaysList,
+        weeksWithRest: weeks.filter(w => hasRestInWeek(s.restDaysList, w.start, w.end)).length,
+        consecutive2Count,
+        consecutive3Count,
+        targetRestDays: s.restDays,
+        actualRestDays: s.restDaysList.length,
+        lastMonthEndRest: s.lastMonthEndRest,
+        forbiddenDays: forbiddenDays[s.name],
+      };
+    });
 
     // =====================
     // 第四步：转换为数据库格式并保存
@@ -350,6 +466,7 @@ export async function POST(request: NextRequest) {
           evening: s.eveningCount,
           rest: s.restCount,
           restDaysList: s.restDaysList,
+          lastMonthEndRest: s.lastMonthEndRest,
         })),
         validation: validationResults,
       },
