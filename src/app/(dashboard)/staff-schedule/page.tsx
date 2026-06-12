@@ -6,7 +6,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter, DialogDescription } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
 import { toast } from 'sonner';
 import { ChevronLeft, ChevronRight, Save, RefreshCw, Settings, Clock, Plus, Trash2, Download, Upload, Calendar } from 'lucide-react';
@@ -83,6 +83,12 @@ export default function StaffSchedulePage() {
   const [importFile, setImportFile] = useState<File | null>(null);
   const [holidays, setHolidays] = useState<Holiday[]>([]);
   const [newHoliday, setNewHoliday] = useState({ day: '', name: '' });
+  const [showPresetRest, setShowPresetRest] = useState(false);
+  const [presetRests, setPresetRests] = useState<Record<string, number[]>>({
+    '程媛媛': [],
+    '康静': [],
+    '李义欣': []
+  });
 
   const year = currentDate.getFullYear();
   const month = currentDate.getMonth() + 1;
@@ -224,6 +230,11 @@ export default function StaffSchedulePage() {
   const generateSchedule = async () => {
     setLoading(true);
     try {
+      // 构建预指定休息参数
+      const presetRestsArray = Object.entries(presetRests)
+        .filter(([_, days]) => days.length > 0)
+        .map(([staff_name, days]) => ({ staff_name, days }));
+
       const response = await fetch('/api/staff-schedule/generate', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -231,7 +242,8 @@ export default function StaffSchedulePage() {
           year,
           month,
           staff_names: STAFF_NAMES,
-          rest_days: staffConfig.map(c => c.rest_days_per_month)
+          rest_days: staffConfig.map(c => c.rest_days_per_month),
+          preset_rests: presetRestsArray
         })
       });
 
@@ -239,6 +251,7 @@ export default function StaffSchedulePage() {
       if (result.success) {
         toast.success('排班生成成功');
         loadScheduleData();
+        setShowPresetRest(false); // 关闭预指定休息弹窗
       } else {
         toast.error(result.error || '生成失败');
       }
@@ -639,6 +652,72 @@ export default function StaffSchedulePage() {
                     )}
                   </div>
                 </div>
+              </DialogContent>
+            </Dialog>
+            <Dialog open={showPresetRest} onOpenChange={setShowPresetRest}>
+              <DialogTrigger asChild>
+                <Button variant="outline">
+                  <Calendar className="h-4 w-4 mr-2" />
+                  预指定休息
+                </Button>
+              </DialogTrigger>
+              <DialogContent className="max-w-md">
+                <DialogHeader>
+                  <DialogTitle>预指定休息日</DialogTitle>
+                  <DialogDescription>
+                    指定客服在特定日期休息，自动排班时会优先安排这些休息日
+                  </DialogDescription>
+                </DialogHeader>
+                <div className="space-y-4 py-4">
+                  {STAFF_NAMES.map(name => (
+                    <div key={name} className="border rounded-lg p-3">
+                      <div className="font-medium mb-2">{name}</div>
+                      <div className="flex flex-wrap gap-2">
+                        {Array.from({ length: daysInMonth }, (_, i) => i + 1).map(day => (
+                          <button
+                            key={day}
+                            type="button"
+                            onClick={() => {
+                              setPresetRests(prev => {
+                                const current = prev[name] || [];
+                                if (current.includes(day)) {
+                                  return { ...prev, [name]: current.filter(d => d !== day) };
+                                } else {
+                                  return { ...prev, [name]: [...current, day].sort((a, b) => a - b) };
+                                }
+                              });
+                            }}
+                            className={`w-8 h-8 rounded text-sm font-medium transition-colors ${
+                              presetRests[name]?.includes(day)
+                                ? 'bg-gray-500 text-white'
+                                : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+                            }`}
+                          >
+                            {day}
+                          </button>
+                        ))}
+                      </div>
+                      {presetRests[name]?.length > 0 && (
+                        <div className="mt-2 text-sm text-gray-500">
+                          已选择: {presetRests[name].join(', ')} 号
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+                <DialogFooter>
+                  <Button variant="outline" onClick={() => {
+                    setPresetRests({ '程媛媛': [], '康静': [], '李义欣': [] });
+                    setShowPresetRest(false);
+                  }}>
+                    清空并关闭
+                  </Button>
+                  <Button onClick={() => {
+                    generateSchedule();
+                  }} disabled={loading}>
+                    应用并排班
+                  </Button>
+                </DialogFooter>
               </DialogContent>
             </Dialog>
             <Button variant="outline" onClick={generateSchedule} disabled={loading}>

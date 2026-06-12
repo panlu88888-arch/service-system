@@ -91,10 +91,21 @@ function calculateConsecutiveRestPlan(restDays: number, daysInMonth: number): Co
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
-    const { year, month, staff_names, rest_days, annual_days } = body;
-
+    const { year, month, staff_names, rest_days, annual_days, preset_rests } = body;
+    // preset_rests 格式: [{ staff_name: "程媛媛", days: [1, 2] }, ...]
+    
     if (!year || !month || !staff_names || staff_names.length !== 3) {
       return NextResponse.json({ error: '参数不完整' }, { status: 400 });
+    }
+
+    // 处理预指定的休息安排
+    const presetRestMap: Record<string, number[]> = {};
+    if (preset_rests && Array.isArray(preset_rests)) {
+      for (const preset of preset_rests) {
+        if (preset.staff_name && Array.isArray(preset.days)) {
+          presetRestMap[preset.staff_name] = preset.days;
+        }
+      }
     }
 
     const daysInMonth = new Date(year, month, 0).getDate();
@@ -163,7 +174,25 @@ export async function POST(request: NextRequest) {
     }));
 
     // =====================
-    // 第一步：智能分配休息日（核心算法）
+    // 第一步：处理预指定的休息安排
+    // =====================
+    
+    // 先将预指定的休息安排到每天的排班中
+    for (const [staffName, days] of Object.entries(presetRestMap)) {
+      const staff = staffState.find(s => s.name === staffName);
+      if (staff) {
+        for (const day of days) {
+          if (day >= 1 && day <= daysInMonth) {
+            daySchedules[day - 1].rest.push(staffName);
+            staff.restDaysList.push(day);
+            staff.restCount++;
+          }
+        }
+      }
+    }
+
+    // =====================
+    // 第二步：智能分配剩余休息日（核心算法）
     // =====================
 
     // 计算每周的范围
@@ -193,11 +222,15 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    // 对每个客服按轮换方式分配休息日
+    // 对每个客服按轮换方式分配剩余休息日（减去已预指定的）
     for (let staffIndex = 0; staffIndex < staffState.length; staffIndex++) {
       const staff = staffState[staffIndex];
-      const targetRestDays = staff.restDays;
+      const presetCount = presetRestMap[staff.name]?.length || 0;
+      const targetRestDays = staff.restDays - presetCount; // 剩余需要分配的休息天数
       const forbidden = forbiddenDays[staff.name] || [];
+      const alreadyRest = staff.restDaysList; // 已预指定的休息日期
+
+      if (targetRestDays <= 0) continue; // 已预指定足够，无需再分配
 
       let assigned: number[] = [];
       let remaining = targetRestDays;
@@ -247,6 +280,7 @@ export async function POST(request: NextRequest) {
           for (const days of candidates) {
             const allFree = days.every(d => 
               !assigned.includes(d) && 
+              !alreadyRest.includes(d) &&
               !forbidden.includes(d) &&
               !isDayOccupiedByOthers(d, staff.name, staffState)
             );
@@ -265,8 +299,9 @@ export async function POST(request: NextRequest) {
       for (const week of weeks) {
         if (remaining <= 0) break;
         
-        // 检查这周是否已经有休息日了
-        if (hasRestInWeek(assigned, week.start, week.end)) continue;
+        // 检查这周是否已经有休息日了（包含预指定的）
+        const allAssigned = [...assigned, ...alreadyRest];
+        if (hasRestInWeek(allAssigned, week.start, week.end)) continue;
 
         // 在这周找一个未被占用的休息日
         const candidates = [
@@ -275,7 +310,7 @@ export async function POST(request: NextRequest) {
           week.end,
           week.start + 1,
           week.end - 1,
-        ].filter(d => d >= week.start && d <= week.end && d <= daysInMonth && !forbidden.includes(d));
+        ].filter(d => d >= week.start && d <= week.end && d <= daysInMonth && !forbidden.includes(d) && !alreadyRest.includes(d));
 
         for (const day of candidates) {
           if (!assigned.includes(day) && !isDayOccupiedByOthers(day, staff.name, staffState) && remaining > 0) {
@@ -290,7 +325,7 @@ export async function POST(request: NextRequest) {
       while (remaining > 0) {
         let assignedInLoop = false;
         for (let day = 1; day <= daysInMonth; day++) {
-          if (!assigned.includes(day) && !forbidden.includes(day) && !isDayOccupiedByOthers(day, staff.name, staffState) && remaining > 0) {
+          if (!assigned.includes(day) && !alreadyRest.includes(day) && !forbidden.includes(day) && !isDayOccupiedByOthers(day, staff.name, staffState) && remaining > 0) {
             assigned.push(day);
             remaining--;
             assignedInLoop = true;
@@ -299,7 +334,7 @@ export async function POST(request: NextRequest) {
         if (!assignedInLoop && remaining > 0) {
           // 如果还有剩余，强制分配（忽略其他人的占用，但不违反禁令）
           for (let day = 1; day <= daysInMonth; day++) {
-            if (!assigned.includes(day) && !forbidden.includes(day) && remaining > 0) {
+            if (!assigned.includes(day) && !alreadyRest.includes(day) && !forbidden.includes(day) && remaining > 0) {
               assigned.push(day);
               remaining--;
               break;
@@ -308,14 +343,17 @@ export async function POST(request: NextRequest) {
         }
       }
 
-      staff.restDaysList = assigned.sort((a, b) => a - b);
+      // 合并预指定和自动分配的休息列表
+      staff.restDaysList = [...alreadyRest, ...assigned].sort((a, b) => a - b);
     }
 
-    // 标记休息日到日程表
+    // 标记休息日到日程表（仅标记自动分配的，预指定的已标记）
     for (const staff of staffState) {
+      const presetDays = presetRestMap[staff.name] || [];
       for (const restDay of staff.restDaysList) {
-        daySchedules[restDay - 1].rest.push(staff.name);
-        staff.restCount++;
+        if (!presetDays.includes(restDay)) { // 只标记未预指定的
+          daySchedules[restDay - 1].rest.push(staff.name);
+        }
       }
     }
 
