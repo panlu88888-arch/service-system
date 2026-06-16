@@ -542,6 +542,18 @@ export default function InvoicePage() {
                 className="border border-gray-300 rounded px-3 py-2 text-sm"
               />
               <Button
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  const today = new Date().toISOString().split('T')[0];
+                  setFilters((prev) => ({ ...prev, startDate: today, endDate: today }));
+                  setCurrentPage(1);
+                }}
+                className="text-xs px-2"
+              >
+                今日
+              </Button>
+              <Button
                 variant="ghost"
                 onClick={() => {
                   setFilters({});
