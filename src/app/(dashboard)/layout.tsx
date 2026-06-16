@@ -39,7 +39,6 @@ const navItems: NavItem[] = [
     children: [
       { href: "/reports/quality", label: "质量报告", icon: "✅" },
       { href: "/reports/return", label: "退货报告", icon: "📉" },
-      { href: "/reports/model", label: "型号报告", icon: "📱" },
     ]
   },
   { 
