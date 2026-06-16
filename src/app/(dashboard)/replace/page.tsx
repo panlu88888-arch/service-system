@@ -4,7 +4,7 @@ import { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { Search, Trash2, Edit2, ChevronLeft, ChevronRight, Plus, Download, Upload, ArrowDownFromLine, ArrowUpFromLine, Sparkles, TableIcon, BarChart3, ScanLine, Clipboard, X, Image as ImageIcon, FileText } from "lucide-react";
+import { Search, Trash2, Edit2, ChevronLeft, ChevronRight, Plus, Download, Upload, ArrowDownFromLine, ArrowUpFromLine, Sparkles, TableIcon, BarChart3, ScanLine, Clipboard, X, Image as ImageIcon, FileText, Copy } from "lucide-react";
 import {
   Table,
   TableBody,
@@ -339,6 +339,34 @@ export default function ReplacePage() {
   const handleSearch = () => {
     setFilters((prev) => ({ ...prev, search: searchInput }));
     setCurrentPage(1);
+  };
+
+  // 一键复制姓名、电话、地址
+  const handleCopyInfo = async (order: { customerName?: string; phone?: string; address?: string }) => {
+    const info = [
+      order.customerName || "",
+      order.phone || "",
+      order.address || "",
+    ].filter(Boolean).join("\n");
+    
+    if (!info) {
+      alert("该订单没有可复制的信息");
+      return;
+    }
+    
+    try {
+      await navigator.clipboard.writeText(info);
+      alert("已复制到剪贴板");
+    } catch {
+      // 降级处理
+      const textarea = document.createElement("textarea");
+      textarea.value = info;
+      document.body.appendChild(textarea);
+      textarea.select();
+      document.execCommand("copy");
+      document.body.removeChild(textarea);
+      alert("已复制到剪贴板");
+    }
   };
 
   const handleDelete = async (id: string) => {
@@ -833,6 +861,13 @@ export default function ReplacePage() {
                       <div className="flex gap-2">
                         <button onClick={() => { setEditOrder(order); setEditDialogOpen(true); }} className="p-1 hover:bg-gray-200 rounded">
                           <Edit2 className="w-4 h-4 text-gray-600" />
+                        </button>
+                        <button 
+                          onClick={() => handleCopyInfo(order)}
+                          className="p-1 hover:bg-green-100 rounded" 
+                          title="复制姓名电话地址"
+                        >
+                          <Copy className="w-4 h-4 text-green-500" />
                         </button>
                         <button 
                           onClick={() => {
