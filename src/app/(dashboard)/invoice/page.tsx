@@ -31,6 +31,7 @@ import {
   Sparkles,
   Download,
   Clipboard,
+  Calendar,
 } from "lucide-react";
 import { useConfig, defaultConfig } from "@/contexts/config-context";
 
@@ -72,6 +73,9 @@ export default function InvoicePage() {
   const [selectedRows, setSelectedRows] = useState<Set<string>>(new Set());
   const [editOrder, setEditOrder] = useState<Order | null>(null);
   const [batchDeleting, setBatchDeleting] = useState(false);
+  const [batchDateDialogOpen, setBatchDateDialogOpen] = useState(false);
+  const [batchInvoiceDate, setBatchInvoiceDate] = useState("");
+  const [batchDateUpdating, setBatchDateUpdating] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [recognizing, setRecognizing] = useState(false);
   const [smartInputText, setSmartInputText] = useState("");
@@ -374,6 +378,30 @@ export default function InvoicePage() {
     }
   };
 
+  // 批量设置开票日期
+  const handleBatchSetDate = async () => {
+    if (selectedRows.size === 0 || !batchInvoiceDate) return;
+
+    setBatchDateUpdating(true);
+    try {
+      const ids = Array.from(selectedRows);
+      const promises = ids.map(id =>
+        fetch(`/api/invoice/${id}`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ invoice_date: batchInvoiceDate }),
+        })
+      );
+      await Promise.all(promises);
+      setSelectedRows(new Set());
+      setBatchDateDialogOpen(false);
+      setBatchInvoiceDate("");
+      await fetchOrders();
+    } finally {
+      setBatchDateUpdating(false);
+    }
+  };
+
   // 导出汇总
   const handleExport = async () => {
     setExportLoading(true);
@@ -565,16 +593,27 @@ export default function InvoicePage() {
                 清除筛选
               </Button>
               {selectedRows.size > 0 && (
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={handleBatchDelete}
-                  disabled={batchDeleting}
-                  className="text-red-600 hover:text-red-700 hover:bg-red-50 ml-2"
-                >
-                  <Trash2 className="w-4 h-4 mr-1" />
-                  {batchDeleting ? "删除中..." : `批量删除(${selectedRows.size})`}
-                </Button>
+                <>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => setBatchDateDialogOpen(true)}
+                    className="text-blue-600 hover:text-blue-700 hover:bg-blue-50 ml-2"
+                  >
+                    <Calendar className="w-4 h-4 mr-1" />
+                    批量设置开票日期({selectedRows.size})
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={handleBatchDelete}
+                    disabled={batchDeleting}
+                    className="text-red-600 hover:text-red-700 hover:bg-red-50 ml-2"
+                  >
+                    <Trash2 className="w-4 h-4 mr-1" />
+                    {batchDeleting ? "删除中..." : `批量删除(${selectedRows.size})`}
+                  </Button>
+                </>
               )}
             </div>
           </div>
@@ -984,6 +1023,40 @@ export default function InvoicePage() {
                 </Button>
                 <Button onClick={handleSubmit} disabled={isSubmitting}>
                   {isSubmitting ? "提交中..." : editOrder ? "保存" : "新增"}
+                </Button>
+              </div>
+            </div>
+          </div>
+        )}
+        {/* 批量设置开票日期弹窗 */}
+        {batchDateDialogOpen && (
+          <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
+            <div className="bg-white rounded-lg w-[400px]">
+              <div className="flex items-center justify-between px-6 py-4 border-b">
+                <h3 className="text-lg font-semibold">批量设置开票日期</h3>
+                <button onClick={() => setBatchDateDialogOpen(false)} className="text-gray-400 hover:text-gray-600">
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+              <div className="p-6">
+                <p className="text-sm text-gray-600 mb-4">
+                  将为选中的 <span className="font-medium text-blue-600">{selectedRows.size}</span> 条订单设置开票日期
+                </p>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">开票日期</label>
+                  <Input
+                    type="date"
+                    value={batchInvoiceDate}
+                    onChange={(e) => setBatchInvoiceDate(e.target.value)}
+                  />
+                </div>
+              </div>
+              <div className="flex justify-end gap-3 px-6 py-4 border-t">
+                <Button variant="outline" onClick={() => setBatchDateDialogOpen(false)}>
+                  取消
+                </Button>
+                <Button onClick={handleBatchSetDate} disabled={!batchInvoiceDate || batchDateUpdating}>
+                  {batchDateUpdating ? "设置中..." : "确认设置"}
                 </Button>
               </div>
             </div>
