@@ -27,6 +27,7 @@ import { toast } from "sonner";
 
 interface CustomerAccount {
   id: number;
+  platform: string | null;
   shop_name: string;
   account: string;
   password: string | null;
@@ -38,6 +39,7 @@ interface CustomerAccount {
 }
 
 interface ShopGroup {
+  platform: string;
   shop_name: string;
   accounts: CustomerAccount[];
 }
@@ -57,6 +59,7 @@ export default function CustomerAccountsPage() {
 
   // 表单数据
   const [formData, setFormData] = useState({
+    platform: "",
     shop_name: "",
     account: "",
     password: "",
@@ -69,19 +72,20 @@ export default function CustomerAccountsPage() {
     fetchAccounts();
   }, [search]);
 
-  // 按店铺分组
+  // 按平台+店铺分组
   const shopGroups = useMemo(() => {
     const groups: Record<string, CustomerAccount[]> = {};
     accounts.forEach((account) => {
-      if (!groups[account.shop_name]) {
-        groups[account.shop_name] = [];
+      const key = `${account.platform || "未知平台"}|${account.shop_name}`;
+      if (!groups[key]) {
+        groups[key] = [];
       }
-      groups[account.shop_name].push(account);
+      groups[key].push(account);
     });
-    return Object.entries(groups).map(([shop_name, accs]) => ({
-      shop_name,
-      accounts: accs,
-    }));
+    return Object.entries(groups).map(([key, accs]) => {
+      const [platform, shop_name] = key.split("|");
+      return { platform, shop_name, accounts: accs };
+    });
   }, [accounts]);
 
   const fetchAccounts = async () => {
@@ -101,7 +105,7 @@ export default function CustomerAccountsPage() {
       setAccounts(data.data || []);
       // 默认展开所有店铺
       const shops = new Set<string>(
-        (data.data || []).map((a: CustomerAccount) => a.shop_name)
+        (data.data || []).map((a: CustomerAccount) => `${a.platform || "未知平台"}|${a.shop_name}`)
       );
       setExpandedShops(shops);
     } catch (error) {
@@ -112,30 +116,31 @@ export default function CustomerAccountsPage() {
     }
   };
 
-  const toggleShop = (shopName: string) => {
+  const toggleShop = (key: string) => {
     setExpandedShops((prev) => {
       const next = new Set(prev);
-      if (next.has(shopName)) {
-        next.delete(shopName);
+      if (next.has(key)) {
+        next.delete(key);
       } else {
-        next.add(shopName);
+        next.add(key);
       }
       return next;
     });
   };
 
   const expandAll = () => {
-    const shops = new Set(shopGroups.map((g) => g.shop_name));
-    setExpandedShops(shops);
+    const keys = new Set(shopGroups.map((g) => `${g.platform}|${g.shop_name}`));
+    setExpandedShops(keys);
   };
 
   const collapseAll = () => {
     setExpandedShops(new Set());
   };
 
-  const handleAdd = (shopName?: string) => {
+  const handleAdd = (platform?: string, shopName?: string) => {
     setCurrentAccount(null);
     setFormData({
+      platform: platform || "",
       shop_name: shopName || "",
       account: "",
       password: "",
@@ -149,6 +154,7 @@ export default function CustomerAccountsPage() {
   const handleEdit = (account: CustomerAccount) => {
     setCurrentAccount(account);
     setFormData({
+      platform: account.platform || "",
       shop_name: account.shop_name,
       account: account.account,
       password: account.password || "",
@@ -287,16 +293,17 @@ export default function CustomerAccountsPage() {
       ) : (
         <div className="space-y-3">
           {shopGroups.map((group) => {
-            const isExpanded = expandedShops.has(group.shop_name);
+            const groupKey = `${group.platform}|${group.shop_name}`;
+            const isExpanded = expandedShops.has(groupKey);
             return (
               <div
-                key={group.shop_name}
+                key={groupKey}
                 className="border rounded-lg overflow-hidden"
               >
                 {/* 店铺标题栏 */}
                 <div
                   className="flex items-center justify-between px-4 py-3 bg-gray-50 hover:bg-gray-100 cursor-pointer"
-                  onClick={() => toggleShop(group.shop_name)}
+                  onClick={() => toggleShop(groupKey)}
                 >
                   <div className="flex items-center gap-3">
                     {isExpanded ? (
@@ -305,6 +312,9 @@ export default function CustomerAccountsPage() {
                       <ChevronRight className="w-5 h-5 text-gray-500" />
                     )}
                     <Store className="w-5 h-5 text-blue-500" />
+                    <span className="px-2 py-0.5 bg-blue-100 text-blue-700 text-xs rounded">
+                      {group.platform || "未知平台"}
+                    </span>
                     <span className="font-medium text-lg">
                       {group.shop_name}
                     </span>
@@ -318,7 +328,7 @@ export default function CustomerAccountsPage() {
                     variant="outline"
                     onClick={(e) => {
                       e.stopPropagation();
-                      handleAdd(group.shop_name);
+                      handleAdd(group.platform, group.shop_name);
                     }}
                   >
                     <Plus className="w-3.5 h-3.5 mr-1" />
@@ -475,6 +485,18 @@ export default function CustomerAccountsPage() {
             </DialogTitle>
           </DialogHeader>
           <div className="space-y-4 py-4">
+            <div>
+              <label className="text-sm font-medium mb-1 block">
+                平台
+              </label>
+              <Input
+                value={formData.platform}
+                onChange={(e) =>
+                  setFormData({ ...formData, platform: e.target.value })
+                }
+                placeholder="如：天猫、京东、抖音等"
+              />
+            </div>
             <div>
               <label className="text-sm font-medium mb-1 block">
                 店铺名称 <span className="text-red-500">*</span>

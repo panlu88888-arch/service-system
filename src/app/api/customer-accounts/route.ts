@@ -14,7 +14,7 @@ export async function GET(request: NextRequest) {
 
     if (search) {
       query = query.or(
-        `shop_name.ilike.%${search}%,account.ilike.%${search}%,phone.ilike.%${search}%`
+        `platform.ilike.%${search}%,shop_name.ilike.%${search}%,account.ilike.%${search}%,phone.ilike.%${search}%`
       );
     }
 
@@ -36,7 +36,7 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
-    const { shop_name, account, password, phone, login_url, notes } = body;
+    const { platform, shop_name, account, password, phone, login_url, notes } = body;
 
     if (!shop_name || !account) {
       return NextResponse.json(
@@ -49,6 +49,7 @@ export async function POST(request: NextRequest) {
       .from("customer_accounts")
       .insert([
         {
+          platform: platform || null,
           shop_name,
           account,
           password: password || null,
@@ -76,7 +77,7 @@ export async function POST(request: NextRequest) {
 export async function PUT(request: NextRequest) {
   try {
     const body = await request.json();
-    const { id, shop_name, account, password, phone, login_url, notes } = body;
+    const { id, platform, shop_name, account, password, phone, login_url, notes } = body;
 
     if (!id) {
       return NextResponse.json({ error: "缺少ID" }, { status: 400 });
@@ -85,6 +86,7 @@ export async function PUT(request: NextRequest) {
     const { data, error } = await supabase
       .from("customer_accounts")
       .update({
+        platform: platform || null,
         shop_name,
         account,
         password: password || null,
