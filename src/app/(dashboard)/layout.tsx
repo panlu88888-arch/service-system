@@ -50,7 +50,7 @@ const navItems: NavItem[] = [
       { href: "/exchange-codes", label: "兑换码", icon: "🎫" },
       { href: "/product-params", label: "产品参数", icon: "📐" },
       { href: "/staff-schedule", label: "客服排班", icon: "📅" },
-      { href: "/customer-accounts", label: "客户账号", icon: "👤" },
+      { href: "/customer-accounts", label: "客服账号", icon: "👤" },
     ]
   },
 ];

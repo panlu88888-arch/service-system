@@ -109,7 +109,7 @@ export default function CustomerAccountsPage() {
       );
       setExpandedShops(shops);
     } catch (error) {
-      console.error("获取客户账号失败:", error);
+      console.error("获取客服账号失败:", error);
       toast.error("获取数据失败");
     } finally {
       setLoading(false);
@@ -248,7 +248,7 @@ export default function CustomerAccountsPage() {
     <div className="p-6 space-y-4">
       {/* 页面标题 */}
       <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-bold">客户账号管理</h1>
+        <h1 className="text-2xl font-bold">客服账号管理</h1>
         <div className="flex items-center gap-2">
           <Button variant="outline" size="sm" onClick={expandAll}>
             全部展开
