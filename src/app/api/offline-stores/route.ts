@@ -1,38 +1,75 @@
 import { NextResponse } from 'next/server';
 
-const API_URL = 'https://gbj9svbd9d.coze.site/api/offline-stores';
+const API_BASE = 'https://gbj9svbd9d.coze.site';
+const LOGIN_EMAIL = 'panlu@poputar.com';
+const LOGIN_PASSWORD = 'poputar1234';
 
+// 缓存token
+let cachedToken: string | null = null;
+let tokenExpiresAt: number = 0;
+
+// 登录获取token
+async function login(): Promise<string> {
+  const res = await fetch(`${API_BASE}/api/auth/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: LOGIN_EMAIL, password: LOGIN_PASSWORD }),
+  });
+  
+  if (!res.ok) {
+    throw new Error('登录失败');
+  }
+  
+  const data = await res.json();
+  cachedToken = data.session.access_token;
+  tokenExpiresAt = data.session.expires_at * 1000; // 转换为毫秒
+  return cachedToken!;
+}
+
+// 获取有效token
+async function getToken(): Promise<string> {
+  const now = Date.now();
+  // 如果token存在且未过期（提前5分钟刷新）
+  if (cachedToken && tokenExpiresAt > now + 5 * 60 * 1000) {
+    return cachedToken;
+  }
+  return await login();
+}
+
+// GET /api/offline-stores - 获取门店列表
 export async function GET() {
   try {
-    const response = await fetch(API_URL, {
+    const token = await getToken();
+    
+    const res = await fetch(`${API_BASE}/api/stores`, {
       headers: {
-        'Accept': 'application/json',
+        'Authorization': `Bearer ${token}`,
+        'Content-Type': 'application/json',
       },
-      next: { revalidate: 0 }, // 不缓存，每次获取最新数据
     });
-
-    if (!response.ok) {
-      throw new Error(`API responded with status: ${response.status}`);
+    
+    if (!res.ok) {
+      // 如果token失效，重新登录
+      if (res.status === 401) {
+        const newToken = await login();
+        const retryRes = await fetch(`${API_BASE}/api/stores`, {
+          headers: {
+            'Authorization': `Bearer ${newToken}`,
+            'Content-Type': 'application/json',
+          },
+        });
+        const data = await retryRes.json();
+        return NextResponse.json(data);
+      }
+      throw new Error(`API请求失败: ${res.status}`);
     }
-
-    const data = await response.json();
+    
+    const data = await res.json();
     return NextResponse.json(data);
   } catch (error) {
-    console.error('Failed to fetch offline stores:', error);
+    console.error('获取门店数据失败:', error);
     return NextResponse.json(
-      { 
-        success: false,
-        error: error instanceof Error ? error.message : 'Unknown error',
-        query: { year: null, month: null, customer: null },
-        summary: {
-          total_records: 0,
-          total_quantity: 0,
-          total_amount: 0,
-          total_with_tax: 0,
-          customer_count: 0,
-        },
-        stores: [],
-      },
+      { error: error instanceof Error ? error.message : '获取数据失败' },
       { status: 500 }
     );
   }
