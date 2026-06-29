@@ -51,6 +51,7 @@ const navItems: NavItem[] = [
       { href: "/product-params", label: "产品参数", icon: "📐" },
       { href: "/staff-schedule", label: "客服排班", icon: "📅" },
       { href: "/customer-accounts", label: "客服账号", icon: "👤" },
+      { href: "/offline-stores", label: "线下门店", icon: "🏪" },
     ]
   },
 ];
