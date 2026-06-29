@@ -13,7 +13,7 @@ export async function GET() {
     }
     
     const data = await response.json();
-    return NextResponse.json(data);
+    return NextResponse.json(data.stores || []);
   } catch (error) {
     console.error('获取线下门店数据失败:', error);
     return NextResponse.json(
