@@ -22,7 +22,7 @@ export default function OfflineStoresPage() {
   const fetchData = async () => {
     setLoading(true);
     try {
-      const res = await fetch('https://gbj9svbd9d.coze.site/api/offline-stores');
+      const res = await fetch('/api/offline-stores');
       const result: ApiResponse = await res.json();
       const storeNames = result.stores?.map(s => s.customer) || [];
       setStores(storeNames);
