@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
-import { RefreshCw, MapPin, Store, Search } from 'lucide-react';
+import { RefreshCw, MapPin, Store, Search, Copy, Check } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 
 interface Store {
@@ -21,7 +21,10 @@ export default function OfflineStoresPage() {
   const [error, setError] = useState('');
   const [syncing, setSyncing] = useState(false);
   const [lastSync, setLastSync] = useState<Date | null>(null);
-  const [searchRegion, setSearchRegion] = useState('');
+  const [searchTerm, setSearchTerm] = useState('');
+  const [selectedRegion, setSelectedRegion] = useState('');
+  const [selectedBrand, setSelectedBrand] = useState('');
+  const [copiedId, setCopiedId] = useState<number | null>(null);
 
   const fetchStores = async () => {
     try {
@@ -49,12 +52,35 @@ export default function OfflineStoresPage() {
     fetchStores();
   };
 
-  // 按区域过滤
-  const filteredStores = searchRegion
-    ? stores.filter(store =>
-        store.region && store.region.toLowerCase().includes(searchRegion.toLowerCase())
-      )
-    : stores;
+  const handleCopyAddress = async (store: Store) => {
+    const fullAddress = `${store.region}${store.address}`;
+    try {
+      await navigator.clipboard.writeText(fullAddress);
+      setCopiedId(store.id);
+      setTimeout(() => setCopiedId(null), 2000);
+    } catch {
+      // fallback
+      const textarea = document.createElement('textarea');
+      textarea.value = fullAddress;
+      document.body.appendChild(textarea);
+      textarea.select();
+      document.execCommand('copy');
+      document.body.removeChild(textarea);
+      setCopiedId(store.id);
+      setTimeout(() => setCopiedId(null), 2000);
+    }
+  };
+
+  // 按区域、品牌、关键词过滤
+  const filteredStores = stores.filter(store => {
+    const matchRegion = !selectedRegion || (store.region && store.region === selectedRegion);
+    const matchBrand = !selectedBrand || (store.brand && store.brand === selectedBrand);
+    const matchSearch = !searchTerm || 
+      store.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      store.address.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      store.region.toLowerCase().includes(searchTerm.toLowerCase());
+    return matchRegion && matchBrand && matchSearch;
+  });
 
   // 按品牌分组
   const groupedStores = filteredStores.reduce((acc, store) => {
@@ -64,8 +90,9 @@ export default function OfflineStoresPage() {
     return acc;
   }, {} as Record<string, Store[]>);
 
-  // 获取所有唯一区域
+  // 获取所有唯一区域和品牌
   const uniqueRegions = [...new Set(stores.map(s => s.region).filter(Boolean))].sort();
+  const uniqueBrands = [...new Set(stores.map(s => s.brand).filter(Boolean))].sort();
 
   return (
     <div className="p-6 space-y-6">
@@ -95,36 +122,69 @@ export default function OfflineStoresPage() {
         </div>
       )}
 
-      {/* 搜索框 */}
+      {/* 搜索和筛选 */}
       {!loading && stores.length > 0 && (
-        <div className="flex gap-4 items-center">
-          <div className="relative flex-1 max-w-sm">
+        <div className="space-y-3">
+          {/* 搜索框 */}
+          <div className="relative max-w-md">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
             <Input
-              placeholder="搜索区域..."
-              value={searchRegion}
-              onChange={(e) => setSearchRegion(e.target.value)}
+              placeholder="搜索门店名称、地址、区域..."
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
               className="pl-9"
             />
           </div>
-          {uniqueRegions.length > 0 && (
-            <div className="flex gap-2 flex-wrap">
-              {uniqueRegions.map(region => (
+          
+          {/* 区域筛选 */}
+          <div className="flex items-center gap-2 flex-wrap">
+            <span className="text-sm text-muted-foreground shrink-0">区域:</span>
+            {uniqueRegions.map(region => (
+              <Button
+                key={region}
+                variant={selectedRegion === region ? 'default' : 'outline'}
+                size="sm"
+                onClick={() => setSelectedRegion(selectedRegion === region ? '' : region)}
+              >
+                {region}
+              </Button>
+            ))}
+          </div>
+          
+          {/* 品牌筛选 */}
+          <div className="flex items-center gap-2 flex-wrap">
+            <span className="text-sm text-muted-foreground shrink-0">品牌:</span>
+            {uniqueBrands.map(brand => (
+              <Button
+                key={brand}
+                variant={selectedBrand === brand ? 'default' : 'outline'}
+                size="sm"
+                onClick={() => setSelectedBrand(selectedBrand === brand ? '' : brand)}
+              >
+                {brand}
+              </Button>
+            ))}
+          </div>
+          
+          {/* 筛选结果统计 */}
+          {(selectedRegion || selectedBrand || searchTerm) && (
+            <div className="flex items-center gap-2 text-sm text-muted-foreground">
+              <span>找到 {filteredStores.length} 家门店</span>
+              {(selectedRegion || selectedBrand || searchTerm) && (
                 <Button
-                  key={region}
-                  variant={searchRegion === region ? 'default' : 'outline'}
+                  variant="ghost"
                   size="sm"
-                  onClick={() => setSearchRegion(searchRegion === region ? '' : region)}
+                  onClick={() => {
+                    setSelectedRegion('');
+                    setSelectedBrand('');
+                    setSearchTerm('');
+                  }}
+                  className="h-6 px-2"
                 >
-                  {region}
+                  清除筛选
                 </Button>
-              ))}
+              )}
             </div>
-          )}
-          {searchRegion && (
-            <span className="text-sm text-muted-foreground">
-              找到 {filteredStores.length} 家门店
-            </span>
           )}
         </div>
       )}
@@ -161,6 +221,25 @@ export default function OfflineStoresPage() {
                           {store.notes && <span>备注: {store.notes}</span>}
                         </div>
                       </div>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => handleCopyAddress(store)}
+                        className="shrink-0"
+                        title="复制详细地址"
+                      >
+                        {copiedId === store.id ? (
+                          <>
+                            <Check className="h-4 w-4 mr-1 text-green-500" />
+                            <span className="text-green-500">已复制</span>
+                          </>
+                        ) : (
+                          <>
+                            <Copy className="h-4 w-4 mr-1" />
+                            <span>复制</span>
+                          </>
+                        )}
+                      </Button>
                     </div>
                   </div>
                 ))}
