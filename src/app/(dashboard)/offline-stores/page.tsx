@@ -2,7 +2,8 @@
 
 import { useState, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
-import { RefreshCw, MapPin, Store } from 'lucide-react';
+import { RefreshCw, MapPin, Store, Search } from 'lucide-react';
+import { Input } from '@/components/ui/input';
 
 interface Store {
   id: number;
@@ -20,6 +21,7 @@ export default function OfflineStoresPage() {
   const [error, setError] = useState('');
   const [syncing, setSyncing] = useState(false);
   const [lastSync, setLastSync] = useState<Date | null>(null);
+  const [searchRegion, setSearchRegion] = useState('');
 
   const fetchStores = async () => {
     try {
@@ -47,13 +49,23 @@ export default function OfflineStoresPage() {
     fetchStores();
   };
 
+  // 按区域过滤
+  const filteredStores = searchRegion
+    ? stores.filter(store =>
+        store.region && store.region.toLowerCase().includes(searchRegion.toLowerCase())
+      )
+    : stores;
+
   // 按品牌分组
-  const groupedStores = stores.reduce((acc, store) => {
+  const groupedStores = filteredStores.reduce((acc, store) => {
     const brand = store.brand || '其他';
     if (!acc[brand]) acc[brand] = [];
     acc[brand].push(store);
     return acc;
   }, {} as Record<string, Store[]>);
+
+  // 获取所有唯一区域
+  const uniqueRegions = [...new Set(stores.map(s => s.region).filter(Boolean))].sort();
 
   return (
     <div className="p-6 space-y-6">
@@ -80,6 +92,40 @@ export default function OfflineStoresPage() {
       {error && (
         <div className="bg-red-50 border border-red-200 rounded-lg p-4 text-red-600">
           {error}
+        </div>
+      )}
+
+      {/* 搜索框 */}
+      {!loading && stores.length > 0 && (
+        <div className="flex gap-4 items-center">
+          <div className="relative flex-1 max-w-sm">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+            <Input
+              placeholder="搜索区域..."
+              value={searchRegion}
+              onChange={(e) => setSearchRegion(e.target.value)}
+              className="pl-9"
+            />
+          </div>
+          {uniqueRegions.length > 0 && (
+            <div className="flex gap-2 flex-wrap">
+              {uniqueRegions.map(region => (
+                <Button
+                  key={region}
+                  variant={searchRegion === region ? 'default' : 'outline'}
+                  size="sm"
+                  onClick={() => setSearchRegion(searchRegion === region ? '' : region)}
+                >
+                  {region}
+                </Button>
+              ))}
+            </div>
+          )}
+          {searchRegion && (
+            <span className="text-sm text-muted-foreground">
+              找到 {filteredStores.length} 家门店
+            </span>
+          )}
         </div>
       )}
 
