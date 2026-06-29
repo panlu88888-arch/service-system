@@ -1,23 +1,38 @@
 import { NextResponse } from 'next/server';
 
-export const dynamic = 'force-dynamic';
+const API_URL = 'https://gbj9svbd9d.coze.site/api/offline-stores';
 
 export async function GET() {
   try {
-    const response = await fetch('https://gbj9svbd9d.coze.site/api/offline-stores', {
-      cache: 'no-store',
+    const response = await fetch(API_URL, {
+      headers: {
+        'Accept': 'application/json',
+      },
+      next: { revalidate: 0 }, // 不缓存，每次获取最新数据
     });
-    
+
     if (!response.ok) {
-      throw new Error(`HTTP error! status: ${response.status}`);
+      throw new Error(`API responded with status: ${response.status}`);
     }
-    
+
     const data = await response.json();
-    return NextResponse.json(data.stores || []);
+    return NextResponse.json(data);
   } catch (error) {
-    console.error('获取线下门店数据失败:', error);
+    console.error('Failed to fetch offline stores:', error);
     return NextResponse.json(
-      { success: false, error: '获取数据失败', stores: [] },
+      { 
+        success: false,
+        error: error instanceof Error ? error.message : 'Unknown error',
+        query: { year: null, month: null, customer: null },
+        summary: {
+          total_records: 0,
+          total_quantity: 0,
+          total_amount: 0,
+          total_with_tax: 0,
+          customer_count: 0,
+        },
+        stores: [],
+      },
       { status: 500 }
     );
   }
