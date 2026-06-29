@@ -9,11 +9,6 @@ interface StoreData {
   customer: string;
 }
 
-interface ApiResponse {
-  success: boolean;
-  stores: StoreData[];
-}
-
 export default function OfflineStoresPage() {
   const [stores, setStores] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
@@ -23,8 +18,8 @@ export default function OfflineStoresPage() {
     setLoading(true);
     try {
       const res = await fetch('/api/offline-stores');
-      const result: ApiResponse = await res.json();
-      const storeNames = result.stores?.map(s => s.customer) || [];
+      const result: StoreData[] = await res.json();
+      const storeNames = result?.map(s => s.customer) || [];
       setStores(storeNames);
       setLastUpdate(new Date().toLocaleString('zh-CN'));
     } catch (error) {
