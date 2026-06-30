@@ -92,9 +92,9 @@ const fieldMapping: Record<string, string> = {
   "特殊备注": "special_note",
   "备注": "special_note",
   
-  // 录入员
-  "录入员": "recorder",
-  "操作员": "recorder",
+  // SN码
+  "SN码": "sn_code",
+  "SN": "sn_code",
   
   // 副品
   "副品": "defective",
@@ -260,7 +260,7 @@ export async function POST(request: NextRequest) {
         old_logistics_no: getFieldValue(row, reverseMapping["old_logistics_no"] || ["退回单号"]) || null,
         delivery_date: parseDate(getFieldValue(row, reverseMapping["delivery_date"] || ["出库日期"])) || null,
         special_note: getFieldValue(row, reverseMapping["special_note"] || ["特殊备注"]) || null,
-        recorder: getFieldValue(row, reverseMapping["recorder"] || ["录入员"]) || null,
+        sn_code: getFieldValue(row, reverseMapping["sn_code"] || ["SN码"]) || null,
         defective: getFieldValue(row, reverseMapping["defective"] || ["副品"]) || null,
         customer_service_note: getFieldValue(row, reverseMapping["customer_service_note"] || ["客服备注"]) || null,
         replace_status: "待处理",

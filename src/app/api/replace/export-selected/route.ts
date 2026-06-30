@@ -45,7 +45,7 @@ export async function POST(request: NextRequest) {
       "寄出快递单号": order.new_logistics_no || "",
       "出库日期": order.delivery_date || "",
       "特殊备注": order.special_note || "",
-      "录入员": order.recorder || "",
+      "SN码": order.sn_code || "",
       "退回单号": order.old_logistics_no || "",
     }));
 

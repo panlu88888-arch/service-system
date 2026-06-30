@@ -15,7 +15,7 @@ interface ReplaceOrder {
   replace_reason: string | null;
   special_note: string | null;
   platform: string | null;
-  recorder: string | null;
+  sn_code: string | null;
   customer_service_note: string | null;
   delivery_date: string | null;
   new_logistics_no: string | null;
@@ -133,7 +133,7 @@ export async function POST(request: NextRequest) {
     special_note: body.special_note || null,
     customer_service_note: body.customer_service_note || null,
     platform: body.platform || null,
-    recorder: body.recorder || null,
+    sn_code: body.sn_code || body.snCode || null,
     created_at: new Date().toISOString(),
     updated_at: new Date().toISOString()
   };

@@ -87,7 +87,7 @@ interface ReplaceOrder {
   deliveryNo: string; // 寄出快递单号
   deliveryDate: string; // 出库日期
   specialNote: string;
-  recorder: string;
+  snCode: string;
   returnLogisticsNo: string; // 退回单号
   createdAt: string;
 }
@@ -284,7 +284,7 @@ export default function ReplacePage() {
       deliveryDate: "",
       refundAmount: "",
       defective: afterSalesOrder.defective || "",
-      recorder: afterSalesOrder.recorder || "",
+      snCode: "",
       returnLogisticsNo: afterSalesOrder.return_logistics_no || "",
     };
     setImportData(importDataObj);
@@ -310,7 +310,7 @@ export default function ReplacePage() {
     deliveryNo: String(record.new_logistics_no || ""),
     deliveryDate: String(record.delivery_date || ""),
     specialNote: String(record.special_note || ""),
-    recorder: String(record.recorder || ""),
+    snCode: String(record.sn_code || ""),
     returnLogisticsNo: String(record.old_logistics_no || ""),
     createdAt: String(record.created_at || ""),
   });
@@ -460,7 +460,7 @@ export default function ReplacePage() {
   };
 
   const handleExport = () => {
-    const headers = ["平台", "订单编号", "姓名", "电话", "地址", "型号", "副品", "售后类型", "售后原因", "寄出快递单号", "出库日期", "特殊备注", "录入员", "退回单号"];
+    const headers = ["平台", "订单编号", "姓名", "电话", "地址", "型号", "副品", "售后类型", "售后原因", "寄出快递单号", "出库日期", "特殊备注", "SN码", "退回单号"];
     const rows = orders.map(order => [
       order.platform || "",
       order.orderNo || "",
@@ -474,7 +474,7 @@ export default function ReplacePage() {
       order.deliveryNo || "",
       order.deliveryDate || "",
       order.specialNote || "",
-      order.recorder || "",
+      order.snCode || "",
       order.returnLogisticsNo || "",
     ].map(cell => escapeCSV(cell)));
 
@@ -799,7 +799,7 @@ export default function ReplacePage() {
                 <TableHead>寄出快递单号</TableHead>
                 <TableHead>出库日期</TableHead>
                 <TableHead>特殊备注</TableHead>
-                <TableHead>录入员</TableHead>
+                <TableHead>SN码</TableHead>
                 <TableHead>退回单号</TableHead>
                 <TableHead className="w-24">操作</TableHead>
               </TableRow>
@@ -854,7 +854,7 @@ export default function ReplacePage() {
                       </div>
                     </TableCell>
                     <TableCell className="min-w-[100px]">
-                      <span className="cursor-help" title={order.recorder || ""}>{order.recorder || "-"}</span>
+                      <CopyableCell value={order.snCode || ""} />
                     </TableCell>
                     <TableCell className="font-mono text-sm"><CopyableCell value={order.returnLogisticsNo} /></TableCell>
                     <TableCell>
@@ -884,7 +884,7 @@ export default function ReplacePage() {
                               platform: order.platform || "",
                               afterSalesType: order.afterSalesType || "",
                               returnLogisticsNo: order.returnLogisticsNo || "",
-                              recorder: order.recorder || "",
+                              snCode: order.snCode || "",
                             });
                             setAddDialogOpen(true);
                           }} 
@@ -1143,21 +1143,6 @@ function ReplaceOrderDialog({ open, onOpenChange, order, onSuccess, initialData 
     }))
   })) || [];
 
-  // 获取当前用户昵称
-  const getCurrentUserDisplayName = (): string => {
-    if (typeof window === "undefined") return "";
-    const cachedUser = localStorage.getItem("user");
-    if (cachedUser) {
-      try {
-        const user = JSON.parse(cachedUser);
-        return user?.displayName || user?.username || "";
-      } catch {
-        return "";
-      }
-    }
-    return "";
-  };
-
   useEffect(() => {
     if (order) {
       setFormData({
@@ -1175,7 +1160,7 @@ function ReplaceOrderDialog({ open, onOpenChange, order, onSuccess, initialData 
         deliveryNo: order.deliveryNo,
         deliveryDate: order.deliveryDate,
         specialNote: order.specialNote,
-        recorder: order.recorder,
+        snCode: order.snCode,
         returnLogisticsNo: order.returnLogisticsNo,
       });
     } else if (initialData) {
@@ -1195,7 +1180,7 @@ function ReplaceOrderDialog({ open, onOpenChange, order, onSuccess, initialData 
         deliveryNo: "",
         deliveryDate: "",
         specialNote: initialData.specialNote || initialData.remark || "",
-        recorder: initialData.recorder || "",
+        snCode: initialData.snCode || "",
         returnLogisticsNo: initialData.returnLogisticsNo || "",
       });
     } else {
@@ -1203,7 +1188,7 @@ function ReplaceOrderDialog({ open, onOpenChange, order, onSuccess, initialData 
         date: new Date().toISOString().split("T")[0], 
         afterSalesType: config?.afterSalesTypes?.includes("换货") ? "换货" : (config?.afterSalesTypes?.[0] || ""),
         defective: "",
-        recorder: getCurrentUserDisplayName(),
+        snCode: "",
       });
     }
   }, [order, initialData, open]);
@@ -1559,7 +1544,7 @@ function ReplaceOrderDialog({ open, onOpenChange, order, onSuccess, initialData 
             </div>
           </div>
 
-          {/* 第六行：特殊备注、录入员、退回单号 */}
+          {/* 第六行：特殊备注、SN码、退回单号 */}
           <div className="grid grid-cols-3 gap-4">
             <div>
               <label className="text-sm font-medium text-gray-700">特殊备注</label>
@@ -1570,11 +1555,11 @@ function ReplaceOrderDialog({ open, onOpenChange, order, onSuccess, initialData 
               />
             </div>
             <div>
-              <label className="text-sm font-medium text-gray-700">录入员</label>
+              <label className="text-sm font-medium text-gray-700">SN码</label>
               <Input
-                value={formData.recorder || ""}
-                onChange={(e) => setFormData({ ...formData, recorder: e.target.value })}
-                placeholder="录入员"
+                value={formData.snCode || ""}
+                onChange={(e) => setFormData({ ...formData, snCode: e.target.value })}
+                placeholder="SN码"
               />
             </div>
             <div>
