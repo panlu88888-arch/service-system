@@ -387,7 +387,7 @@ export default function CustomerAccountsPage() {
                             <td className="px-4 py-3">
                               {account.password ? (
                                 <div className="flex items-center gap-2">
-                                  <span>••••••</span>
+                                  <span>{account.password}</span>
                                   <button
                                     onClick={() =>
                                       copyToClipboard(
@@ -524,7 +524,7 @@ export default function CustomerAccountsPage() {
             <div>
               <label className="text-sm font-medium mb-1 block">密码</label>
               <Input
-                type="password"
+                type="text"
                 value={formData.password}
                 onChange={(e) =>
                   setFormData({ ...formData, password: e.target.value })
