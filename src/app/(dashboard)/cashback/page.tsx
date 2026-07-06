@@ -37,7 +37,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
 import { CopyableCell } from "@/components/ui/copyable-cell";
-import { Plus, Search, Trash2, Edit, ChevronLeft, ChevronRight, Upload, X, Image as ImageIcon, Download, FileSpreadsheet, Clipboard } from "lucide-react";
+import { Plus, Search, Trash2, Edit, ChevronLeft, ChevronRight, Upload, X, Image as ImageIcon, Download, FileSpreadsheet, Clipboard, CalendarDays } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { format } from "date-fns";
 
@@ -84,6 +84,9 @@ export default function CashbackPage() {
   const [importResult, setImportResult] = useState<{ success: number; error: number; message: string; errors?: { row: number; order_no: string; reason: string }[] } | null>(null);
   const [screenshotDragging, setScreenshotDragging] = useState(false);
   const screenshotFileRef = useRef<HTMLInputElement>(null);
+  const [batchDateDialogOpen, setBatchDateDialogOpen] = useState(false);
+  const [batchDate, setBatchDate] = useState("");
+  const [batchDateSaving, setBatchDateSaving] = useState(false);
 
   // Form state
   const [formData, setFormData] = useState({
@@ -430,6 +433,33 @@ export default function CashbackPage() {
     }
   };
 
+  const handleBatchUpdateDate = async () => {
+    if (!batchDate) {
+      alert("请选择返现日期");
+      return;
+    }
+    setBatchDateSaving(true);
+    try {
+      const res = await fetch("/api/cashback/batch-update-date", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ids: selectedIds, cashback_date: batchDate }),
+      });
+      if (!res.ok) throw new Error("批量设置失败");
+      const result = await res.json();
+      alert(result.message || `已成功更新 ${selectedIds.length} 条记录的返现日期`);
+      setBatchDateDialogOpen(false);
+      setBatchDate("");
+      setSelectedIds([]);
+      fetchData();
+    } catch (error) {
+      console.error("Batch update date failed:", error);
+      alert("批量设置返现日期失败");
+    } finally {
+      setBatchDateSaving(false);
+    }
+  };
+
   const handleSelectAll = (checked: boolean) => {
     if (checked) {
       setSelectedIds(data.map((item) => item.id));
@@ -529,6 +559,10 @@ export default function CashbackPage() {
               <Button variant="destructive" onClick={handleBatchDelete}>
                 <Trash2 className="w-4 h-4 mr-2" />
                 批量删除 ({selectedIds.length})
+              </Button>
+              <Button variant="secondary" onClick={() => { setBatchDate(""); setBatchDateDialogOpen(true); }}>
+                <CalendarDays className="w-4 h-4 mr-2" />
+                批量设置返现日期 ({selectedIds.length})
               </Button>
               <Button variant="outline" onClick={handleExportSelected} disabled={loading}>
                 <FileSpreadsheet className="w-4 h-4 mr-2" />
@@ -1024,6 +1058,33 @@ export default function CashbackPage() {
             </Button>
             <Button onClick={handleImport} disabled={!importFile || importing}>
               {importing ? "导入中..." : "开始导入"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Batch Update Date Dialog */}
+      <Dialog open={batchDateDialogOpen} onOpenChange={setBatchDateDialogOpen}>
+        <DialogContent className="max-w-sm">
+          <DialogHeader>
+            <DialogTitle>批量设置返现日期</DialogTitle>
+          </DialogHeader>
+          <div className="py-4">
+            <p className="text-sm text-muted-foreground mb-3">
+              已选中 {selectedIds.length} 条记录，设置统一的返现日期
+            </p>
+            <Input
+              type="date"
+              value={batchDate}
+              onChange={(e) => setBatchDate(e.target.value)}
+            />
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setBatchDateDialogOpen(false)}>
+              取消
+            </Button>
+            <Button onClick={handleBatchUpdateDate} disabled={batchDateSaving || !batchDate}>
+              {batchDateSaving ? "设置中..." : "确认设置"}
             </Button>
           </DialogFooter>
         </DialogContent>

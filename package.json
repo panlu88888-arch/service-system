@@ -11,7 +11,8 @@
     "lint:client": "pnpm lint",
     "lint:server": "pnpm lint",
     "start": "bash ./scripts/start.sh",
-    "ts-check": "tsc -p tsconfig.json"
+    "ts-check": "tsc -p tsconfig.json",
+    "validate": "pnpm run --parallel '/^(ts-check|lint:build)$/'"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.958.0",
