@@ -14,6 +14,9 @@ export const ERP_CODE_MAP: Record<string, string> = {
   "蓝牙踏板": "71.0000.01",
   "白色鼓棒": "41.0000.01",
   "黑色鼓棒": "41.0000.02",
+  // 组合型号
+  "黑色双键盘+黑色音箱": "31.0000.20+61.0000.06",
+  "白色双键盘+白色音箱": "31.0000.19+61.0000.07",
 };
 
 interface ModelCellProps {
@@ -26,7 +29,26 @@ export function ModelCell({ value, className = "" }: ModelCellProps) {
   const [showTooltip, setShowTooltip] = useState(false);
   const timeoutRef = useRef<NodeJS.Timeout | null>(null);
 
-  const erpCode = ERP_CODE_MAP[value];
+  // 获取ERP编码，支持组合型号（用+连接）
+  const getErpCode = (modelValue: string): string | null => {
+    // 先尝试直接匹配
+    if (ERP_CODE_MAP[modelValue]) {
+      return ERP_CODE_MAP[modelValue];
+    }
+    
+    // 如果是组合型号（包含+），分别查找每个部分
+    if (modelValue.includes("+")) {
+      const parts = modelValue.split("+");
+      const codes = parts.map(part => ERP_CODE_MAP[part.trim()]).filter(Boolean);
+      if (codes.length === parts.length) {
+        return codes.join("+");
+      }
+    }
+    
+    return null;
+  };
+
+  const erpCode = getErpCode(value);
 
   const handleCopy = async (e: React.MouseEvent) => {
     e.stopPropagation();
