@@ -65,17 +65,18 @@ export function ModelCell({ value, className = "" }: ModelCellProps) {
 
   const handleMouseEnter = () => {
     if (erpCodes.length > 0) {
-      timeoutRef.current = setTimeout(() => {
-        setShowTooltip(true);
-      }, 300);
+      if (timeoutRef.current) {
+        clearTimeout(timeoutRef.current);
+      }
+      setShowTooltip(true);
     }
   };
 
   const handleMouseLeave = () => {
-    if (timeoutRef.current) {
-      clearTimeout(timeoutRef.current);
-    }
-    setShowTooltip(false);
+    // 延迟关闭，给鼠标移动到tooltip的时间
+    timeoutRef.current = setTimeout(() => {
+      setShowTooltip(false);
+    }, 200);
   };
 
   return (
@@ -100,6 +101,8 @@ export function ModelCell({ value, className = "" }: ModelCellProps) {
         <div 
           className="absolute z-[9999] left-0 bottom-full mb-1 bg-gray-800 text-white text-xs rounded px-3 py-2 shadow-lg whitespace-nowrap"
           style={{ paddingBottom: '8px' }}
+          onMouseEnter={handleMouseEnter}
+          onMouseLeave={handleMouseLeave}
         >
           <div className="flex flex-col gap-1">
             {erpCodes.map((code, index) => (
