@@ -98,7 +98,8 @@ export function ModelCell({ value, className = "" }: ModelCellProps) {
       {/* 悬停提示 - 分别显示每个ERP编码 */}
       {showTooltip && erpCodes.length > 0 && (
         <div 
-          className="absolute z-[9999] left-full top-0 ml-2 bg-gray-800 text-white text-xs rounded px-3 py-2 shadow-lg whitespace-nowrap"
+          className="absolute z-[9999] left-0 bottom-full mb-1 bg-gray-800 text-white text-xs rounded px-3 py-2 shadow-lg whitespace-nowrap"
+          style={{ paddingBottom: '8px' }}
         >
           <div className="flex flex-col gap-1">
             {erpCodes.map((code, index) => (
@@ -114,6 +115,8 @@ export function ModelCell({ value, className = "" }: ModelCellProps) {
               </div>
             ))}
           </div>
+          {/* 透明连接区域，防止鼠标移动时tooltip消失 */}
+          <div className="absolute left-0 right-0 -bottom-2 h-2" />
         </div>
       )}
     </div>
