@@ -221,6 +221,15 @@ export default function ErpCodesPage() {
         </div>
       </div>
 
+      {/* 隐藏的文件输入框 */}
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept=".xlsx,.xls,.csv"
+        className="hidden"
+        onChange={handleImport}
+      />
+
       <div className="border rounded-lg">
         <Table>
           <TableHeader>
