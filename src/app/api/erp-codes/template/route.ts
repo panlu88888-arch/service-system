@@ -1,0 +1,50 @@
+import { NextRequest, NextResponse } from "next/server";
+import ExcelJS from "exceljs";
+
+export async function GET(request: NextRequest) {
+  try {
+    // 创建Excel工作簿
+    const workbook = new ExcelJS.Workbook();
+    const worksheet = workbook.addWorksheet("ERP编码模板");
+
+    // 设置表头
+    worksheet.columns = [
+      { header: "ERP编码", key: "erp_code", width: 20 },
+      { header: "名称", key: "name", width: 30 },
+      { header: "简称", key: "short_name", width: 20 },
+    ];
+
+    // 设置表头样式
+    worksheet.getRow(1).font = { bold: true };
+    worksheet.getRow(1).fill = {
+      type: "pattern",
+      pattern: "solid",
+      fgColor: { argb: "FFE0E0E0" },
+    };
+
+    // 添加示例数据
+    worksheet.addRow({
+      erp_code: "31.0000.20",
+      name: "黑色双键盘",
+      short_name: "黑色双键盘",
+    });
+    worksheet.addRow({
+      erp_code: "61.0000.06",
+      name: "二代音箱黑色",
+      short_name: "黑色音箱",
+    });
+
+    // 生成Excel文件
+    const buffer = await workbook.xlsx.writeBuffer();
+
+    // 返回文件
+    const headers = new Headers();
+    headers.set("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+    headers.set("Content-Disposition", "attachment; filename*=UTF-8''ERP%E7%BC%96%E7%A0%81%E5%AF%BC%E5%85%A5%E6%A8%A1%E6%9D%BF.xlsx");
+
+    return new NextResponse(buffer, { headers });
+  } catch (error: any) {
+    console.error("Template error:", error);
+    return NextResponse.json({ error: "下载模板失败: " + error.message }, { status: 500 });
+  }
+}

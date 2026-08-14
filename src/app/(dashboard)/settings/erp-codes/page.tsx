@@ -19,7 +19,8 @@ import {
   DialogFooter,
 } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
-import { Pencil, Trash2, Plus, Copy, Check } from "lucide-react";
+import { Pencil, Trash2, Plus, Copy, Check, Upload, Download } from "lucide-react";
+import { useRef } from "react";
 
 interface ErpCode {
   id: string;
@@ -39,6 +40,8 @@ export default function ErpCodesPage() {
     short_name: "",
   });
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [importing, setImporting] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     fetchErpCodes();
@@ -121,6 +124,76 @@ export default function ErpCodesPage() {
       setTimeout(() => setCopiedId(null), 1500);
     } catch (error) {
       console.error("复制失败:", error);
+    }
+  };
+
+  const handleExport = async () => {
+    try {
+      const res = await fetch("/api/erp-codes/export");
+      if (!res.ok) throw new Error("导出失败");
+      
+      const blob = await res.blob();
+      const url = window.URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "ERP编码.xlsx";
+      link.click();
+      window.URL.revokeObjectURL(url);
+    } catch (error) {
+      console.error("导出失败:", error);
+      alert("导出失败，请重试");
+    }
+  };
+
+  const handleImportClick = () => {
+    fileInputRef.current?.click();
+  };
+
+  const handleImport = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    try {
+      setImporting(true);
+      const formData = new FormData();
+      formData.append("file", file);
+
+      const res = await fetch("/api/erp-codes/import", {
+        method: "POST",
+        body: formData,
+      });
+
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "导入失败");
+
+      alert(`导入成功！共导入 ${data.count} 条记录`);
+      fetchErpCodes();
+    } catch (error: any) {
+      console.error("导入失败:", error);
+      alert("导入失败: " + error.message);
+    } finally {
+      setImporting(false);
+      if (fileInputRef.current) {
+        fileInputRef.current.value = "";
+      }
+    }
+  };
+
+  const handleDownloadTemplate = async () => {
+    try {
+      const res = await fetch("/api/erp-codes/template");
+      if (!res.ok) throw new Error("下载模板失败");
+      
+      const blob = await res.blob();
+      const url = window.URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "ERP编码导入模板.xlsx";
+      link.click();
+      window.URL.revokeObjectURL(url);
+    } catch (error) {
+      console.error("下载模板失败:", error);
+      alert("下载模板失败，请重试");
     }
   };
 
