@@ -1,15 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
-import { createClient } from "@supabase/supabase-js";
+import { supabase } from "@/storage/database/supabase-client";
 import ExcelJS from "exceljs";
-
-const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || "";
-const supabaseKey = process.env.SUPABASE_SERVICE_KEY || "";
-const supabase = createClient(supabaseUrl, supabaseKey);
 
 export async function GET(request: NextRequest) {
   try {
-    const supabase = createClient(supabaseUrl, supabaseKey);
-
+    if (!supabase) {
+      return NextResponse.json({ error: "数据库未配置" }, { status: 500 });
+    }
     const { data, error } = await supabase
       .from("erp_codes")
       .select("*")

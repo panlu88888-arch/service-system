@@ -1,15 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
-import { createClient } from "@supabase/supabase-js";
-
-const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || "";
-const supabaseKey = process.env.SUPABASE_SERVICE_KEY || "";
-const supabase = createClient(supabaseUrl, supabaseKey);
+import { supabase } from "@/storage/database/supabase-client";
 
 export async function PUT(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
+    if (!supabase) {
+      return NextResponse.json({ error: "数据库未配置" }, { status: 500 });
+    }
     const { id } = await params;
     const body = await request.json();
     const { erp_code, name, short_name } = body;
@@ -39,6 +38,9 @@ export async function DELETE(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
+    if (!supabase) {
+      return NextResponse.json({ error: "数据库未配置" }, { status: 500 });
+    }
     const { id } = await params;
 
     const { error } = await supabase.from("erp_codes").delete().eq("id", id);

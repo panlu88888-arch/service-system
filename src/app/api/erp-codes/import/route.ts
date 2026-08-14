@@ -1,9 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { createClient } from "@supabase/supabase-js";
-
-const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || "";
-const supabaseKey = process.env.SUPABASE_SERVICE_KEY || "";
-const supabase = createClient(supabaseUrl, supabaseKey);
+import { supabase } from "@/storage/database/supabase-client";
 
 export async function POST(request: NextRequest) {
   try {
@@ -13,8 +9,6 @@ export async function POST(request: NextRequest) {
     if (!file) {
       return NextResponse.json({ error: "未上传文件" }, { status: 400 });
     }
-
-    const supabase = createClient(supabaseUrl, supabaseKey);
 
     // 读取文件内容
     const buffer = Buffer.from(await file.arrayBuffer());
@@ -68,6 +62,10 @@ export async function POST(request: NextRequest) {
 
     if (records.length === 0) {
       return NextResponse.json({ error: "未找到有效数据" }, { status: 400 });
+    }
+
+    if (!supabase) {
+      return NextResponse.json({ error: "数据库未配置" }, { status: 500 });
     }
 
     // 批量插入或更新

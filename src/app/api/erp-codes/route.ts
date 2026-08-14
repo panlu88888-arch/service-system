@@ -1,12 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
-import { createClient } from "@supabase/supabase-js";
-
-const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || "";
-const supabaseKey = process.env.SUPABASE_SERVICE_KEY || "";
-const supabase = createClient(supabaseUrl, supabaseKey);
+import { supabase } from "@/storage/database/supabase-client";
 
 export async function GET() {
   try {
+    if (!supabase) {
+      return NextResponse.json({ data: [] });
+    }
     const { data, error } = await supabase
       .from("erp_codes")
       .select("*")
@@ -27,6 +26,9 @@ export async function GET() {
 
 export async function POST(request: NextRequest) {
   try {
+    if (!supabase) {
+      return NextResponse.json({ error: "数据库未配置" }, { status: 500 });
+    }
     const body = await request.json();
     const { erp_code, name, short_name } = body;
 
