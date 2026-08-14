@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { Inspector } from 'react-dev-inspector';
 import { ConfigProvider } from '@/contexts/config-context';
+import { ErpCodeProvider } from '@/contexts/erp-code-context';
 import './globals.css';
 
 export const metadata: Metadata = {
@@ -68,7 +69,9 @@ export default function RootLayout({
       <body className={`antialiased`}>
         {isDev && <Inspector />}
         <ConfigProvider>
-          {children}
+          <ErpCodeProvider>
+            {children}
+          </ErpCodeProvider>
         </ConfigProvider>
       </body>
     </html>

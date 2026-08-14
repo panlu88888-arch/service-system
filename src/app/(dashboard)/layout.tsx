@@ -177,6 +177,7 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
         { href: "/settings/backup", label: "备份设置", icon: "💾" },
         { href: "/settings/reasons", label: "售后原因", icon: "📋" },
         { href: "/settings/models", label: "产品型号", icon: "📱" },
+        { href: "/settings/erp-codes", label: "ERP编码", icon: "🔢" },
         { href: "/settings/users", label: "账号", icon: "👤" },
         { href: "/roles", label: "角色", icon: "👥" },
       ]
