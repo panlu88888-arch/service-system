@@ -201,10 +201,24 @@ export default function ErpCodesPage() {
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <h1 className="text-2xl font-bold">ERP编码数据库</h1>
-        <Button onClick={handleAdd}>
-          <Plus className="w-4 h-4 mr-2" />
-          新增
-        </Button>
+        <div className="flex gap-2">
+          <Button variant="outline" onClick={handleDownloadTemplate}>
+            <Download className="w-4 h-4 mr-2" />
+            下载模板
+          </Button>
+          <Button variant="outline" onClick={handleImportClick}>
+            <Upload className="w-4 h-4 mr-2" />
+            导入
+          </Button>
+          <Button variant="outline" onClick={handleExport}>
+            <Download className="w-4 h-4 mr-2" />
+            导出
+          </Button>
+          <Button onClick={handleAdd}>
+            <Plus className="w-4 h-4 mr-2" />
+            新增
+          </Button>
+        </div>
       </div>
 
       <div className="border rounded-lg">
