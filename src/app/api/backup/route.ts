@@ -23,7 +23,8 @@ export async function GET(request: NextRequest) {
     // 1. 导出销售订单管理
     const { data: salesStats } = await supabase
       .from("sales_stats")
-      .select("*")
+      .select("*", { count: "exact" })
+      .range(0, 10000)
       .order("date", { ascending: false });
 
     if (salesStats && salesStats.length > 0) {
@@ -58,7 +59,8 @@ export async function GET(request: NextRequest) {
     // 2. 导出售后订单
     const { data: afterSales } = await supabase
       .from("after_sales_orders")
-      .select("*")
+      .select("*", { count: "exact" })
+      .range(0, 10000)
       .order("created_at", { ascending: false });
 
     if (afterSales && afterSales.length > 0) {
@@ -109,7 +111,8 @@ export async function GET(request: NextRequest) {
     // 3. 导出退货订单
     const { data: returnOrders } = await supabase
       .from("return_orders")
-      .select("*")
+      .select("*", { count: "exact" })
+      .range(0, 10000)
       .order("created_at", { ascending: false });
 
     if (returnOrders && returnOrders.length > 0) {
@@ -162,7 +165,8 @@ export async function GET(request: NextRequest) {
     // 4. 导出补发订单
     const { data: replaceOrders } = await supabase
       .from("replace_orders")
-      .select("*")
+      .select("*", { count: "exact" })
+      .range(0, 10000)
       .order("created_at", { ascending: false });
 
     if (replaceOrders && replaceOrders.length > 0) {
@@ -208,6 +212,7 @@ export async function GET(request: NextRequest) {
     const { data: cashbackOrders } = await supabase
       .from("cashback_orders")
       .select("*")
+      .range(0, 10000)
       .order("created_at", { ascending: false });
 
     if (cashbackOrders && cashbackOrders.length > 0) {
@@ -249,6 +254,7 @@ export async function GET(request: NextRequest) {
     const { data: invoiceOrders } = await supabase
       .from("invoice_orders")
       .select("*")
+      .range(0, 10000)
       .order("date", { ascending: false });
 
     if (invoiceOrders && invoiceOrders.length > 0) {
