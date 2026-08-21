@@ -4,5 +4,9 @@ export async function register() {
     // 动态导入cron模块
     const { initCronJobs } = await import('./lib/cron');
     initCronJobs();
+
+    // 动态导入备份调度器
+    const { initBackupScheduler } = await import('./lib/backup-scheduler');
+    initBackupScheduler();
   }
 }
