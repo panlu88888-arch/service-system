@@ -3,7 +3,7 @@ import { supabase } from "@/storage/database/supabase-client";
 import ExcelJS from "exceljs";
 
 // 分页获取所有数据
-async function fetchAllRecords(tableName: string, orderBy: string = "created_at") {
+async function fetchAllRecords(tableName: string) {
   if (!supabase) return [];
   
   let allRecords: any[] = [];
@@ -14,8 +14,7 @@ async function fetchAllRecords(tableName: string, orderBy: string = "created_at"
     const { data, error } = await supabase
       .from(tableName)
       .select("*")
-      .range(page * pageSize, (page + 1) * pageSize - 1)
-      .order(orderBy, { ascending: false });
+      .range(page * pageSize, (page + 1) * pageSize - 1);
     
     if (error || !data || data.length === 0) break;
     allRecords.push(...data);
@@ -38,7 +37,7 @@ export async function GET() {
     const workbook = new ExcelJS.Workbook();
 
     // 1. 导出销售订单管理
-    const salesStats = await fetchAllRecords("sales_stats", "date");
+    const salesStats = await fetchAllRecords("sales_stats");
 
     if (salesStats && salesStats.length > 0) {
       const sheet = workbook.addWorksheet("销售订单");
@@ -71,7 +70,7 @@ export async function GET() {
     }
 
     // 2. 导出售后订单
-    const afterSales = await fetchAllRecords("after_sales_orders", "date");
+    const afterSales = await fetchAllRecords("after_sales_orders");
 
     if (afterSales && afterSales.length > 0) {
       const sheet = workbook.addWorksheet("售后订单");
@@ -118,7 +117,7 @@ export async function GET() {
     }
 
     // 3. 导出退货订单
-    const returnOrders = await fetchAllRecords("return_orders", "date");
+    const returnOrders = await fetchAllRecords("return_orders");
 
     if (returnOrders && returnOrders.length > 0) {
       const sheet = workbook.addWorksheet("退货订单");
@@ -167,7 +166,7 @@ export async function GET() {
     }
 
     // 4. 导出补发订单
-    const replaceOrders = await fetchAllRecords("replace_orders", "date");
+    const replaceOrders = await fetchAllRecords("replace_orders");
 
     if (replaceOrders && replaceOrders.length > 0) {
       const sheet = workbook.addWorksheet("补发订单");
@@ -210,7 +209,7 @@ export async function GET() {
     }
 
     // 5. 导出返现订单
-    const cashbackOrders = await fetchAllRecords("cashback_orders", "cashback_date");
+    const cashbackOrders = await fetchAllRecords("cashback_orders");
 
     if (cashbackOrders && cashbackOrders.length > 0) {
       const sheet = workbook.addWorksheet("返现订单");
@@ -247,7 +246,7 @@ export async function GET() {
     }
 
     // 6. 导出发票订单
-    const invoiceOrders = await fetchAllRecords("invoice_orders", "invoice_date");
+    const invoiceOrders = await fetchAllRecords("invoice_orders");
 
     if (invoiceOrders && invoiceOrders.length > 0) {
       const sheet = workbook.addWorksheet("发票订单");
