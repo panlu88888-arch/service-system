@@ -24,7 +24,7 @@ export async function GET(request: NextRequest) {
     const { data: salesStats } = await supabase
       .from("sales_stats")
       .select("*", { count: "exact" })
-      .range(0, 100000)
+      .limit(100000)
       .order("date", { ascending: false });
 
     if (salesStats && salesStats.length > 0) {
@@ -60,7 +60,7 @@ export async function GET(request: NextRequest) {
     const { data: afterSales } = await supabase
       .from("after_sales_orders")
       .select("*", { count: "exact" })
-      .range(0, 100000)
+      .limit(100000)
       .order("created_at", { ascending: false });
 
     if (afterSales && afterSales.length > 0) {
@@ -112,7 +112,7 @@ export async function GET(request: NextRequest) {
     const { data: returnOrders } = await supabase
       .from("return_orders")
       .select("*", { count: "exact" })
-      .range(0, 100000)
+      .limit(100000)
       .order("created_at", { ascending: false });
 
     if (returnOrders && returnOrders.length > 0) {
@@ -166,7 +166,7 @@ export async function GET(request: NextRequest) {
     const { data: replaceOrders } = await supabase
       .from("replace_orders")
       .select("*", { count: "exact" })
-      .range(0, 100000)
+      .limit(100000)
       .order("created_at", { ascending: false });
 
     if (replaceOrders && replaceOrders.length > 0) {
@@ -212,7 +212,7 @@ export async function GET(request: NextRequest) {
     const { data: cashbackOrders } = await supabase
       .from("cashback_orders")
       .select("*")
-      .range(0, 100000)
+      .limit(100000)
       .order("created_at", { ascending: false });
 
     if (cashbackOrders && cashbackOrders.length > 0) {
@@ -254,7 +254,7 @@ export async function GET(request: NextRequest) {
     const { data: invoiceOrders } = await supabase
       .from("invoice_orders")
       .select("*")
-      .range(0, 100000)
+      .limit(100000)
       .order("date", { ascending: false });
 
     if (invoiceOrders && invoiceOrders.length > 0) {
