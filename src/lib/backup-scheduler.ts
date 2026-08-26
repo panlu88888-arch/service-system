@@ -434,18 +434,28 @@ async function executeBackupTask(): Promise<void> {
   }
 }
 
-// 计算下次运行时间
+// 计算下次运行时间（基于北京时间 UTC+8）
 export function getNextRunTime(backupTime: string): Date {
   const [hours, minutes] = backupTime.split(":").map(Number);
   const now = new Date();
-  const next = new Date(now);
-  next.setHours(hours, minutes, 0, 0);
-
-  if (next <= now) {
-    next.setDate(next.getDate() + 1);
+  
+  // 获取当前北京时间
+  const utcNow = now.getTime() + now.getTimezoneOffset() * 60000;
+  const beijingOffset = 8 * 60 * 60000; // UTC+8
+  const beijingNow = new Date(utcNow + beijingOffset);
+  
+  // 设置北京时间的备份时间
+  const next = new Date(beijingNow);
+  next.setUTCHours(hours, minutes, 0, 0);
+  
+  // 转换回本地时间进行比较
+  const nextLocal = new Date(next.getTime() - beijingOffset);
+  
+  if (nextLocal <= now) {
+    next.setUTCDate(next.getUTCDate() + 1);
   }
-
-  return next;
+  
+  return nextLocal;
 }
 
 // 启动定时备份
@@ -464,14 +474,16 @@ export function startScheduledBackup(config: BackupConfig): void {
   };
 
   if (config.enabled) {
-    const [hours, minutes] = config.backupTime.split(":");
-    const cronExpression = `${minutes} ${hours} * * *`;
+    // 将北京时间转换为 UTC 时间用于 cron 表达式
+    const [hours, minutes] = config.backupTime.split(":").map(Number);
+    const utcHours = (hours - 8 + 24) % 24; // 北京时间转 UTC
+    const cronExpression = `${minutes} ${utcHours} * * *`;
 
     scheduledTask = cron.schedule(cronExpression, () => {
       executeBackupTask();
     });
 
-    console.log(`[Backup Scheduler] 定时备份已启动，每天 ${config.backupTime} 执行`);
+    console.log(`[Backup Scheduler] 定时备份已启动，每天北京时间 ${config.backupTime}（UTC ${String(utcHours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}）执行`);
   }
 }
 
