@@ -158,28 +158,40 @@ export default function BackupSettingsPage() {
     setBackupLoading(true);
     try {
       const res = await fetch("/api/backup", { method: "GET" });
-      const data = await res.json();
       
-      if (data.downloadUrl) {
-        const link = document.createElement("a");
-        link.href = data.downloadUrl;
-        link.download = `backup_${new Date().toISOString().slice(0, 10)}.xlsx`;
-        document.body.appendChild(link);
-        link.click();
-        document.body.removeChild(link);
-        
-        const totalRecords = (data.stats?.salesStats || 0) + 
-          (data.stats?.afterSales || 0) + 
-          (data.stats?.returnOrders || 0) + 
-          (data.stats?.replaceOrders || 0) + 
-          (data.stats?.cashbackOrders || 0) + 
-          (data.stats?.invoiceOrders || 0);
-        
-        setMessage({ type: "success", text: `备份成功！共 ${totalRecords} 条记录已导出。` });
-        fetchBackupHistory();
-      } else {
-        setMessage({ type: "error", text: "备份失败，请重试" });
+      if (!res.ok) {
+        throw new Error("备份失败");
       }
+      
+      // 从响应头获取统计信息
+      const statsHeader = res.headers.get("X-Backup-Stats");
+      let stats: Record<string, number> = {};
+      if (statsHeader) {
+        try {
+          stats = JSON.parse(statsHeader);
+        } catch { /* ignore */ }
+      }
+      
+      // 下载文件
+      const blob = await res.blob();
+      const url = window.URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `系统备份_${new Date().toISOString().slice(0, 10)}.xlsx`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      window.URL.revokeObjectURL(url);
+      
+      const totalRecords = (stats.salesStats || 0) + 
+        (stats.afterSales || 0) + 
+        (stats.returnOrders || 0) + 
+        (stats.replaceOrders || 0) + 
+        (stats.cashbackOrders || 0) + 
+        (stats.invoiceOrders || 0);
+      
+      setMessage({ type: "success", text: `备份成功！共 ${totalRecords} 条记录已导出。` });
+      fetchBackupHistory();
     } catch (error) {
       console.error("Backup error:", error);
       setMessage({ type: "error", text: "备份失败，请重试" });
