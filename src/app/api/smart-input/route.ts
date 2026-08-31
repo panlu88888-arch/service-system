@@ -127,7 +127,7 @@ export async function POST(request: NextRequest) {
         ...messages,
       ],
       {
-        model: "doubao-seed-1-8-251228",
+        model: "doubao-seed-2-0-lite-260215",
         temperature: 0.3,
       }
     );

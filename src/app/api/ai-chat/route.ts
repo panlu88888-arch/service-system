@@ -583,7 +583,7 @@ export async function POST(req: NextRequest) {
     
     // 第一次调用LLM，获取函数调用
     const firstResponse = await client.invoke(conversationHistory, {
-      model: "doubao-seed-1-8-251228",
+      model: "doubao-seed-2-0-lite-260215",
       temperature: 0.7
     });
     
@@ -617,7 +617,7 @@ export async function POST(req: NextRequest) {
         async start(controller) {
           try {
             const finalStream = client.stream(conversationHistory, {
-              model: "doubao-seed-1-8-251228",
+              model: "doubao-seed-2-0-lite-260215",
               temperature: 0.7
             });
             
@@ -648,7 +648,7 @@ export async function POST(req: NextRequest) {
         async start(controller) {
           try {
             const streamResponse = client.stream(conversationHistory, {
-              model: "doubao-seed-1-8-251228",
+              model: "doubao-seed-2-0-lite-260215",
               temperature: 0.7
             });
             
