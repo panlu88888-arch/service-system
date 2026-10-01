@@ -1070,7 +1070,16 @@ export default function ReturnPage() {
           setAddDialogOpen(open);
           if (!open) setImportData(null); // 关闭时清除导入数据
         }}
-        onSuccess={() => { fetchOrders(); setAddDialogOpen(false); setImportData(null); }}
+        onSuccess={() => {
+          fetchOrders();
+          setAddDialogOpen(false);
+          setImportData(null);
+          // 如果是从售后订单导入的，清除时间筛选以显示导入的订单
+          if (importData?.date) {
+            setFilters((prev) => ({ ...prev, startDate: "", endDate: "" }));
+            setTimeRange("");
+          }
+        }}
         initialData={importData || undefined}
       />
       <ReturnOrderDialog
