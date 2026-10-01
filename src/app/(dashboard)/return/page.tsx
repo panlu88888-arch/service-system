@@ -1075,13 +1075,14 @@ export default function ReturnPage() {
         }}
         onSuccess={() => {
           fetchOrders();
-          setAddDialogOpen(false);
-          setImportData(null);
           // 如果是从售后订单导入的，清除时间筛选以显示导入的订单
+          // 注意：必须在 setImportData(null) 之前检查 importData
           if (importData?.date) {
             setFilters((prev) => ({ ...prev, startDate: "", endDate: "" }));
             setTimeRange("");
           }
+          setAddDialogOpen(false);
+          setImportData(null);
         }}
         initialData={importData || undefined}
       />
