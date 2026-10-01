@@ -45,16 +45,30 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ success: false, error: "Database not initialized" }, { status: 500 });
   }
 
-  const { data: orders, error } = await supabase
-    .from("return_orders")
-    .select("*");
+  // 使用分页查询获取所有数据（Supabase 默认最多返回 1000 条）
+  const PAGE_SIZE = 1000;
+  let allOrders: ReturnOrder[] = [];
+  let from = 0;
 
-  if (error) {
-    console.error("Query error:", error);
-    return NextResponse.json({ success: false, error: "查询失败" }, { status: 500 });
+  while (true) {
+    const { data, error } = await supabase
+      .from("return_orders")
+      .select("*")
+      .range(from, from + PAGE_SIZE - 1);
+
+    if (error) {
+      console.error("Query error:", error);
+      return NextResponse.json({ success: false, error: "查询失败" }, { status: 500 });
+    }
+
+    if (!data || data.length === 0) break;
+    allOrders = allOrders.concat(data as ReturnOrder[]);
+
+    if (data.length < PAGE_SIZE) break;
+    from += PAGE_SIZE;
   }
 
-  let orderList: ReturnOrder[] = (orders || []) as ReturnOrder[];
+  let orderList: ReturnOrder[] = allOrders;
 
   // 排序逻辑：
   // 1. 按到仓日期排序（有日期的排前面，日期降序）
