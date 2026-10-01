@@ -44,8 +44,13 @@ export async function PUT(
     // Field name mappings for return_orders table
     if (key === "refund_date") {
       updates["date"] = value;
+      updates["refund_date"] = value;
+    } else if (key === "date") {
+      updates["date"] = value;
+      updates["refund_date"] = value;
     } else if (key === "remark") {
       updates["special_note"] = value;
+      updates["remark"] = value;
     } else {
       const snakeKey = key.replace(/([A-Z])/g, "_$1").toLowerCase();
       updates[snakeKey] = value;

@@ -5,6 +5,7 @@ import { v4 as uuidv4 } from "uuid";
 interface ReturnOrder {
   id: string;
   date: string | null;
+  refund_date: string | null;
   platform: string | null;
   order_no: string | null;
   customer_name: string | null;
@@ -97,12 +98,22 @@ export async function GET(request: NextRequest) {
     orderList = orderList.filter((o) => o.refund_status === refundStatus);
   }
 
-  if (startDate) {
-    orderList = orderList.filter((o) => o.arrival_date && o.arrival_date >= startDate);
-  }
-
-  if (endDate) {
-    orderList = orderList.filter((o) => o.arrival_date && o.arrival_date <= endDate);
+  // 日期区间筛选：到仓日期或退款日期任一在范围内即可
+  if (startDate || endDate) {
+    orderList = orderList.filter((o) => {
+      // 检查到仓日期是否在范围内
+      const arrivalInRange = o.arrival_date && (
+        (!startDate || o.arrival_date >= startDate) &&
+        (!endDate || o.arrival_date <= endDate)
+      );
+      // 检查退款日期是否在范围内
+      const dateVal = o.date || o.refund_date;
+      const refundInRange = dateVal && (
+        (!startDate || dateVal >= startDate) &&
+        (!endDate || dateVal <= endDate)
+      );
+      return arrivalInRange || refundInRange;
+    });
   }
 
   return NextResponse.json({
@@ -123,6 +134,7 @@ export async function POST(request: NextRequest) {
   const newOrder: Record<string, unknown> = {
     id: uuidv4(),
     date: body.refund_date || body.date || null,
+    refund_date: body.refund_date || body.date || null,
     platform: body.platform || null,
     order_no: body.order_no || null,
     customer_name: body.customer_name || null,
@@ -139,6 +151,8 @@ export async function POST(request: NextRequest) {
     defective: body.defective || null,
     sn_code: body.sn_code || null,
     arrival_date: body.arrival_date || null,
+    after_sales_reason: body.after_sales_reason || null,
+    remark: body.remark || null,
     recorder: body.recorder || null,
     customer_service_note: body.customer_service_note || body.customerServiceNote || null,
     user_id: body.user_id || null,

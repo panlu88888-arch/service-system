@@ -269,8 +269,11 @@ export default function ReturnPage() {
 
     // 设置导入数据并打开新增对话框
     // 退款金额默认原订单价格，售后类型和售后原因默认原订单数据（可手动修改）
+    const importDate = afterSalesOrder.date || "";
     const importDataObj: Record<string, string> = {
-      date: afterSalesOrder.date || "",
+      date: importDate,
+      refundDate: importDate,
+      arrivalDate: importDate,
       platform: matchPlatform(afterSalesOrder.platform),
       orderNo: afterSalesOrder.order_no || "",
       customerName: afterSalesOrder.customer_name || "",
@@ -1236,8 +1239,9 @@ function ReturnOrderDialog({ open, onOpenChange, order, onSuccess, initialData }
       setDuplicateOrderNo(false);
     } else if (initialData) {
       // 从售后订单导入模式
+      const importDate = initialData.refundDate || initialData.date || new Date().toISOString().split("T")[0];
       setFormData({
-        date: initialData.date || new Date().toISOString().split("T")[0],
+        date: importDate,
         platform: initialData.platform || "",
         orderNo: initialData.orderNo || "",
         customerName: initialData.customerName || "",
@@ -1252,8 +1256,8 @@ function ReturnOrderDialog({ open, onOpenChange, order, onSuccess, initialData }
         specialNote: initialData.specialNote || "",
         model: initialData.model || "",
         recorder: initialData.recorder || "",
-        refundDate: new Date().toISOString().split("T")[0],
-        arrivalDate: new Date().toISOString().split("T")[0],
+        refundDate: initialData.refundDate || importDate,
+        arrivalDate: initialData.arrivalDate || importDate,
         snCode: "",
         afterSalesType: initialData.afterSalesType || "",
         defective: initialData.defective || "",
