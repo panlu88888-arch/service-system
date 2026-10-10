@@ -37,24 +37,46 @@ export async function queryTable<T = Record<string, unknown>>(
   }
 
   try {
-    let query = supabase.from(tableName).select("*");
+    // 使用分页查询获取所有数据，避免 Supabase 1000 条上限
+    const allRecords: T[] = [];
+    let from = 0;
+    const pageSize = 1000;
 
-    if (filters) {
-      for (const [key, value] of Object.entries(filters)) {
-        if (value !== undefined && value !== null) {
-          query = query.eq(key, value);
+    while (true) {
+      let query = supabase
+        .from(tableName)
+        .select("*", { count: "exact" })
+        .range(from, from + pageSize - 1);
+
+      if (filters) {
+        for (const [key, value] of Object.entries(filters)) {
+          if (value !== undefined && value !== null) {
+            query = query.eq(key, value);
+          }
         }
       }
+
+      const { data, error } = await query;
+
+      if (error) {
+        console.error(`Query ${tableName} error:`, error);
+        return [];
+      }
+
+      if (!data || data.length === 0) {
+        break;
+      }
+
+      allRecords.push(...(data as T[]));
+
+      if (data.length < pageSize) {
+        break;
+      }
+
+      from += pageSize;
     }
 
-    const { data, error } = await query;
-
-    if (error) {
-      console.error(`Query ${tableName} error:`, error);
-      return [];
-    }
-
-    return (data as T[]) || [];
+    return allRecords;
   } catch (error) {
     console.error(`Query ${tableName} error:`, error);
     return [];
