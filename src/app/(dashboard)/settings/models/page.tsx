@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { ArrowLeft, Plus, Trash2, Save, Package, ChevronDown, ChevronRight } from "lucide-react";
+import { ArrowLeft, Plus, Trash2, Save, Package, ChevronDown, ChevronRight, ArrowUp, ArrowDown } from "lucide-react";
 
 interface ModelItem {
   name: string;
@@ -143,6 +143,26 @@ export default function ModelsPage() {
     setModels(newItems);
   };
 
+  // 移动主分类（上移/下移）
+  const moveModel = (index: number, direction: "up" | "down") => {
+    const newItems = [...models];
+    const targetIndex = direction === "up" ? index - 1 : index + 1;
+    if (targetIndex < 0 || targetIndex >= newItems.length) return;
+    [newItems[index], newItems[targetIndex]] = [newItems[targetIndex], newItems[index]];
+    setModels(newItems);
+  };
+
+  // 移动子选项（上移/下移）
+  const moveChild = (parentIndex: number, childIndex: number, direction: "up" | "down") => {
+    const newItems = [...models];
+    const children = [...newItems[parentIndex].children];
+    const targetIndex = direction === "up" ? childIndex - 1 : childIndex + 1;
+    if (targetIndex < 0 || targetIndex >= children.length) return;
+    [children[childIndex], children[targetIndex]] = [children[targetIndex], children[childIndex]];
+    newItems[parentIndex].children = children;
+    setModels(newItems);
+  };
+
   if (loading) {
     return (
       <div className="h-full bg-gray-50 flex items-center justify-center">
@@ -197,6 +217,25 @@ export default function ModelsPage() {
                 <div key={modelIndex} className="border border-gray-200 rounded-lg p-4 bg-gray-50">
                   {/* 型号行（主分类） */}
                   <div className="flex items-center gap-2 mb-2">
+                    {/* 排序按钮 */}
+                    <div className="flex flex-col gap-0.5">
+                      <button
+                        onClick={() => moveModel(modelIndex, "up")}
+                        disabled={modelIndex === 0 || !isAdmin}
+                        className="p-1 hover:bg-gray-200 rounded transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
+                        title="上移"
+                      >
+                        <ArrowUp className="w-3.5 h-3.5 text-gray-500" />
+                      </button>
+                      <button
+                        onClick={() => moveModel(modelIndex, "down")}
+                        disabled={modelIndex === models.length - 1 || !isAdmin}
+                        className="p-1 hover:bg-gray-200 rounded transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
+                        title="下移"
+                      >
+                        <ArrowDown className="w-3.5 h-3.5 text-gray-500" />
+                      </button>
+                    </div>
                     <button
                       onClick={() => toggleExpand(modelIndex)}
                       className="p-1 hover:bg-gray-200 rounded transition-colors"
@@ -241,6 +280,25 @@ export default function ModelsPage() {
                       {model.children.map((child, childIndex) => (
                         <div key={childIndex} className="flex items-center gap-2">
                           <div className="w-2 h-2 rounded-full bg-blue-300"></div>
+                          {/* 子选项排序按钮 */}
+                          <div className="flex flex-col gap-0.5">
+                            <button
+                              onClick={() => moveChild(modelIndex, childIndex, "up")}
+                              disabled={childIndex === 0 || !isAdmin}
+                              className="p-0.5 hover:bg-gray-200 rounded transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
+                              title="上移"
+                            >
+                              <ArrowUp className="w-3 h-3 text-gray-500" />
+                            </button>
+                            <button
+                              onClick={() => moveChild(modelIndex, childIndex, "down")}
+                              disabled={childIndex === model.children.length - 1 || !isAdmin}
+                              className="p-0.5 hover:bg-gray-200 rounded transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
+                              title="下移"
+                            >
+                              <ArrowDown className="w-3 h-3 text-gray-500" />
+                            </button>
+                          </div>
                           <Input
                             value={child}
                             onChange={(e) => updateChild(modelIndex, childIndex, e.target.value)}
