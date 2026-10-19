@@ -4,7 +4,7 @@ import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { ArrowLeft, Plus, Trash2, Save, ChevronDownIcon, ListFilter } from 'lucide-react';
+import { ArrowLeft, Plus, Trash2, Save, ChevronDownIcon, ListFilter, Wand2 } from 'lucide-react';
 import { useConfig } from '@/contexts/config-context';
 import {
   Select,
@@ -65,6 +65,9 @@ export default function SalesStatsNewPage() {
   const [saving, setSaving] = useState(false);
   const [showModelPicker, setShowModelPicker] = useState(false);
   const [showWarehousePicker, setShowWarehousePicker] = useState(false);
+  const [showQuantityFill, setShowQuantityFill] = useState(false);
+  const [quantityFillValue, setQuantityFillValue] = useState<string>('1');
+  const [quantityFillScope, setQuantityFillScope] = useState<'empty' | 'all'>('empty');
   const [currentEditingId, setCurrentEditingId] = useState<string | null>(null);
   const [formData, setFormData] = useState<FormData>({
     date: new Date().toISOString().split('T')[0],
@@ -164,6 +167,29 @@ export default function SalesStatsNewPage() {
       ...prev,
       details: prev.details.filter((item) => item.id !== id),
     }));
+  };
+
+  // 批量填充数量
+  const applyQuantityFill = () => {
+    const value = parseFloat(quantityFillValue);
+    if (isNaN(value) || value < 0) {
+      alert('请输入有效的数量');
+      return;
+    }
+    setFormData((prev) => ({
+      ...prev,
+      details: prev.details.map((item) => {
+        // 仅填充空白行：数量为 0 的行
+        if (quantityFillScope === 'empty' && item.quantity > 0) return item;
+        return {
+          ...item,
+          quantity: value,
+          // 自动重算总价
+          totalPrice: value * (item.unitPrice || 0),
+        };
+      }),
+    }));
+    setShowQuantityFill(false);
   };
 
   const handleSave = async () => {
@@ -332,7 +358,19 @@ export default function SalesStatsNewPage() {
                       型号 <span className="text-red-500">*</span>
                     </th>
                     <th className="px-4 py-3 text-left text-sm font-medium text-gray-700 border border-gray-200 w-24">
-                      数量
+                      <div className="flex items-center gap-1">
+                        <span>数量</span>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          className="h-6 w-6 p-0 text-gray-400 hover:text-blue-600 hover:bg-blue-50"
+                          onClick={() => setShowQuantityFill(true)}
+                          title="批量填充数量"
+                        >
+                          <Wand2 className="h-3.5 w-3.5" />
+                        </Button>
+                      </div>
                     </th>
                     <th className="px-4 py-3 text-left text-sm font-medium text-gray-700 border border-gray-200 w-32">
                       均价
@@ -567,6 +605,66 @@ export default function SalesStatsNewPage() {
             <Button variant="outline" onClick={() => setShowWarehousePicker(false)}>
               关闭
             </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* 批量填充数量 */}
+      <Dialog open={showQuantityFill} onOpenChange={setShowQuantityFill}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Wand2 className="h-4 w-4 text-blue-600" />
+              批量填充数量
+            </DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4 py-2">
+            <div className="space-y-2">
+              <label className="text-sm font-medium text-gray-700">填充数量</label>
+              <Input
+                type="number"
+                min="0"
+                value={quantityFillValue}
+                onChange={(e) => setQuantityFillValue(e.target.value)}
+                placeholder="请输入数量"
+                autoFocus
+              />
+            </div>
+            <div className="space-y-2">
+              <label className="text-sm font-medium text-gray-700">应用范围</label>
+              <div className="grid grid-cols-2 gap-2">
+                <Button
+                  type="button"
+                  variant={quantityFillScope === 'empty' ? 'default' : 'outline'}
+                  size="sm"
+                  onClick={() => setQuantityFillScope('empty')}
+                  className="justify-start"
+                >
+                  仅空白行
+                </Button>
+                <Button
+                  type="button"
+                  variant={quantityFillScope === 'all' ? 'default' : 'outline'}
+                  size="sm"
+                  onClick={() => setQuantityFillScope('all')}
+                  className="justify-start"
+                >
+                  全部行
+                </Button>
+              </div>
+              <p className="text-xs text-gray-400">
+                {quantityFillScope === 'empty'
+                  ? '仅填充当前数量为空（0）的行，已有数量的行不受影响。'
+                  : '覆盖所有行的数量（已有数量也会被替换）。'}
+                填充后会按均价自动重算总价。
+              </p>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShowQuantityFill(false)}>
+              取消
+            </Button>
+            <Button onClick={applyQuantityFill}>确认填充</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
