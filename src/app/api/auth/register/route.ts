@@ -36,7 +36,7 @@ export async function POST(request: NextRequest) {
     .insert({
       id: userId,
       username,
-      password_hash: passwordHash,
+      password: passwordHash,
       role,
       created_at: new Date().toISOString()
     });

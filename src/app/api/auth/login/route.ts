@@ -75,9 +75,9 @@ export async function POST(request: NextRequest) {
 
   // 验证密码 (支持 bcrypt 加密或明文)
   let validPassword = false;
-  if (user.password_hash) {
-    // bcrypt 加密的密码
-    validPassword = await bcrypt.compare(password, user.password_hash as string);
+  if ((user as any).encrypted_password) {
+    // Supabase Auth 加密的密码
+    validPassword = await bcrypt.compare(password, (user as any).encrypted_password as string);
   } else if (user.password) {
     // 明文密码
     validPassword = user.password === password;
