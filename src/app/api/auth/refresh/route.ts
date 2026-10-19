@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseClient } from "@/storage/database/supabase-client";
-import { queryTable } from "@/storage/database/memory-store";
+import { queryTable } from "@/storage/database/supabase-client";
 import { cookies } from "next/headers";
 
 export async function POST(request: NextRequest) {

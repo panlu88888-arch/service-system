@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseClient } from "@/storage/database/supabase-client";
-import { queryTable } from "@/storage/database/memory-store";
+import { queryTable } from "@/storage/database/supabase-client";
 import { v4 as uuidv4 } from "uuid";
 import bcrypt from "bcryptjs";
 import { cookies } from "next/headers";
@@ -28,9 +28,9 @@ export async function POST(request: NextRequest) {
     }
   }
 
-  // 如果 Supabase 没有找到，从内存存储中查找
+  // 如果 Supabase 没有找到，从数据库中查找
   if (!user) {
-    const { data: memoryUsers } = await queryTable("users");
+    const memoryUsers = await queryTable("users");
     const memoryUserList = (memoryUsers || []) as Array<Record<string, unknown>>;
     const foundUser = memoryUserList.find((u) => u.username === username);
     if (foundUser) {
@@ -42,20 +42,19 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ success: false, error: "用户名或密码错误" }, { status: 401 });
   }
 
-  // 获取用户角色
+  // 从数据库获取用户角色
   let roleName = "user"; // 默认角色
 
-  // 先从内存存储获取角色（更可靠）
-  const { data: memoryUserRoles } = await queryTable("user_roles");
-  console.log("[Login] memoryUserRoles:", memoryUserRoles);
+  const memoryUserRoles = await queryTable("user_roles");
+  console.log("[Login] userRoles:", memoryUserRoles);
   const userRole = (memoryUserRoles || []).find(
     (ur: Record<string, unknown>) => ur.user_id === user.id
   );
   console.log("[Login] userRole for", user.id, ":", userRole);
   
   if (userRole?.role_id) {
-    const { data: memoryRoles } = await queryTable("roles");
-    console.log("[Login] memoryRoles:", memoryRoles);
+    const memoryRoles = await queryTable("roles");
+    console.log("[Login] roles:", memoryRoles);
     const role = (memoryRoles || []).find(
       (r: Record<string, unknown>) => r.id === userRole.role_id
     );
