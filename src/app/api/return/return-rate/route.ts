@@ -59,8 +59,8 @@ export async function GET(request: NextRequest) {
   }
 
   try {
-    // 只统计型号包含"双键盘"的订单
-    // 匹配模式：XX双键盘、XX双键盘+XX音箱
+    // 只统计型号包含"双键盘"或"礼盒款"的订单
+    // 匹配模式：XX双键盘、XX双键盘+XX音箱、XX礼盒款
 
     // 1. 从退货订单获取各平台退货数量（按到仓日期筛选，然后在代码中过滤型号）
     // 注：退货订单表的订单天然就是退货类型，无需验证after_sales_type
@@ -95,10 +95,10 @@ export async function GET(request: NextRequest) {
       from += pageSize;
     }
 
-    // 在代码中过滤型号包含"双键盘"的订单（ilike对中文可能有问题）
+    // 在代码中过滤型号包含"双键盘"或"礼盒款"的订单
     const returnOrders = allReturnOrders.filter(order => {
       const model = order.model || '';
-      return model.includes('双键盘');
+      return model.includes('双键盘') || model.includes('礼盒款');
     });
 
     // 统计退货订单中的型号分布
@@ -109,16 +109,15 @@ export async function GET(request: NextRequest) {
     }
     console.error("return-orders model distribution:", modelCount);
 
-    // 2. 从销售订单管理获取各平台销售数量（只统计双键盘型号，按日期范围筛选）
+    // 2. 从销售订单管理获取各平台销售数量（只统计双键盘、礼盒款型号，按日期范围筛选）
     // 使用分页查询获取所有数据，避免 Supabase 1000 条上限
-    const salesOrders: any[] = [];
+    const allSalesOrders: any[] = [];
     from = 0;
 
     while (true) {
       const { data, error: salesError } = await supabase
         .from("sales_stats")
         .select("platform, model, quantity, date")
-        .ilike('model', '%双键盘%')
         .gte('date', startDate)
         .lte('date', endDate)
         .range(from, from + pageSize - 1);
@@ -132,7 +131,7 @@ export async function GET(request: NextRequest) {
         break;
       }
 
-      salesOrders.push(...data);
+      allSalesOrders.push(...data);
 
       if (data.length < pageSize) {
         break;
@@ -141,10 +140,16 @@ export async function GET(request: NextRequest) {
       from += pageSize;
     }
 
+    // 在代码中过滤型号包含"双键盘"或"礼盒款"的订单
+    const salesOrders = allSalesOrders.filter(order => {
+      const model = order.model || '';
+      return model.includes('双键盘') || model.includes('礼盒款');
+    });
+
     // 3. 统计退货数量（按合并后的平台）- 仅从退货订单表获取
     const returnCountMap: Record<string, number> = {};
     
-    // 退货订单表的数据（售后类型为"退货"且型号包含"双键盘"或"双键盘+音箱"）
+    // 退货订单表的数据（售后类型为"退货"且型号包含"双键盘"或"礼盒款"）
     for (const order of returnOrders || []) {
       const mergedPlatform = getMergedPlatform(order.platform);
       returnCountMap[mergedPlatform] = (returnCountMap[mergedPlatform] || 0) + 1;
