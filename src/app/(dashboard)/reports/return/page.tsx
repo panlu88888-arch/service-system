@@ -187,7 +187,7 @@ export default function ReturnReportPage() {
         <div className="flex-1 bg-white p-6 rounded-lg shadow-sm">
           <div className="flex flex-wrap items-center justify-between gap-4 mb-4">
             <div className="flex items-center gap-4">
-              <h2 className="text-lg font-semibold text-gray-800">退货原因分析（双键盘/双键盘+音箱）</h2>
+              <h2 className="text-lg font-semibold text-gray-800">退货原因分析（双键盘/双键盘+音箱/礼盒款）</h2>
               <Button
                 size="sm"
                 variant="outline"
@@ -302,7 +302,7 @@ export default function ReturnReportPage() {
         {/* 右侧：退货率汇总 */}
         <div className="flex-1 bg-white p-6 rounded-lg shadow-sm">
           <div className="flex flex-wrap items-center gap-4 mb-4">
-            <h2 className="text-lg font-semibold text-gray-800">退货率汇总（双键盘/双键盘+音箱）</h2>
+            <h2 className="text-lg font-semibold text-gray-800">退货率汇总（双键盘/双键盘+音箱/礼盒款）</h2>
             <div className="flex items-center gap-4">
               <span className="text-sm text-gray-600">时间范围:</span>
               <div className="flex gap-2">
