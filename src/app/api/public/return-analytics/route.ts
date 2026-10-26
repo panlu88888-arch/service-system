@@ -51,14 +51,14 @@ export async function GET(request: NextRequest) {
       );
     }
     
-    // 过滤数据 - 只分析双键盘、双键盘+音箱的型号
+    // 过滤数据 - 只分析双键盘、双键盘+音箱、礼盒款的型号
     let filteredOrders = (orders || []).filter((order: any) => {
       // 排除空原因
       if (!order.return_reason) return false;
       
-      // 只筛选包含"双键盘"的型号
+      // 只筛选包含"双键盘"或"礼盒款"的型号
       const model = order.model || "";
-      if (!model.includes("双键盘")) return false;
+      if (!model.includes("双键盘") && !model.includes("礼盒款")) return false;
       
       // 按到仓日期筛选
       if (startDate && order.arrival_date && order.arrival_date < startDate) return false;
