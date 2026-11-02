@@ -39,25 +39,48 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ success: false, error: "Database not initialized" }, { status: 500 });
   }
 
-  const { data: orders, error } = await supabase
-    .from("after_sales_orders")
-    .select("*")
-    .order("date", { ascending: false })
-    .order("created_at", { ascending: false });
+  // 使用分页查询获取所有数据，避免 Supabase 1000 条上限
+  const allOrders: AfterSalesOrder[] = [];
+  let from = 0;
+  const pageSize = 1000;
 
-  if (error) {
-    console.error("Query error:", error);
-    return NextResponse.json({ success: false, error: "查询失败" }, { status: 500 });
+  while (true) {
+    const { data, error } = await supabase
+      .from("after_sales_orders")
+      .select("*")
+      .order("date", { ascending: false })
+      .order("created_at", { ascending: false })
+      .range(from, from + pageSize - 1);
+
+    if (error) {
+      console.error("Query error:", error);
+      return NextResponse.json({ success: false, error: "查询失败" }, { status: 500 });
+    }
+
+    if (!data || data.length === 0) {
+      break;
+    }
+
+    allOrders.push(...data as AfterSalesOrder[]);
+
+    if (data.length < pageSize) {
+      break;
+    }
+
+    from += pageSize;
   }
 
-  let orderList: AfterSalesOrder[] = (orders || []) as AfterSalesOrder[];
+  let orderList: AfterSalesOrder[] = allOrders;
 
   // 计算当年1月1日的日期
   const currentYear = new Date().getFullYear();
   const startOfYear = `${currentYear}-01-01`;
 
   // 统计：基于当年所有订单（不受筛选条件影响）
-  const yearOrders = (orders || []) as AfterSalesOrder[];
+  const yearOrders = allOrders.filter((o) => {
+    if (!o.date) return false;
+    return o.date >= startOfYear;
+  });
 
   const statistics = {
     totalOrders: yearOrders.length,
