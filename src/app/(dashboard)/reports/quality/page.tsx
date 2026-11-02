@@ -46,11 +46,16 @@ export default function QualityReportPage() {
 
   // 获取数据
   const fetchData = async () => {
+    await fetchQualityData(startDate, endDate);
+  };
+
+  // 获取数据（支持自定义日期参数）
+  const fetchQualityData = async (start: string, end: string) => {
     setLoading(true);
     setError(null);
     try {
-      console.log('[质量报告] 请求API:', `/api/reports/quality?startDate=${startDate}&endDate=${endDate}`);
-      const response = await fetch(`/api/reports/quality?startDate=${startDate}&endDate=${endDate}`);
+      console.log('[质量报告] 请求API:', `/api/reports/quality?startDate=${start}&endDate=${end}`);
+      const response = await fetch(`/api/reports/quality?startDate=${start}&endDate=${end}`);
       console.log('[质量报告] 响应状态:', response.status);
       const result = await response.json();
       console.log('[质量报告] 响应数据:', result);
@@ -452,8 +457,8 @@ export default function QualityReportPage() {
                     const lastDayStr = `${year}-${month}-${String(lastDay).padStart(2, '0')}`;
                     setStartDate(firstDay);
                     setEndDate(lastDayStr);
-                    // 自动查询
-                    setTimeout(() => fetchData(), 100);
+                    // 直接调用查询，使用新的日期参数
+                    fetchQualityData(firstDay, lastDayStr);
                   }
                 }}
                 className="px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white"
