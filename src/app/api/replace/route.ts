@@ -40,17 +40,37 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ success: false, error: "Database not initialized" }, { status: 500 });
   }
 
-  const { data: orders, error } = await supabase
-    .from("replace_orders")
-    .select("*")
-    .order("created_at", { ascending: false });
+  // 使用分页查询获取所有数据，避免 Supabase 1000 条上限
+  const allOrders: ReplaceOrder[] = [];
+  let from = 0;
+  const pageSize = 1000;
 
-  if (error) {
-    console.error("Query error:", error);
-    return NextResponse.json({ success: false, error: "查询失败" }, { status: 500 });
+  while (true) {
+    const { data, error } = await supabase
+      .from("replace_orders")
+      .select("*")
+      .order("created_at", { ascending: false })
+      .range(from, from + pageSize - 1);
+
+    if (error) {
+      console.error("Query error:", error);
+      return NextResponse.json({ success: false, error: "查询失败" }, { status: 500 });
+    }
+
+    if (!data || data.length === 0) {
+      break;
+    }
+
+    allOrders.push(...data as ReplaceOrder[]);
+
+    if (data.length < pageSize) {
+      break;
+    }
+
+    from += pageSize;
   }
 
-  let orderList: ReplaceOrder[] = (orders || []) as ReplaceOrder[];
+  let orderList: ReplaceOrder[] = allOrders;
 
   // Apply filters
   if (search) {

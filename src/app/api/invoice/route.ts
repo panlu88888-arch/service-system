@@ -34,17 +34,37 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ success: false, error: "Database not initialized" }, { status: 500 });
   }
 
-  const { data: orders, error, count } = await supabase
-    .from("invoice_orders")
-    .select("*", { count: "exact" })
-    .order("created_at", { ascending: false });
+  // 使用分页查询获取所有数据，避免 Supabase 1000 条上限
+  const allOrders: InvoiceOrder[] = [];
+  let from = 0;
+  const fetchPageSize = 1000;
 
-  if (error) {
-    console.error("Query error:", error);
-    return NextResponse.json({ success: false, error: "查询失败" }, { status: 500 });
+  while (true) {
+    const { data, error } = await supabase
+      .from("invoice_orders")
+      .select("*", { count: "exact" })
+      .order("created_at", { ascending: false })
+      .range(from, from + fetchPageSize - 1);
+
+    if (error) {
+      console.error("Query error:", error);
+      return NextResponse.json({ success: false, error: "查询失败" }, { status: 500 });
+    }
+
+    if (!data || data.length === 0) {
+      break;
+    }
+
+    allOrders.push(...data as InvoiceOrder[]);
+
+    if (data.length < fetchPageSize) {
+      break;
+    }
+
+    from += fetchPageSize;
   }
 
-  let orderList: InvoiceOrder[] = (orders || []) as InvoiceOrder[];
+  let orderList: InvoiceOrder[] = allOrders;
 
   // Apply filters
   if (search) {

@@ -35,33 +35,61 @@ export async function GET(request: NextRequest) {
     const supabase = getSupabaseClient();
     
     if (supabase) {
-      let query = supabase
-        .from("cashback_orders")
-        .select("*", { count: "exact" });
+      // 使用分页查询获取所有数据，避免 Supabase 1000 条上限
+      const allData: any[] = [];
+      let from = 0;
+      const fetchPageSize = 1000;
 
-      // Apply filters
-      if (platform) {
-        query = query.eq("platform", platform);
-      }
-      if (startDate) {
-        query = query.gte("date", startDate);
-      }
-      if (endDate) {
-        query = query.lte("date", endDate);
-      }
-      if (search) {
-        query = query.or(
-          `order_no.ilike.%${search}%,customer_name.ilike.%${search}%,cashback_account.ilike.%${search}%,cashback_reason.ilike.%${search}%`
-        );
-      }
+      while (true) {
+        let query = supabase
+          .from("cashback_orders")
+          .select("*", { count: "exact" })
+          .range(from, from + fetchPageSize - 1);
 
-      // 先获取所有数据，排序后再分页
-      const { data: allData, error, count } = await query;
+        // Apply filters
+        if (platform) {
+          query = query.eq("platform", platform);
+        }
+        if (startDate) {
+          query = query.gte("date", startDate);
+        }
+        if (endDate) {
+          query = query.lte("date", endDate);
+        }
+        if (search) {
+          query = query.or(
+            `order_no.ilike.%${search}%,customer_name.ilike.%${search}%,cashback_account.ilike.%${search}%,cashback_reason.ilike.%${search}%`
+          );
+        }
 
-      if (error) throw error;
+        const { data, error, count } = await query;
+
+        if (error) throw error;
+
+        if (!data || data.length === 0) {
+          // 第一页就为空，使用 count 作为总数
+          if (from === 0) {
+            return NextResponse.json({
+              data: [],
+              total: count || 0,
+              page,
+              pageSize,
+            });
+          }
+          break;
+        }
+
+        allData.push(...data);
+
+        if (data.length < fetchPageSize) {
+          break;
+        }
+
+        from += fetchPageSize;
+      }
 
       // 按 cashback_date 排序（空日期排最前），有日期的按返现日期降序
-      let sortedData = [...(allData || [])].sort((a, b) => {
+      let sortedData = [...allData].sort((a, b) => {
         const dateA = a.cashback_date ? new Date(a.cashback_date).getTime() : 0;
         const dateB = b.cashback_date ? new Date(b.cashback_date).getTime() : 0;
         // 空日期排最前面，有日期的排后面
@@ -78,13 +106,14 @@ export async function GET(request: NextRequest) {
       });
 
       // 排序后再分页
-      const from = (page - 1) * pageSize;
-      const to = from + pageSize;
-      const paginatedData = sortedData.slice(from, to);
+      const total = sortedData.length;
+      const pageFrom = (page - 1) * pageSize;
+      const pageTo = pageFrom + pageSize;
+      const paginatedData = sortedData.slice(pageFrom, pageTo);
 
       return NextResponse.json({
         data: paginatedData,
-        total: count || 0,
+        total,
         page,
         pageSize,
       });
