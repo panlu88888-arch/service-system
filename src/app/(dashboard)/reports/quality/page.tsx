@@ -624,6 +624,72 @@ export default function QualityReportPage() {
         </Card>
       )}
 
+      {/* 统计规则说明 */}
+      <Card className="mt-6">
+        <CardContent className="p-6">
+          <h3 className="text-lg font-semibold text-gray-800 mb-4 flex items-center gap-2">
+            <FileText className="w-5 h-5 text-blue-600" />
+            质量报告统计规则
+          </h3>
+          <div className="space-y-4 text-sm text-gray-700">
+            <div>
+              <h4 className="font-semibold text-gray-800 mb-2">一、基础型号分类</h4>
+              <p>质量报告统计以下6个基础型号：<span className="font-medium">双键盘、二代音箱、合成器、鼓棒、M1白色、麦克风</span></p>
+            </div>
+
+            <div>
+              <h4 className="font-semibold text-gray-800 mb-2">二、型号归类规则</h4>
+              <ul className="list-disc list-inside space-y-1 ml-2">
+                <li><span className="font-medium">双键盘</span>：包含"双键盘"关键词的型号（如黑色双键盘、白色双键盘）</li>
+                <li><span className="font-medium">二代音箱</span>：包含"音箱"关键词的型号（如二代音箱黑色、黑色音箱）</li>
+                <li><span className="font-medium">合成器</span>：包含"合成器"或"小音箱"关键词的型号</li>
+                <li><span className="font-medium">鼓棒</span>：包含"鼓棒"关键词的型号</li>
+                <li><span className="font-medium">麦克风</span>：包含"麦克风"关键词的型号</li>
+                <li><span className="font-medium">M1白色</span>：精确匹配"M1白色"</li>
+              </ul>
+            </div>
+
+            <div>
+              <h4 className="font-semibold text-gray-800 mb-2">三、组合型号拆分规则</h4>
+              <p className="mb-2">组合型号（含"+"号）会拆分为多个基础型号分别统计：</p>
+              <ul className="list-disc list-inside space-y-1 ml-2">
+                <li>例：<span className="font-mono bg-gray-100 px-1 rounded">黑色双键盘+黑色音箱</span> → 双键盘+1，二代音箱+1</li>
+                <li>例：<span className="font-mono bg-gray-100 px-1 rounded">黑色单键盘+黑色合成器</span> → 合成器+1（单键盘不计入统计）</li>
+                <li>例：<span className="font-mono bg-gray-100 px-1 rounded">白色双键盘+白色合成器</span> → 双键盘+1，合成器+1</li>
+              </ul>
+            </div>
+
+            <div>
+              <h4 className="font-semibold text-gray-800 mb-2">四、礼盒款特殊规则</h4>
+              <p>礼盒款同时计入两个基础型号：</p>
+              <ul className="list-disc list-inside space-y-1 ml-2">
+                <li>每个礼盒款 → <span className="font-medium">双键盘+1，合成器+1</span></li>
+                <li>例：<span className="font-mono bg-gray-100 px-1 rounded">礼盒款白色</span> 数量10 → 双键盘+10，合成器+10</li>
+              </ul>
+            </div>
+
+            <div>
+              <h4 className="font-semibold text-gray-800 mb-2">五、不良品统计规则</h4>
+              <p>只有退货/换货原因以特定关键词开头的才计入不良：</p>
+              <ul className="list-disc list-inside space-y-1 ml-2">
+                <li><span className="font-mono bg-gray-100 px-1 rounded">键盘-xxx</span> → 计入双键盘不良</li>
+                <li><span className="font-mono bg-gray-100 px-1 rounded">音箱-xxx</span> → 计入二代音箱不良</li>
+                <li><span className="font-mono bg-gray-100 px-1 rounded">鼓棒-xxx</span> → 计入鼓棒不良</li>
+                <li><span className="font-mono bg-gray-100 px-1 rounded">麦克风-xxx</span> → 计入麦克风不良</li>
+                <li><span className="font-mono bg-gray-100 px-1 rounded">M1-xxx</span> → 计入M1白色不良</li>
+              </ul>
+            </div>
+
+            <div className="pt-4 border-t border-gray-200">
+              <h4 className="font-semibold text-gray-800 mb-2">六、良品率计算公式</h4>
+              <p className="font-mono bg-gray-100 p-2 rounded">
+                良品率 = (销售数量 - 退货不良 - 换货不良) ÷ 销售数量 × 100%
+              </p>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+
       {/* 隐藏的打印区域 */}
       <div ref={printRef} style={{ position: 'absolute', left: '-9999px' }} />
     </div>

@@ -82,7 +82,9 @@ function mapToBaseModel(modelName: string): string | null {
   
   // 模糊匹配：检查是否包含基础型号关键词
   // 注意：M1白色需要精确匹配，不进行模糊匹配
+  // 重要：小音箱必须在音箱之前检查，否则会被音箱匹配到二代音箱
   if (modelName.includes('双键盘')) return '双键盘';
+  if (modelName.includes('小音箱')) return '合成器';  // 小音箱计入合成器
   if (modelName.includes('音箱')) return '二代音箱';
   if (modelName.includes('鼓棒')) return '鼓棒';
   if (modelName.includes('麦克风')) return '麦克风';
