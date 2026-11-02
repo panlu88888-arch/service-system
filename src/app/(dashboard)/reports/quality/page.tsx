@@ -436,6 +436,50 @@ export default function QualityReportPage() {
       <Card>
         <CardContent className="pt-6">
           <div className="flex flex-wrap items-end gap-4">
+            {/* 月份快速选择 */}
+            <div className="flex flex-col gap-2">
+              <label className="text-sm text-gray-500">快速选择月份</label>
+              <select
+                value=""
+                onChange={(e) => {
+                  const value = e.target.value;
+                  if (value) {
+                    const [year, month] = value.split('-');
+                    const yearNum = parseInt(year);
+                    const monthNum = parseInt(month);
+                    const firstDay = `${year}-${month}-01`;
+                    const lastDay = new Date(yearNum, monthNum, 0).getDate();
+                    const lastDayStr = `${year}-${month}-${String(lastDay).padStart(2, '0')}`;
+                    setStartDate(firstDay);
+                    setEndDate(lastDayStr);
+                    // 自动查询
+                    setTimeout(() => fetchData(), 100);
+                  }
+                }}
+                className="px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white"
+              >
+                <option value="">选择月份</option>
+                {Array.from({ length: 12 }, (_, i) => {
+                  const month = i + 1;
+                  const monthStr = String(month).padStart(2, '0');
+                  return (
+                    <option key={monthStr} value={`2026-${monthStr}`}>
+                      2026年{month}月
+                    </option>
+                  );
+                })}
+                {Array.from({ length: 12 }, (_, i) => {
+                  const month = i + 1;
+                  const monthStr = String(month).padStart(2, '0');
+                  return (
+                    <option key={`2025-${monthStr}`} value={`2025-${monthStr}`}>
+                      2025年{month}月
+                    </option>
+                  );
+                })}
+              </select>
+            </div>
+
             <div className="flex flex-col gap-2">
               <label className="text-sm text-gray-500">开始日期</label>
               <input
