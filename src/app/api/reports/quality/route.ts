@@ -1,19 +1,21 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getSupabaseClient } from '@/storage/database/supabase-client';
 
-// 统计这5个基础型号
+// 统计这6个基础型号
 const BASE_MODELS = [
   '双键盘',
   '二代音箱',
   '鼓棒',
   'M1白色',
-  '麦克风'
+  '麦克风',
+  '合成器'
 ];
 
-// 默认排序顺序
+// 默认排序顺序（合成器显示在二代音箱下面）
 const MODEL_ORDER = [
   '双键盘',
   '二代音箱',
+  '合成器',
   '鼓棒',
   'M1白色',
   '麦克风'
@@ -84,6 +86,7 @@ function mapToBaseModel(modelName: string): string | null {
   if (modelName.includes('音箱')) return '二代音箱';
   if (modelName.includes('鼓棒')) return '鼓棒';
   if (modelName.includes('麦克风')) return '麦克风';
+  if (modelName.includes('合成器')) return '合成器';
   // M1白色不进行模糊匹配，避免把"M1白色电池仓"等计入
   
   return null;
@@ -91,6 +94,11 @@ function mapToBaseModel(modelName: string): string | null {
 
 // 将型号拆分为基础型号（用于销售数据统计）
 function expandModel(modelName: string): string[] {
+  // 0. 礼盒款特殊处理：算双键盘1次 + 合成器1次
+  if (modelName.includes('礼盒款')) {
+    return ['双键盘', '合成器'];
+  }
+  
   // 1. 如果是组合型号（在映射表中），拆分为具体型号后归类
   if (COMBO_MODEL_MAPPING[modelName]) {
     const result: string[] = [];
