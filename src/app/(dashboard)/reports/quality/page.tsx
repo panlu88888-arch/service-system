@@ -674,6 +674,7 @@ export default function QualityReportPage() {
               <ul className="list-disc list-inside space-y-1 ml-2">
                 <li><span className="font-mono bg-gray-100 px-1 rounded">键盘-xxx</span> → 计入双键盘不良</li>
                 <li><span className="font-mono bg-gray-100 px-1 rounded">音箱-xxx</span> → 计入二代音箱不良</li>
+                <li><span className="font-mono bg-gray-100 px-1 rounded">合成器-xxx</span> → 计入合成器不良</li>
                 <li><span className="font-mono bg-gray-100 px-1 rounded">鼓棒-xxx</span> → 计入鼓棒不良</li>
                 <li><span className="font-mono bg-gray-100 px-1 rounded">麦克风-xxx</span> → 计入麦克风不良</li>
                 <li><span className="font-mono bg-gray-100 px-1 rounded">M1-xxx</span> → 计入M1白色不良</li>
