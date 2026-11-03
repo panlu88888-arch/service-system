@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useCallback, Fragment } from "react";
+import { useState, useEffect, useCallback, Fragment, Component, ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import {
   Table,
@@ -20,6 +20,33 @@ import { Plus, Trash2, Edit2, ChevronDown, ChevronRight, Upload, Download, X } f
 import { CopyableCell } from "@/components/ui/copyable-cell";
 import { ModelCell } from "@/components/ui/model-cell";
 import { useConfig } from "@/contexts/config-context";
+
+// 错误边界组件
+class ErrorBoundary extends Component<{ children: ReactNode; fallback?: ReactNode }, { hasError: boolean; error?: Error }> {
+  constructor(props: { children: ReactNode; fallback?: ReactNode }) {
+    super(props);
+    this.state = { hasError: false };
+  }
+
+  static getDerivedStateFromError(error: Error) {
+    return { hasError: true, error };
+  }
+
+  componentDidCatch(error: Error, errorInfo: React.ErrorInfo) {
+    console.error('ErrorBoundary caught:', error, errorInfo);
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return this.props.fallback || (
+        <div className="p-4 text-red-600 bg-red-50 rounded">
+          渲染出错：{this.state.error?.message}
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
 
 // 默认每页条数
 const DEFAULT_PAGE_SIZE = 10;
@@ -624,41 +651,50 @@ export default function SalesStatsPage() {
                       <TableCell colSpan={2}></TableCell>
                     </TableRow>
                     {/* Detail Rows */}
-                    {expandedGroups.has(group.key) &&
-                      group.items.map((item) => (
-                        <TableRow key={item.id} className="hover:bg-gray-50">
-                          <TableCell>
-                            <input
-                              type="checkbox"
-                              checked={selectedIds.has(item.id)}
-                              onChange={() => toggleSelectItem(item.id)}
-                              className="rounded"
-                            />
-                          </TableCell>
-                          <TableCell></TableCell>
-                          <TableCell></TableCell>
-                          <TableCell>
-                            <ModelCell value={item.model} />
-                          </TableCell>
-                          <TableCell className="w-20">{item.quantity}</TableCell>
-                          <TableCell className="w-24">¥{formatPrice(item.avg_price)}</TableCell>
-                          <TableCell className="w-28">¥{formatPrice(item.total_price)}</TableCell>
-                          <TableCell className="w-24">{item.warehouse}</TableCell>
-                          <TableCell className="max-w-xs truncate" title={item.customer_service_note}>
-                            {item.customer_service_note}
-                          </TableCell>
-                          <TableCell className="w-24">
-                            <div className="flex gap-1">
-                              <Button variant="ghost" size="sm" onClick={() => handleEdit(item)}>
-                                <Edit2 className="w-4 h-4" />
-                              </Button>
-                              <Button variant="ghost" size="sm" onClick={() => handleDelete(item.id)}>
-                                <Trash2 className="w-4 h-4 text-red-500" />
-                              </Button>
-                            </div>
+                    {expandedGroups.has(group.key) && (
+                      <ErrorBoundary fallback={
+                        <TableRow>
+                          <TableCell colSpan={10} className="text-red-600 bg-red-50">
+                            展开数据时出错，请检查该组数据是否有异常
                           </TableCell>
                         </TableRow>
-                      ))}
+                      }>
+                        {group.items.map((item) => (
+                          <TableRow key={item.id} className="hover:bg-gray-50">
+                            <TableCell>
+                              <input
+                                type="checkbox"
+                                checked={selectedIds.has(item.id)}
+                                onChange={() => toggleSelectItem(item.id)}
+                                className="rounded"
+                              />
+                            </TableCell>
+                            <TableCell></TableCell>
+                            <TableCell></TableCell>
+                            <TableCell>
+                              <ModelCell value={item.model || ''} />
+                            </TableCell>
+                            <TableCell className="w-20">{item.quantity || '0'}</TableCell>
+                            <TableCell className="w-24">¥{formatPrice(item.avg_price)}</TableCell>
+                            <TableCell className="w-28">¥{formatPrice(item.total_price)}</TableCell>
+                            <TableCell className="w-24">{item.warehouse || '-'}</TableCell>
+                            <TableCell className="max-w-xs truncate" title={item.customer_service_note || ''}>
+                              {item.customer_service_note || '-'}
+                            </TableCell>
+                            <TableCell className="w-24">
+                              <div className="flex gap-1">
+                                <Button variant="ghost" size="sm" onClick={() => handleEdit(item)}>
+                                  <Edit2 className="w-4 h-4" />
+                                </Button>
+                                <Button variant="ghost" size="sm" onClick={() => handleDelete(item.id)}>
+                                  <Trash2 className="w-4 h-4 text-red-500" />
+                                </Button>
+                              </div>
+                            </TableCell>
+                          </TableRow>
+                        ))}
+                      </ErrorBoundary>
+                    )}
                   </Fragment>
                 ))
               )}
