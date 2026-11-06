@@ -47,15 +47,25 @@ export default function OfflineStoresPage() {
         return true;
       });
       
-      console.log(`门店数据：原始${rawStores.length}条，去重后${uniqueStores.length}条`);
-      
-      // 调试：显示所有门店名称
-      console.log('所有门店名称:');
-      rawStores.forEach((s: Store, i: number) => {
-        console.log(`  ${i + 1}. ${s.name} (id: ${s.id})`);
+      // 过滤无效门店（名称太短或明显是测试数据）
+      const validStores = uniqueStores.filter((store: Store) => {
+        const name = store.name || '';
+        // 过滤掉名称太短（少于4个字符）
+        if (name.length < 4) {
+          console.log('过滤短名称门店:', name);
+          return false;
+        }
+        // 过滤掉纯英文小写的测试数据（如"zpilot"）
+        if (name === name.toLowerCase() && name.length < 10) {
+          console.log('过滤测试数据门店:', name);
+          return false;
+        }
+        return true;
       });
       
-      setStores(uniqueStores);
+      console.log(`门店数据：原始${rawStores.length}条，去重后${uniqueStores.length}条，过滤后${validStores.length}条`);
+      
+      setStores(validStores);
       setLastSync(new Date());
     } catch (err) {
       setError(err instanceof Error ? err.message : '获取数据失败');
