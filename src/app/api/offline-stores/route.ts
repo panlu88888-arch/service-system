@@ -41,22 +41,25 @@ export async function GET() {
   try {
     const token = await getToken();
     
-    const res = await fetch(`${API_BASE}/api/stores`, {
+    const timestamp = Date.now();
+    const res = await fetch(`${API_BASE}/api/stores?_t=${timestamp}`, {
       headers: {
         'Authorization': `Bearer ${token}`,
         'Content-Type': 'application/json',
       },
+      cache: 'no-store', // 禁用缓存
     });
     
     if (!res.ok) {
       // 如果token失效，重新登录
       if (res.status === 401) {
         const newToken = await login();
-        const retryRes = await fetch(`${API_BASE}/api/stores`, {
+        const retryRes = await fetch(`${API_BASE}/api/stores?_t=${timestamp}`, {
           headers: {
             'Authorization': `Bearer ${newToken}`,
             'Content-Type': 'application/json',
           },
+          cache: 'no-store',
         });
         const data = await retryRes.json();
         return NextResponse.json(data);
