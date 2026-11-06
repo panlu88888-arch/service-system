@@ -48,6 +48,13 @@ export default function OfflineStoresPage() {
       });
       
       console.log(`门店数据：原始${rawStores.length}条，去重后${uniqueStores.length}条`);
+      
+      // 调试：显示所有门店名称
+      console.log('所有门店名称:');
+      rawStores.forEach((s: Store, i: number) => {
+        console.log(`  ${i + 1}. ${s.name} (id: ${s.id})`);
+      });
+      
       setStores(uniqueStores);
       setLastSync(new Date());
     } catch (err) {
