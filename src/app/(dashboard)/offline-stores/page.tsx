@@ -33,7 +33,22 @@ export default function OfflineStoresPage() {
       const res = await fetch('/api/offline-stores');
       if (!res.ok) throw new Error('获取数据失败');
       const data = await res.json();
-      setStores(data.data || []);
+      const rawStores = data.data || [];
+      
+      // 基于门店名称去重（保留第一条）
+      const seen = new Set<string>();
+      const uniqueStores = rawStores.filter((store: Store) => {
+        const key = store.name.trim();
+        if (seen.has(key)) {
+          console.warn('发现重复门店:', store.name);
+          return false;
+        }
+        seen.add(key);
+        return true;
+      });
+      
+      console.log(`门店数据：原始${rawStores.length}条，去重后${uniqueStores.length}条`);
+      setStores(uniqueStores);
       setLastSync(new Date());
     } catch (err) {
       setError(err instanceof Error ? err.message : '获取数据失败');
