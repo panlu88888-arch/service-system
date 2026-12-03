@@ -56,8 +56,8 @@ const ALL_COLUMNS = [
 type ColumnKey = typeof ALL_COLUMNS[number]["key"];
 
 // 默认每页条数
-const DEFAULT_PAGE_SIZE = 10;
-const PAGE_SIZE_OPTIONS = [10, 20, 50, 100];
+const DEFAULT_PAGE_SIZE = 100;
+const PAGE_SIZE_OPTIONS = [10, 20, 50, 100, 200, 500];
 
 interface ReturnOrder {
   id: string;
