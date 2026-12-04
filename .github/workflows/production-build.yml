@@ -1,0 +1,47 @@
+name: Build production release
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: production-build
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    env:
+      DISABLE_BACKGROUND_JOBS: '1'
+      NEXT_TELEMETRY_DISABLED: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9.0.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+        env:
+          npm_config_registry: https://registry.npmjs.org
+      - run: pnpm exec next build --webpack
+        env:
+          NODE_ENV: production
+          NODE_OPTIONS: --max-old-space-size=4096
+      - name: Package server build
+        run: |
+          test -s .next/BUILD_ID
+          tar --exclude='.next/cache' -czf next-linux.tar.gz .next
+          sha256sum next-linux.tar.gz > next-linux.tar.gz.sha256
+      - name: Publish build for deployment
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "build-${GITHUB_SHA}" next-linux.tar.gz next-linux.tar.gz.sha256 --target "$GITHUB_SHA" --title "Production build ${GITHUB_SHA:0:8}" --notes "Linux build for deployment. Runtime configuration is supplied on the server." --prerelease
