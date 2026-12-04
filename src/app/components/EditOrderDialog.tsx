@@ -17,6 +17,8 @@ import type { ReasonChild } from "@/contexts/config-context";
 import { ModelSelect } from "@/components/ui/model-select";
 import { ReasonSelect } from "@/components/ui/reason-select";
 import { useConfig } from "@/contexts/config-context";
+import { useShippingMatchConfig } from "@/hooks/use-shipping-match-config";
+import { resolveShippingModels, resolveShippingAccessories, type ShippingOrderLine } from "@/lib/after-sales-shipping";
 
 interface Order {
   id: string;
@@ -35,6 +37,7 @@ interface Order {
   defective: string;
   customerServiceNote: string;
   recorder: string;
+  shippingItems?: ShippingOrderLine[];
 }
 
 interface EditOrderDialogProps {
@@ -44,7 +47,21 @@ interface EditOrderDialogProps {
 }
 
 export default function EditOrderDialog({ order, onOpenChange, onSuccess }: EditOrderDialogProps) {
-  const { config } = useConfig();
+  const { config: contextConfig } = useConfig();
+  const { data: matchData, error: matchError, loading: matchLoading } = useShippingMatchConfig(Boolean(order?.shippingItems?.length));
+  const config = matchData?.config || contextConfig;
+  const group = order?.shippingItems?.length ? { orderNo: order.orderNo, shop: order.shippingItems[0].shop, items: order.shippingItems } : null;
+  const modelCandidates = group && matchData ? resolveShippingModels(group, matchData.config.models, matchData.erpCodes) : null;
+  function updateShippingModel(model: string) {
+    setFormData(prev => ({ ...prev, model, ...(group && matchData ? { defective: resolveShippingAccessories(group, model, matchData.config.models, matchData.erpCodes).names } : {}) }));
+  }
+  function rematch() {
+    if (!modelCandidates || !group || !matchData) return;
+    const model = modelCandidates.automatic || (modelCandidates.candidates.includes(formData.model) ? formData.model : "");
+    if (!model && modelCandidates.candidates.length > 1) { alert("匹配到多个型号，请点击下方对应的型号进行确认。"); return; }
+    if (!model) { alert("未找到对应型号，请先在产品型号配置中绑定 ERP 编码，或手动选择型号。"); return; }
+    updateShippingModel(model);
+  }
   const [formData, setFormData] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -204,6 +221,13 @@ export default function EditOrderDialog({ order, onOpenChange, onSuccess }: Edit
         </DialogHeader>
 
         <form onSubmit={handleSubmit} className="space-y-4">
+          {group && <div className="rounded-lg border border-blue-200 bg-blue-50 p-3 space-y-2 text-sm">
+            <div className="flex flex-wrap items-center justify-between gap-2"><span>旺店通商品明细 · {group.items.length} 项</span><Button type="button" size="sm" variant="outline" disabled={!matchData} onClick={rematch}>重新匹配型号和副品</Button></div>
+            {matchLoading && <p className="text-xs text-gray-500">正在读取最新 ERP 绑定…</p>}
+            {matchError && <p className="text-xs text-red-600">{matchError}</p>}
+            {modelCandidates && <div className="flex flex-wrap gap-1">{modelCandidates.candidates.map(model => <Button type="button" size="sm" key={model} variant={formData.model === model ? "default" : "outline"} onClick={() => updateShippingModel(model)}>{model}</Button>)}</div>}
+            <p className="text-xs text-gray-500">重新匹配后请核对并保存，不会新建重复订单。</p>
+          </div>}
           <div className="grid grid-cols-2 gap-4">
             {fields.map((field) => (
               <div key={field.key} className={field.col === "full" ? "col-span-2" : ""}>
@@ -227,7 +251,7 @@ export default function EditOrderDialog({ order, onOpenChange, onSuccess }: Edit
                 ) : field.key === "model" ? (
                   <ModelSelect
                     value={formData[field.key] || ""}
-                    onChange={(val) => setFormData((prev) => ({ ...prev, [field.key!]: val }))}
+                    onChange={updateShippingModel}
                     options={modelOptions}
                     placeholder="选择型号"
                   />

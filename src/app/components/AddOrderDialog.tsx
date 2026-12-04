@@ -18,7 +18,7 @@ import { DefectiveSelect } from "@/components/ui/defective-select";
 import { ModelSelect } from "@/components/ui/model-select";
 import { ReasonSelect } from "@/components/ui/reason-select";
 import { useConfig } from "@/contexts/config-context";
-import { useErpCodes } from "@/contexts/erp-code-context";
+import { useShippingMatchConfig } from "@/hooks/use-shipping-match-config";
 import { ShippingOrderLookup } from "./ShippingOrderLookup";
 import { resolveShippingModels, resolveShippingAccessories, shippingPrefill, type ShippingOrderGroup } from "@/lib/after-sales-shipping";
 
@@ -31,8 +31,10 @@ interface AddOrderDialogProps {
 }
 
 export default function AddOrderDialog({ open, onOpenChange, onSuccess, defaultData, sourceOrder }: AddOrderDialogProps) {
-  const { config, loading: configLoading } = useConfig();
-  const { erpCodes, loading: erpLoading } = useErpCodes();
+  const { config: contextConfig } = useConfig();
+  const { data: matchData, error: matchError, loading: matchLoading } = useShippingMatchConfig(open);
+  const config = matchData?.config || contextConfig;
+  const erpCodes = matchData?.erpCodes || [];
   const [formData, setFormData] = useState<Record<string, string>>({});
   const [selectedShippingGroup, setSelectedShippingGroup] = useState<ShippingOrderGroup | null>(null);
   const [loading, setLoading] = useState(false);
@@ -196,15 +198,22 @@ export default function AddOrderDialog({ open, onOpenChange, onSuccess, defaultD
         recorder: currentUser,
       };
       // 合并默认数据和外部数据
-      setFormData({ ...initialData, ...defaultData, ...(sourceOrder ? prefill(sourceOrder) : {}) });
+      setFormData({ ...initialData, ...defaultData, ...(sourceOrder ? shippingPrefill(sourceOrder, [], []) : {}) });
       setSelectedShippingGroup(sourceOrder || null);
       setErrors({});
       setDuplicateOrderNo(null);
     }
   }, [open, defaultData, sourceOrder]);
 
+  useEffect(() => {
+    if (open && sourceOrder && matchData) {
+      const values = shippingPrefill(sourceOrder, matchData.config.models, matchData.config.platforms, matchData.erpCodes);
+      setFormData(prev => ({ ...prev, model: values.model, platform: values.platform, defective: resolveShippingAccessories(sourceOrder, values.model, matchData.config.models, matchData.erpCodes).names }));
+    }
+  }, [open, sourceOrder, matchData]);
+
   function prefill(group: ShippingOrderGroup) {
-    const values = shippingPrefill(group, config?.models || [], platformOptions);
+    const values = shippingPrefill(group, config?.models || [], platformOptions, erpCodes);
     const accessories = resolveShippingAccessories(group, values.model, config?.models || [], erpCodes);
     return { ...values, defective: accessories.names };
   }
@@ -214,7 +223,7 @@ export default function AddOrderDialog({ open, onOpenChange, onSuccess, defaultD
     } : {}) }));
   }
   const accessoryMissing = selectedShippingGroup ? resolveShippingAccessories(selectedShippingGroup, formData.model || "", config?.models || [], erpCodes).missing : [];
-  const shippingModelMatches = selectedShippingGroup ? resolveShippingModels(selectedShippingGroup, config?.models || []).candidates : [];
+  const shippingModelMatches = selectedShippingGroup ? resolveShippingModels(selectedShippingGroup, config?.models || [], erpCodes).candidates : [];
   const selectShippingGroup = (line: ShippingOrderGroup) => {
     setSelectedShippingGroup(line);
     setFormData(prev => ({ ...prev, ...prefill(line) }));
@@ -359,6 +368,10 @@ export default function AddOrderDialog({ open, onOpenChange, onSuccess, defaultD
     });
 
     if (selectedShippingGroup) {
+      if (!matchData) { alert(matchError || "正在读取最新型号和 ERP 配置，请稍候。"); return; }
+      if (!formData.model?.trim() && (shippingModelMatches.length > 0 || selectedShippingGroup.items.some(item => erpCodes.some(code => code.erp_code.trim() === item.sku.trim() && code.product_type === "主品")))) {
+        alert("请先确认旺店通订单的产品型号，再提交售后订单。"); return;
+      }
       if (formData.orderNo !== selectedShippingGroup.orderNo) {
         alert("原始订单号与选择的旺店通订单不一致，请重新选择来源订单。");
         return;
@@ -416,7 +429,7 @@ export default function AddOrderDialog({ open, onOpenChange, onSuccess, defaultD
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>新增订单</DialogTitle>
+          <DialogTitle>新增售后订单</DialogTitle>
         </DialogHeader>
 
         <form onSubmit={handleSubmit} className="space-y-4">
@@ -428,7 +441,10 @@ export default function AddOrderDialog({ open, onOpenChange, onSuccess, defaultD
             onSelect={selectShippingGroup}
             onModelSelect={updateModel}
             accessoryMissing={accessoryMissing}
-            configLoading={configLoading || erpLoading}
+            configLoading={matchLoading || !matchData}
+            configError={matchError}
+            currentModel={formData.model || ""}
+            currentAccessories={formData.defective || ""}
           />}
           {/* 智能识别区域 */}
           <div className="border rounded-lg p-3 bg-gray-50">
@@ -625,7 +641,7 @@ export default function AddOrderDialog({ open, onOpenChange, onSuccess, defaultD
             <Button type="button" variant="outline" className="flex-1" onClick={() => onOpenChange(false)}>
               取消
             </Button>
-            <Button type="submit" disabled={loading} className="flex-1 bg-[#1E3A5F]">
+            <Button type="submit" disabled={loading || Boolean(selectedShippingGroup && !matchData)} className="flex-1 bg-[#1E3A5F]">
               {loading ? (
                 <>
                   <Loader2 className="w-4 h-4 mr-2 animate-spin" />

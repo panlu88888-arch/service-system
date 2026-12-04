@@ -347,7 +347,7 @@ export default function AfterSalesPage() {
               onClick={() => setAddOrderOpen(true)}
             >
               <Plus className="w-4 h-4 mr-1" />
-              新增订单
+              新增售后订单
             </Button>
             <Button
               variant="outline"

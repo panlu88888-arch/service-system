@@ -45,7 +45,7 @@ export function groupShippingOrders(lines: ShippingOrderLine[]): ShippingOrderGr
 
 const codes = (value?: string | string[]) => (Array.isArray(value) ? value : value ? [value] : []).map(code => code.trim()).filter(Boolean);
 
-export function resolveShippingModels(group: ShippingOrderGroup, models: BoundModel[]) {
+export function resolveShippingModels(group: ShippingOrderGroup, models: BoundModel[], erpCodes: ShippingErpCode[] = []) {
   const skus = [...new Set(group.items.map(item => item.sku.trim()).filter(Boolean))];
   const bindings = models.flatMap(model => model.children.length
     ? model.children.map((name, index) => ({ name, codes: codes(model.childErpCodes?.[index]) }))
@@ -55,7 +55,14 @@ export function resolveShippingModels(group: ShippingOrderGroup, models: BoundMo
   // Keep unrelated fully matched products as ambiguous, even if their binding is shorter.
   const maximal = full.filter(binding => !full.some(other => other.codes.length > binding.codes.length && binding.codes.every(code => other.codes.includes(code))));
   const partial = bindings.filter(binding => binding.codes.some(code => skus.includes(code)));
-  const candidates = [...new Set((maximal.length ? maximal : partial).map(binding => binding.name))];
+  // Explicitly classified main products determine the model, not gift/accessory bindings.
+  const mainCodes = new Set(erpCodes.filter(code => code.product_type === '主品').map(code => code.erp_code.trim()));
+  const orderedMain = skus.filter(code => mainCodes.has(code));
+  const exactMain = orderedMain.length ? full.filter(binding =>
+    binding.codes.length === orderedMain.length && orderedMain.every(code => binding.codes.includes(code))) : [];
+  const withMain = (bindings: typeof full) => bindings.filter(binding => binding.codes.some(code => orderedMain.includes(code)));
+  const eligible = orderedMain.length ? (exactMain.length ? exactMain : withMain(maximal).length ? withMain(maximal) : withMain(partial)) : (maximal.length ? maximal : partial);
+  const candidates = [...new Set(eligible.map(binding => binding.name))];
   return { candidates, automatic: candidates.length === 1 ? candidates[0] : '' };
 }
 
@@ -74,9 +81,9 @@ export function shippingTotal(items: ShippingOrderLine[]): string {
   return (cents / 100).toFixed(2);
 }
 
-export function shippingPrefill(group: ShippingOrderGroup, models: BoundModel[], platforms: string[]): Record<string, string> {
+export function shippingPrefill(group: ShippingOrderGroup, models: BoundModel[], platforms: string[], erpCodes: ShippingErpCode[] = []): Record<string, string> {
   const unique = (values: string[]) => [...new Set(values.filter(Boolean))].join('；');
-  const match = resolveShippingModels(group, models);
+  const match = resolveShippingModels(group, models, erpCodes);
   return {
     orderNo: group.orderNo,
     platform: resolveShippingPlatform(group.shop, platforms),
@@ -91,15 +98,16 @@ export interface ShippingErpCode { erp_code: string; short_name: string; product
 
 export function resolveShippingAccessories(group: ShippingOrderGroup, modelName: string, models: BoundModel[], erpCodes: ShippingErpCode[]) {
   const used = new Set<string>();
-  if (!modelName) return { names: '', missing: [] as string[] };
+
   for (const model of models) {
     if (!model.children.length && model.name === modelName) codes(model.erpCode).forEach(code => used.add(code));
     model.children.forEach((child, index) => {
       if (child === modelName) codes(model.childErpCodes?.[index]).forEach(code => used.add(code));
     });
   }
-  const remaining = [...new Set(group.items.map(item => item.sku).filter(code => code && !used.has(code.trim())))];
-  const byCode = new Map(erpCodes.map(code => [code.erp_code, code.short_name?.trim() === code.erp_code ? "" : code.short_name?.trim()]));
+  const explicitAccessories = new Set(erpCodes.filter(code => code.product_type === '副品').map(code => code.erp_code.trim()));
+  const remaining = [...new Set(group.items.map(item => item.sku.trim()).filter(code => code && !used.has(code) && (modelName || explicitAccessories.has(code))))];
+  const byCode = new Map(erpCodes.map(code => [code.erp_code.trim(), code.short_name?.trim() === code.erp_code.trim() ? "" : code.short_name?.trim()]));
   const names = [...new Set(remaining.map(code => byCode.get(code)).filter(Boolean))].join('、');
-  return { names: names || (remaining.length ? '' : '无'), missing: remaining.filter(code => !byCode.get(code)) };
+  return { names: names || (remaining.length || !modelName ? '' : '无'), missing: remaining.filter(code => !byCode.get(code)) };
 }

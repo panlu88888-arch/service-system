@@ -21,3 +21,13 @@ test('ambiguous products and missing short name are not silently mislabeled', ()
   assert.equal(resolveShippingModels(group, models).automatic, '');
   assert.deepEqual(resolveShippingAccessories(group, '白色合成器', models, [{erp_code:'61.0000.10',short_name:'礼盒款白色'},{erp_code:'unknown',short_name:'unknown'}]), { names: '礼盒款白色', missing: ['unknown'] });
 });
+
+test('white double keyboard and black speaker match exact main product combination; mic and unclassified drumstick are accessories', () => {
+  const modelList = [{ name: '双键盘+音箱', children: ['黑色双键盘+黑色音箱', '白色双键盘+白色音箱', '黑色双键盘+白色音箱', '白色双键盘+黑色音箱'], childErpCodes: [['31.0000.20','61.0000.06'],['31.0000.19','61.0000.07'],['31.0000.20','61.0000.07'],['31.0000.19','61.0000.06']] }, {name:'麦克风',children:[],erpCode:'61.3950.01'}];
+  const erp = [{erp_code:'31.0000.19',short_name:'白色双键盘',product_type:'主品'},{erp_code:'61.0000.06',short_name:'黑色音箱',product_type:'主品'},{erp_code:'61.3950.01',short_name:'麦克风',product_type:'副品'},{erp_code:'41.0000.01',short_name:'白色鼓棒',product_type:''}];
+  const group = groupShippingOrders(erp.map(code => line(code.erp_code,'10')))[0];
+  const model = shippingPrefill(group, modelList, ['天猫'], erp).model;
+  assert.equal(model, '白色双键盘+黑色音箱');
+  assert.deepEqual(resolveShippingAccessories(group,model,modelList,erp),{names:'麦克风、白色鼓棒',missing:[]});
+  assert.deepEqual(resolveShippingAccessories(group,'',modelList,erp),{names:'麦克风',missing:[]});
+});
