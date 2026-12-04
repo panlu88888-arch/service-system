@@ -12,7 +12,15 @@ BEGIN
 END;
 $$;
 REVOKE ALL ON FUNCTION public.delete_wangdiantong_orders(text[]) FROM PUBLIC;
-GRANT DELETE ON public.wangdiantong_orders TO service_role;
-GRANT EXECUTE ON FUNCTION public.delete_wangdiantong_orders(text[]) TO service_role;
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'service_role') THEN
+    GRANT DELETE ON public.wangdiantong_orders TO service_role;
+    GRANT EXECUTE ON FUNCTION public.delete_wangdiantong_orders(text[]) TO service_role;
+  END IF;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'vision_support_stage_api') THEN
+    GRANT DELETE ON public.wangdiantong_orders TO vision_support_stage_api;
+    GRANT EXECUTE ON FUNCTION public.delete_wangdiantong_orders(text[]) TO vision_support_stage_api;
+  END IF;
+END $$;
 NOTIFY pgrst, 'reload schema';
 COMMIT;
