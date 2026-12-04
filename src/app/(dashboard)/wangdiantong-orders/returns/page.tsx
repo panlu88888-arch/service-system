@@ -41,6 +41,10 @@ const fields = [
     "原始订单"
   ],
   [
+    "tracking_no",
+    "物流单号"
+  ],
+  [
     "refund_amount",
     "平台退款金额"
   ],
@@ -59,10 +63,6 @@ const fields = [
   [
     "carrier",
     "物流公司"
-  ],
-  [
-    "tracking_no",
-    "物流单号"
   ],
   [
     "system_order_no",
