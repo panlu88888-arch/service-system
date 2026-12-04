@@ -145,6 +145,7 @@ export default function WangdiantongOrders() {
         <div><h1 className="text-xl font-semibold text-gray-900">旺店通订单</h1><p className="text-sm text-gray-500 mt-1">每日导入旺店通商品明细，查询历史订单和发货信息。</p></div>
         <div className="flex flex-wrap gap-2">
           <Button asChild variant="outline"><Link href="/wangdiantong-orders/daily-shipping">发货报表</Link></Button>
+          <Button asChild variant="outline"><Link href="/wangdiantong-orders/returns">退换管理</Link></Button>
           <input ref={input} type="file" accept=".csv,.xlsx,.xls" className="hidden" onChange={event => { const file = event.target.files?.[0]; if (file) void upload(file); }} />
           <Button onClick={() => input.current?.click()} disabled={importing}>{importing ? <Loader2 className="animate-spin"/> : <Upload/>}{importing ? '正在导入' : '批量导入'}</Button>
           <Button variant="outline" disabled={exporting} onClick={exportFile}><Download/>导出筛选结果</Button>
