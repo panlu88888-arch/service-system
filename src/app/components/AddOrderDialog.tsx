@@ -427,12 +427,13 @@ export default function AddOrderDialog({ open, onOpenChange, onSuccess, defaultD
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
-        <DialogHeader>
+      <DialogContent className="flex w-[calc(100%-2rem)] max-w-5xl sm:max-w-5xl max-h-[92dvh] min-h-0 flex-col overflow-hidden p-4 sm:p-6">
+        <DialogHeader className="shrink-0 pr-8">
           <DialogTitle>新增售后订单</DialogTitle>
         </DialogHeader>
 
-        <form onSubmit={handleSubmit} className="space-y-4">
+        <form onSubmit={handleSubmit} className="flex min-h-0 min-w-0 flex-1 flex-col">
+          <div className="min-h-0 min-w-0 flex-1 space-y-4 overflow-y-auto overflow-x-hidden px-1 pb-3">
           {open && <ShippingOrderLookup
             currentOrderNo={formData.orderNo || ""}
             selected={selectedShippingGroup}
@@ -458,7 +459,7 @@ export default function AddOrderDialog({ open, onOpenChange, onSuccess, defaultD
             </button>
             {smartInputOpen && (
               <div className="mt-3 space-y-3">
-                <div className="flex gap-2">
+                <div className="flex flex-wrap gap-2">
                   <Input
                     value={smartInputText}
                     onChange={(e) => setSmartInputText(e.target.value)}
@@ -525,9 +526,9 @@ export default function AddOrderDialog({ open, onOpenChange, onSuccess, defaultD
               </div>
             )}
           </div>
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2">
             {fields.map((field) => (
-              <div key={field.key} className={field.col === "full" ? "col-span-2" : ""}>
+              <div key={field.key} className={field.col === "full" ? "min-w-0 sm:col-span-2" : "min-w-0"}>
                 <label className="text-sm font-medium mb-1 block">
                   {field.label}
                 </label>
@@ -637,7 +638,8 @@ export default function AddOrderDialog({ open, onOpenChange, onSuccess, defaultD
             ))}
           </div>
 
-          <div className="flex gap-3 pt-4">
+          </div>
+          <div className="flex shrink-0 gap-3 border-t bg-background pt-3">
             <Button type="button" variant="outline" className="flex-1" onClick={() => onOpenChange(false)}>
               取消
             </Button>

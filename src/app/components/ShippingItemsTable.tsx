@@ -6,8 +6,8 @@ import type { ShippingOrderLine } from "@/lib/after-sales-shipping";
 export function ShippingItemsTable({ items }: { items: ShippingOrderLine[] }) {
   const { erpCodes } = useErpCodes();
   const codeMap = new Map(erpCodes.map(item => [item.erp_code, item]));
-  return <div className="mt-2 overflow-x-auto rounded-md border bg-white">
-    <table className="w-full text-left text-xs">
+  return <div className="mt-2 w-full min-w-0 max-w-full overflow-x-auto rounded-md border bg-white">
+    <table className="w-full min-w-[700px] text-left text-xs">
       <thead className="bg-gray-100 text-gray-600"><tr>{["ERP 编码", "商品简称 / 名称", "类型", "数量", "单价", "金额", "发货物流"].map(label => <th key={label} className="px-3 py-2 whitespace-nowrap">{label}</th>)}</tr></thead>
       <tbody>{items.map(item => {
         const erp = codeMap.get(item.sku);

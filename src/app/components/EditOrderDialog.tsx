@@ -215,12 +215,13 @@ export default function EditOrderDialog({ order, onOpenChange, onSuccess }: Edit
 
   return (
     <Dialog open={!!order} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
-        <DialogHeader>
+      <DialogContent className="flex w-[calc(100%-2rem)] max-w-5xl sm:max-w-5xl max-h-[92dvh] min-h-0 flex-col overflow-hidden p-4 sm:p-6">
+        <DialogHeader className="shrink-0 pr-8">
           <DialogTitle>编辑订单</DialogTitle>
         </DialogHeader>
 
-        <form onSubmit={handleSubmit} className="space-y-4">
+        <form onSubmit={handleSubmit} className="flex min-h-0 min-w-0 flex-1 flex-col">
+          <div className="min-h-0 min-w-0 flex-1 space-y-4 overflow-y-auto overflow-x-hidden px-1 pb-3">
           {group && <div className="rounded-lg border border-blue-200 bg-blue-50 p-3 space-y-2 text-sm">
             <div className="flex flex-wrap items-center justify-between gap-2"><span>旺店通商品明细 · {group.items.length} 项</span><Button type="button" size="sm" variant="outline" disabled={!matchData} onClick={rematch}>重新匹配型号和副品</Button></div>
             {matchLoading && <p className="text-xs text-gray-500">正在读取最新 ERP 绑定…</p>}
@@ -228,9 +229,9 @@ export default function EditOrderDialog({ order, onOpenChange, onSuccess }: Edit
             {modelCandidates && <div className="flex flex-wrap gap-1">{modelCandidates.candidates.map(model => <Button type="button" size="sm" key={model} variant={formData.model === model ? "default" : "outline"} onClick={() => updateShippingModel(model)}>{model}</Button>)}</div>}
             <p className="text-xs text-gray-500">重新匹配后请核对并保存，不会新建重复订单。</p>
           </div>}
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2">
             {fields.map((field) => (
-              <div key={field.key} className={field.col === "full" ? "col-span-2" : ""}>
+              <div key={field.key} className={field.col === "full" ? "min-w-0 sm:col-span-2" : "min-w-0"}>
                 <label className="text-sm font-medium mb-1 block">
                   {field.label}
                 </label>
@@ -312,7 +313,8 @@ export default function EditOrderDialog({ order, onOpenChange, onSuccess }: Edit
             ))}
           </div>
 
-          <div className="flex gap-3 pt-4">
+          </div>
+          <div className="flex shrink-0 gap-3 border-t bg-background pt-3">
             <Button type="button" variant="outline" className="flex-1" onClick={() => onOpenChange(false)}>
               取消
             </Button>
