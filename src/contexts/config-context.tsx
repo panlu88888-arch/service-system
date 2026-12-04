@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, useContext, useState, useEffect, ReactNode } from "react";
+import type { PlatformMapping } from "@/lib/platform-mappings";
 
 interface ModelItem {
   name: string;
@@ -28,6 +29,7 @@ export interface ReasonItem {
 
 interface ConfigData {
   platforms: string[];
+  platformMappings?: PlatformMapping[];
   afterSalesTypes: string[];
   afterSalesReasons: ReasonItem[];
   models: ModelItem[];

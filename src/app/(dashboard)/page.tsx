@@ -1,5 +1,6 @@
 "use client";
 
+import { usePageState } from '@/hooks/use-page-state';
 import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -90,7 +91,7 @@ export default function DashboardIndex() {
     yesterdayReturns: 0,
   });
   const [summaryLoading, setSummaryLoading] = useState(true);
-  const [dateRange, setDateRange] = useState({ start: "", end: "" });
+  const [dateRange, setDateRange] = usePageState("page.tsx:dateRange", { start: "", end: "" });
   const [yesterday, setYesterday] = useState("");
 
   const fetchTasks = async () => {
@@ -136,7 +137,7 @@ export default function DashboardIndex() {
   // 退货原因分析
   const [returnAnalysisData, setReturnAnalysisData] = useState<Array<{reason: string; count: number; percentage: string}>>([]);
   const [returnAnalysisTotals, setReturnAnalysisTotals] = useState({ total: 0 });
-  const [reasonsExpanded, setReasonsExpanded] = useState(false);
+  const [reasonsExpanded, setReasonsExpanded] = usePageState("page.tsx:reasonsExpanded", false);
 
   // 退货率汇总
   const [returnRateData, setReturnRateData] = useState<Array<{platform: string; salesCount: number; returnCount: number; returnRate: string}>>([]);

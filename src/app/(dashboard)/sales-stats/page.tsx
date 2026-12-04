@@ -1,5 +1,6 @@
 "use client";
 
+import { usePageState } from '@/hooks/use-page-state';
 import { useState, useEffect, useCallback, Fragment, Component, ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import {
@@ -96,7 +97,7 @@ interface GroupedStat {
 export default function SalesStatsPage() {
   const router = useRouter();
   const [groups, setGroups] = useState<GroupedStat[]>([]);
-  const [expandedGroups, setExpandedGroups] = useState<Set<string>>(new Set());
+  const [expandedGroups, setExpandedGroups] = usePageState<Set<string>>("sales-stats/page.tsx:expandedGroups", new Set());
   const [statistics, setStatistics] = useState({
     total: 0,
     thisMonth: 0,
@@ -105,8 +106,8 @@ export default function SalesStatsPage() {
     filteredTotalQuantity: 0,
     filteredTotalRevenue: 0,
   });
-  const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
+  const [page, setPage] = usePageState("sales-stats/page.tsx:page", 1);
+  const [pageSize, setPageSize] = usePageState("sales-stats/page.tsx:pageSize", DEFAULT_PAGE_SIZE);
   const [totalPages, setTotalPages] = useState(1);
 
   const [filters, setFilters] = useSessionFilters("sales-orders", () => {

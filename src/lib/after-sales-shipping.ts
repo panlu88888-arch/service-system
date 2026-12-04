@@ -1,3 +1,4 @@
+import { defaultPlatformMappings, type PlatformMapping } from "./platform-mappings";
 export interface BoundModel {
   name: string;
   children: string[];
@@ -66,9 +67,12 @@ export function resolveShippingModels(group: ShippingOrderGroup, models: BoundMo
   return { candidates, automatic: candidates.length === 1 ? candidates[0] : '' };
 }
 
-export function resolveShippingPlatform(shop: string, platforms: string[]): string {
+export function resolveShippingPlatform(shop: string, platforms: string[], mappings: PlatformMapping[] = defaultPlatformMappings(platforms)): string {
   const normalized = shop.trim().toLowerCase();
   if (!normalized) return '';
+  const mapped = [...new Set(mappings.filter(row => row.shopName.trim().toLowerCase() === normalized).map(row => row.shortName.trim()).filter(Boolean))];
+  if (mapped.length === 1) return mapped[0];
+  if (mapped.length > 1) return '';
   const exact = platforms.find(platform => platform.trim().toLowerCase() === normalized);
   if (exact) return exact;
   const matches = platforms.filter(platform => platform.trim() && normalized.includes(platform.trim().toLowerCase()));
@@ -81,12 +85,12 @@ export function shippingTotal(items: ShippingOrderLine[]): string {
   return (cents / 100).toFixed(2);
 }
 
-export function shippingPrefill(group: ShippingOrderGroup, models: BoundModel[], platforms: string[], erpCodes: ShippingErpCode[] = []): Record<string, string> {
+export function shippingPrefill(group: ShippingOrderGroup, models: BoundModel[], platforms: string[], erpCodes: ShippingErpCode[] = [], mappings?: PlatformMapping[]): Record<string, string> {
   const unique = (values: string[]) => [...new Set(values.filter(Boolean))].join('；');
   const match = resolveShippingModels(group, models, erpCodes);
   return {
     orderNo: group.orderNo,
-    platform: resolveShippingPlatform(group.shop, platforms),
+    platform: resolveShippingPlatform(group.shop, platforms, mappings),
     model: match.automatic,
     price: shippingTotal(group.items),
     address: unique(group.items.map(item => item.region)),

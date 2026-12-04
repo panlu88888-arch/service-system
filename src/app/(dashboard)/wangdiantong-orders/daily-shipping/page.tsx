@@ -1,5 +1,6 @@
 'use client';
 
+import { usePageState } from '@/hooks/use-page-state';
 import { Fragment, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
@@ -22,14 +23,13 @@ export default function DailyShipping() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [refresh, setRefresh] = useState(0);
-  const [toggled, setToggled] = useState<Set<string>>(new Set());
+  const [toggled, setToggled] = usePageState<Set<string>>("wangdiantong-orders/daily-shipping/page.tsx:toggled", new Set());
 
   useEffect(() => {
     const controller = new AbortController();
     setLoading(true);
     setError('');
     setLines([]);
-    setToggled(new Set());
     fetch(`/api/wangdiantong-orders/daily-shipping?${new URLSearchParams({ period, date: selectedDate })}`, { signal: controller.signal, cache: 'no-store' })
       .then(async response => {
         const result = await response.json();

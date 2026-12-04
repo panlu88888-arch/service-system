@@ -1,5 +1,6 @@
 "use client";
 
+import { usePageState } from '@/hooks/use-page-state';
 import { useState, useEffect } from "react";
 import { useConfig } from "@/contexts/config-context";
 import { useRouter } from "next/navigation";
@@ -31,7 +32,7 @@ function bindings(model: ModelItem): string[][] {
 }
 
 function ErpBinding({ value, codes, disabled, onChange }: { value: string[]; codes: ErpCode[]; disabled: boolean; onChange: (value: string[]) => void }) {
-  const [search, setSearch] = useState('');
+  const [search, setSearch] = usePageState("settings/models/page.tsx:search", '');
   const options = [...codes, ...value.filter(code => !codes.some(item => item.erp_code === code)).map(code => ({ erp_code: code, short_name: '', name: '编码库中未找到' }))];
   const label = (code: string) => {
     const item = options.find(item => item.erp_code === code);
@@ -71,7 +72,7 @@ export default function ModelsPage() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<{ type: "success" | "error"; text: string } | null>(null);
-  const [expandedItems, setExpandedItems] = useState<Set<number>>(new Set([0]));
+  const [expandedItems, setExpandedItems] = usePageState<Set<number>>("settings/models/page.tsx:expandedItems", new Set([0]));
   const [userRole, setUserRole] = useState<string>("");
   const isAdmin = userRole === "admin";
 

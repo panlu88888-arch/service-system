@@ -1,5 +1,6 @@
 "use client";
 
+import { usePageState } from '@/hooks/use-page-state';
 import { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -96,10 +97,10 @@ export default function ReplacePage() {
   const { config } = useConfig();
   const [orders, setOrders] = useState<ReplaceOrder[]>([]);
   const [loading, setLoading] = useState(true);
-  const [searchInput, setSearchInput] = useState("");
-  const [filters, setFilters] = useState<Record<string, string>>({});
-  const [currentPage, setCurrentPage] = useState(1);
-  const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
+  const [searchInput, setSearchInput] = usePageState("replace/page.tsx:searchInput", "");
+  const [filters, setFilters] = usePageState<Record<string, string>>("replace/page.tsx:filters", {});
+  const [currentPage, setCurrentPage] = usePageState("replace/page.tsx:currentPage", 1);
+  const [pageSize, setPageSize] = usePageState("replace/page.tsx:pageSize", DEFAULT_PAGE_SIZE);
   const [selectedRows, setSelectedRows] = useState<Set<string>>(new Set());
   const [editDialogOpen, setEditDialogOpen] = useState(false);
   const [addDialogOpen, setAddDialogOpen] = useState(false);
@@ -120,9 +121,9 @@ export default function ReplacePage() {
     successList: { orderNo: string; message: string }[];
     errorList: { orderNo: string; message: string }[];
   } | null>(null);
-  const [activeTab, setActiveTab] = useState("orders");
-  const [timeRange, setTimeRange] = useState("thisMonth");
-  const [showDatePickers, setShowDatePickers] = useState(false);
+  const [activeTab, setActiveTab] = usePageState("replace/page.tsx:activeTab", "orders");
+  const [timeRange, setTimeRange] = usePageState("replace/page.tsx:timeRange", "thisMonth");
+  const [showDatePickers, setShowDatePickers] = usePageState("replace/page.tsx:showDatePickers", false);
   const [batchSetDialogOpen, setBatchSetDialogOpen] = useState(false);
   const [batchSetDeliveryDate, setBatchSetDeliveryDate] = useState("");
   const [batchSetting, setBatchSetting] = useState(false);

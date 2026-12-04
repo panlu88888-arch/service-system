@@ -1,5 +1,6 @@
 "use client";
 
+import { usePageState } from '@/hooks/use-page-state';
 import { useState, useEffect, useCallback, useRef } from "react";
 import { useConfig } from "@/contexts/config-context";
 import {
@@ -65,15 +66,15 @@ export default function CashbackPage() {
   const { config } = useConfig();
   const [data, setData] = useState<CashbackOrder[]>([]);
   const [total, setTotal] = useState(0);
-  const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(10);
-  const [search, setSearch] = useState("");
-  const [platform, setPlatform] = useState("");
-  const [startDate, setStartDate] = useState<Date | undefined>();
-  const [endDate, setEndDate] = useState<Date | undefined>();
-  const [timeType, setTimeType] = useState<"all" | "thisMonth" | "custom">("all");
-  const [startDateStr, setStartDateStr] = useState("");
-  const [endDateStr, setEndDateStr] = useState("");
+  const [page, setPage] = usePageState("cashback/page.tsx:page", 1);
+  const [pageSize, setPageSize] = usePageState("cashback/page.tsx:pageSize", 10);
+  const [search, setSearch] = usePageState("cashback/page.tsx:search", "");
+  const [platform, setPlatform] = usePageState("cashback/page.tsx:platform", "");
+  const [startDate, setStartDate] = usePageState<Date | undefined>("cashback/page.tsx:startDate", undefined);
+  const [endDate, setEndDate] = usePageState<Date | undefined>("cashback/page.tsx:endDate", undefined);
+  const [timeType, setTimeType] = usePageState<"all" | "thisMonth" | "custom">("cashback/page.tsx:timeType", "all");
+  const [startDateStr, setStartDateStr] = usePageState("cashback/page.tsx:startDateStr", "");
+  const [endDateStr, setEndDateStr] = usePageState("cashback/page.tsx:endDateStr", "");
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
   const activeRequest = useRef<AbortController | null>(null);

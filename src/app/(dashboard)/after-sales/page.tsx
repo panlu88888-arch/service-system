@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useEffect, useCallback, useRef, Fragment } from "react";
+import { usePageState } from '@/hooks/use-page-state';
+import { useState, useEffect, useCallback, useRef, Fragment, Suspense } from "react";
 import {
   Table,
   TableBody,
@@ -13,6 +14,7 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Statistics } from "@/types";
+import { useRouter, useSearchParams } from "next/navigation";
 import { Search, Trash2, Edit2, ChevronLeft, ChevronRight, Upload, Download, Plus, Columns, ChevronDown } from "lucide-react";
 import { ShippingItemsTable } from "@/app/components/ShippingItemsTable";
 import type { ShippingOrderLine } from "@/lib/after-sales-shipping";
@@ -34,6 +36,7 @@ interface Order {
   id: string;
   date: string;
   platform: string;
+  sourceShop: string;
   orderNo: string;
   customerName: string;
   phone: string;
@@ -54,6 +57,15 @@ interface Order {
 }
 
 export default function AfterSalesPage() {
+  return <Suspense fallback={<div className="p-4">正在加载售后订单…</div>}><AfterSalesContent /></Suspense>;
+}
+function AfterSalesContent() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const queryFocusId = searchParams.get("focusId") || "";
+  const [savedFocusId, setSavedFocusId] = usePageState("after-sales:focus", "");
+  const focusId = queryFocusId || savedFocusId;
+  useEffect(() => { if (queryFocusId) setSavedFocusId(queryFocusId); }, [queryFocusId, setSavedFocusId]);
   const [orders, setOrders] = useState<Order[]>([]);
   const [totalRows, setTotalRows] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
@@ -68,12 +80,12 @@ export default function AfterSalesPage() {
     returnCount: 0,
     returnOrderCount: 0,
   });
-  const [filters, setFilters] = useState<Record<string, string>>({});
-  const [searchInput, setSearchInput] = useState("");
-  const [currentPage, setCurrentPage] = useState(1);
-  const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
+  const [filters, setFilters] = usePageState<Record<string, string>>("after-sales/page.tsx:filters", {});
+  const [searchInput, setSearchInput] = usePageState("after-sales/page.tsx:searchInput", "");
+  const [currentPage, setCurrentPage] = usePageState("after-sales/page.tsx:currentPage", 1);
+  const [pageSize, setPageSize] = usePageState("after-sales/page.tsx:pageSize", DEFAULT_PAGE_SIZE);
   const [selectedRows, setSelectedRows] = useState<Set<string>>(new Set());
-  const [expandedOrders, setExpandedOrders] = useState<Set<string>>(new Set());
+  const [expandedOrders, setExpandedOrders] = usePageState<Set<string>>("after-sales/page.tsx:expandedOrders", new Set());
   const [addOrderOpen, setAddOrderOpen] = useState(false);
   const [addOrderDefaultData, setAddOrderDefaultData] = useState<Record<string, string>>({});
   const [editOrder, setEditOrder] = useState<Order | null>(null);
@@ -85,6 +97,7 @@ export default function AfterSalesPage() {
   // 自定义列状态
   const ALL_COLUMNS = [
     { key: "date", label: "登记日期" },
+    { key: "source", label: "来源" },
     { key: "platform", label: "平台" },
     { key: "orderNo", label: "订单编号" },
     { key: "customerName", label: "客户姓名" },
@@ -101,7 +114,7 @@ export default function AfterSalesPage() {
     { key: "recorder", label: "录入员" },
   ];
 
-  const [visibleColumns, setVisibleColumns] = useState<Set<string>>(() => {
+  const [visibleColumns, setVisibleColumns] = usePageState<Set<string>>("after-sales/page.tsx:visibleColumns", () => {
     return new Set(ALL_COLUMNS.map((col) => col.key));
   });
   const [columnSelectorOpen, setColumnSelectorOpen] = useState(false);
@@ -128,6 +141,7 @@ export default function AfterSalesPage() {
     shippingItems: Array.isArray(record.shipping_items) ? record.shipping_items as ShippingOrderLine[] : [],
     date: String(record.date || ""),
     platform: String(record.platform || ""),
+    sourceShop: String(record.shipping_source_shop || ""),
     orderNo: String(record.order_no || ""),
     customerName: String(record.customer_name || ""),
     phone: String(record.phone || ""),
@@ -153,12 +167,14 @@ export default function AfterSalesPage() {
     setLoading(true);
     setLoadError(null);
     const params = new URLSearchParams({ page: String(currentPage), pageSize: String(pageSize) });
+    if (focusId) { params.set("focusId", focusId); params.set("page", "1"); } else {
     if (filters.search) params.set("search", filters.search);
     if (filters.platform) params.set("platform", filters.platform);
     if (filters.afterSalesType) params.set("afterSalesType", filters.afterSalesType);
     if (filters.recorder) params.set("recorder", filters.recorder);
     if (filters.startDate) params.set("startDate", filters.startDate);
     if (filters.endDate) params.set("endDate", filters.endDate);
+    }
 
     const timeout = window.setTimeout(() => controller.abort(), 20000);
     try {
@@ -175,7 +191,7 @@ export default function AfterSalesPage() {
       setTotalRows(data.total);
       setStatistics(data.statistics);
       const lastPage = Math.max(1, Math.ceil(data.total / pageSize));
-      if (currentPage > lastPage) setCurrentPage(lastPage);
+      if (!focusId && currentPage > lastPage) setCurrentPage(lastPage);
     } catch (error) {
       if (requestRef.current === controller) {
         setLoadError(controller.signal.aborted ? "订单加载超时，请重试" :
@@ -185,7 +201,7 @@ export default function AfterSalesPage() {
       window.clearTimeout(timeout);
       if (requestRef.current === controller) setLoading(false);
     }
-  }, [currentPage, filters, pageSize]);
+  }, [currentPage, filters, pageSize, focusId]);
 
   useEffect(() => {
     void fetchOrders();
@@ -196,6 +212,7 @@ export default function AfterSalesPage() {
   }, [fetchOrders, refreshVersion]);
 
   const handleSearch = () => {
+    if (focusId) { setSavedFocusId(""); router.replace("/after-sales"); }
     setFilters((prev) => ({ ...prev, search: searchInput }));
     setCurrentPage(1);
   };
@@ -527,6 +544,7 @@ export default function AfterSalesPage() {
             <Button
               variant="ghost"
               onClick={() => {
+                if (focusId) { setSavedFocusId(""); router.replace("/after-sales"); }
                 setFilters({});
                 setSearchInput("");
                 setCurrentPage(1);
@@ -551,6 +569,10 @@ export default function AfterSalesPage() {
         </div>
       </div>
 
+      {focusId && <div role="status" className="mx-4 mt-3 flex flex-wrap items-center justify-between gap-3 rounded-md border border-amber-300 bg-amber-50 px-4 py-3 text-amber-900">
+        <div className="font-medium">{loading ? "正在定位关联售后订单…" : orders.some(order => order.id === focusId) ? `已定位售后订单 ${orders.find(order => order.id === focusId)?.orderNo || ""}` : "未找到关联售后订单，请核对记录"}</div>
+        <Button variant="outline" size="sm" onClick={() => { setSavedFocusId(""); router.replace("/after-sales"); setCurrentPage(1); }}>返回全部订单</Button>
+      </div>}
       {/* Table */}
       <div className="p-4">
         <div className="border border-gray-200 rounded-lg overflow-hidden">
@@ -566,6 +588,7 @@ export default function AfterSalesPage() {
                   />
                 </TableHead>
                 {visibleColumns.has("date") && <TableHead>登记日期</TableHead>}
+                {visibleColumns.has("source") && <TableHead>来源</TableHead>}
                 {visibleColumns.has("platform") && <TableHead>平台</TableHead>}
                 {visibleColumns.has("orderNo") && <TableHead>订单编号</TableHead>}
                 {visibleColumns.has("customerName") && <TableHead>姓名</TableHead>}
@@ -598,7 +621,7 @@ export default function AfterSalesPage() {
               ) : (
                 paginatedOrders.map((order, index) => (
                   <Fragment key={order.id}>
-                  <TableRow className={index % 2 === 1 ? "bg-gray-50/50" : ""}>
+                  <TableRow className={order.id === focusId ? "bg-amber-100 hover:bg-amber-200 border-l-4 border-amber-500" : index % 2 === 1 ? "bg-gray-50/50" : ""}>
                     <TableCell>
                       <input
                         type="checkbox"
@@ -607,9 +630,10 @@ export default function AfterSalesPage() {
                         className="rounded"
                       />
                     </TableCell>
-                    {visibleColumns.has("date") && <TableCell>{order.date}</TableCell>}
-                    {visibleColumns.has("platform") && <TableCell>{order.platform}</TableCell>}
-                    {visibleColumns.has("orderNo") && <TableCell className="font-mono text-sm whitespace-nowrap"><div className="flex items-center gap-1">{order.shippingItems.length > 0 && <button type="button" aria-label={`${expandedOrders.has(order.id) ? "收起" : "展开"}商品明细`} aria-expanded={expandedOrders.has(order.id)} className="rounded p-1 hover:bg-gray-200 text-blue-600" onClick={() => setExpandedOrders(previous => { const next = new Set(previous); if (next.has(order.id)) next.delete(order.id); else next.add(order.id); return next; })}>{expandedOrders.has(order.id) ? <ChevronDown className="w-4 h-4"/> : <ChevronRight className="w-4 h-4"/>}</button>}<CopyableCell value={order.orderNo} maxLength={999} />{order.shippingItems.length > 0 && <span className="text-xs font-sans text-blue-600">{order.shippingItems.length}项</span>}</div></TableCell>}
+                                        {visibleColumns.has("date") && <TableCell>{order.date}</TableCell>}
+                    {visibleColumns.has("source") && <TableCell className="whitespace-nowrap"><span className={`rounded px-1.5 py-0.5 text-xs ${order.recorder === "旺店通自动导入" ? "bg-blue-100 text-blue-700" : order.recorder === "旺店通手动同步" ? "bg-violet-100 text-violet-700" : "bg-gray-100 text-gray-600"}`}>{order.recorder === "旺店通自动导入" ? "自动同步" : order.recorder === "旺店通手动同步" ? "手动同步" : "手动录入"}</span></TableCell>}
+                    {visibleColumns.has("platform") && <TableCell>{order.platform || order.sourceShop || "—"}</TableCell>}
+                    {visibleColumns.has("orderNo") && <TableCell className="font-mono text-sm whitespace-nowrap"><div className="flex items-center gap-1">{order.shippingItems.length > 0 && <button type="button" aria-label={`${expandedOrders.has(order.id) ? "收起" : "展开"}商品明细`} aria-expanded={expandedOrders.has(order.id)} className="rounded p-1 hover:bg-gray-200 text-blue-600" onClick={() => setExpandedOrders(previous => { const next = new Set(previous); if (next.has(order.id)) next.delete(order.id); else next.add(order.id); return next; })}>{expandedOrders.has(order.id) ? <ChevronDown className="w-4 h-4"/> : <ChevronRight className="w-4 h-4"/>}</button>}{order.id === focusId && <span className="rounded bg-amber-500 px-1.5 py-0.5 text-xs font-medium text-white">已定位</span>}<CopyableCell value={order.orderNo} maxLength={999} />{order.shippingItems.length > 0 && <span className="text-xs font-sans text-blue-600">{order.shippingItems.length}项</span>}</div></TableCell>}
                     {visibleColumns.has("customerName") && <TableCell><CopyableCell value={order.customerName} /></TableCell>}
                     {visibleColumns.has("phone") && <TableCell><CopyableCell value={order.phone} /></TableCell>}
                     {visibleColumns.has("address") && <TableCell className="max-w-[120px] truncate"><CopyableCell value={order.address} /></TableCell>}

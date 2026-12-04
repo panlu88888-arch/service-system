@@ -1,5 +1,6 @@
 "use client";
 
+import { usePageState } from '@/hooks/use-page-state';
 import { useState, useEffect, useCallback } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -11,19 +12,19 @@ export default function ReturnReportPage() {
   const [exportingExcel, setExportingExcel] = useState(false);
 
   // 退货原因分析状态
-  const [analysisTimeType, setAnalysisTimeType] = useState("thisMonth");
-  const [analysisStartDate, setAnalysisStartDate] = useState("");
-  const [analysisEndDate, setAnalysisEndDate] = useState("");
+  const [analysisTimeType, setAnalysisTimeType] = usePageState("reports/return/page.tsx:analysisTimeType", "thisMonth");
+  const [analysisStartDate, setAnalysisStartDate] = usePageState("reports/return/page.tsx:analysisStartDate", "");
+  const [analysisEndDate, setAnalysisEndDate] = usePageState("reports/return/page.tsx:analysisEndDate", "");
   const [analysisData, setAnalysisData] = useState<{ total: number; reasons: Array<{ reason: string; count: number; percentage: string }> } | null>(null);
   const [analysisLoading, setAnalysisLoading] = useState(false);
-  const [reasonsExpanded, setReasonsExpanded] = useState(false);
+  const [reasonsExpanded, setReasonsExpanded] = usePageState("reports/return/page.tsx:reasonsExpanded", false);
 
   // 退货率汇总状态
   const [returnRateData, setReturnRateData] = useState<{ data: Array<{ platform: string; salesCount: number; returnCount: number; returnRate: string }>; totals: { salesCount: number; returnCount: number; returnRate: string } } | null>(null);
   const [returnRateLoading, setReturnRateLoading] = useState(false);
-  const [returnRateTimeType, setReturnRateTimeType] = useState("thisMonth");
-  const [returnRateStartDate, setReturnRateStartDate] = useState("");
-  const [returnRateEndDate, setReturnRateEndDate] = useState("");
+  const [returnRateTimeType, setReturnRateTimeType] = usePageState("reports/return/page.tsx:returnRateTimeType", "thisMonth");
+  const [returnRateStartDate, setReturnRateStartDate] = usePageState("reports/return/page.tsx:returnRateStartDate", "");
+  const [returnRateEndDate, setReturnRateEndDate] = usePageState("reports/return/page.tsx:returnRateEndDate", "");
 
   // 获取分析日期范围
   const getAnalysisDateRange = (type: string) => {

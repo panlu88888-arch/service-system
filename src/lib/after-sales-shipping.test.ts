@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { groupShippingOrders, resolveShippingModels, resolveShippingAccessories, shippingTotal, shippingPrefill, type ShippingOrderLine } from './after-sales-shipping';
+import { groupShippingOrders, resolveShippingPlatform, resolveShippingModels, resolveShippingAccessories, shippingTotal, shippingPrefill, type ShippingOrderLine } from './after-sales-shipping';
 const models = [{ name: '合成器', children: ['白色单键盘+白色合成器', '白色合成器', '白色双键盘+白色合成器', '礼盒款白色'], childErpCodes: [['31.0000.16','61.0000.008'], '61.0000.008', ['31.0000.19','61.0000.008'], '61.0000.10'] }];
 const line = (sku: string, price: string, shop = '天猫旗舰店', order = '123'): ShippingOrderLine => ({ source_key: `${shop}-${order}-${sku}`, order_no: order, shop, sku, product_name: sku, quantity: 1, total_price: price, unit_price: price, region: '广东省', tracking_no: 't', customer_note: '备注', ordered_at: '2026-12-01', shipped_at: '2026-12-02', order_type: '网店销售' });
 const accessory = { erp_code: '00.12001', short_name: '钥匙扣' };
@@ -30,4 +30,9 @@ test('white double keyboard and black speaker match exact main product combinati
   assert.equal(model, '白色双键盘+黑色音箱');
   assert.deepEqual(resolveShippingAccessories(group,model,modelList,erp),{names:'麦克风、白色鼓棒',missing:[]});
   assert.deepEqual(resolveShippingAccessories(group,'',modelList,erp),{names:'麦克风',missing:[]});
+});
+
+test('exact configured shop name resolves to its platform abbreviation', () => {
+  assert.equal(resolveShippingPlatform('音乐密码拼多多', ['拼多多视感店','拼多多旗舰店']), '拼多多旗舰店');
+  assert.equal(resolveShippingPlatform('音乐密码拼多多', ['拼多多视感店','拼多多旗舰店'], [{shopName:'音乐密码拼多多',shortName:'拼多多视感店'}]), '拼多多视感店');
 });

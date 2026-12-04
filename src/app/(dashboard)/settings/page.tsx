@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Plus, Trash2, Save, Settings, ChevronRight } from "lucide-react";
+import { readPlatformMappings, type PlatformMapping } from "@/lib/platform-mappings";
 
 interface ModelItem {
   name: string;
@@ -19,6 +20,7 @@ interface ReasonItem {
 
 interface ConfigData {
   platforms: string[];
+  platformMappings: PlatformMapping[];
   afterSalesTypes: string[];
   defectives: ModelItem[];
   models: ModelItem[];
@@ -28,6 +30,7 @@ interface ConfigData {
 export default function SettingsPage() {
   const [config, setConfig] = useState<ConfigData>({
     platforms: [],
+    platformMappings: [],
     afterSalesTypes: [],
     defectives: [],
     models: [],
@@ -60,6 +63,7 @@ export default function SettingsPage() {
       if (data.success) {
         setConfig({
           platforms: data.data.platforms || [],
+          platformMappings: readPlatformMappings(data.data.platformMappings, data.data.platforms || []),
           afterSalesTypes: data.data.afterSalesTypes || [],
           defectives: data.data.defectives || [],
           models: data.data.models || [],
@@ -161,34 +165,17 @@ export default function SettingsPage() {
             </CardHeader>
             <CardContent>
               <div className="space-y-2">
-                {config.platforms.map((item, index) => (
-                  <div key={index} className="flex items-center gap-2">
-                    <Input
-                      value={item}
-                      onChange={(e) => updateItem("platforms", index, e.target.value)}
-                      placeholder="平台名称"
-                      disabled={!isAdmin}
-                    />
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => removeItem("platforms", index)}
-                      disabled={!isAdmin}
-                      className="text-red-500 hover:text-red-700 hover:bg-red-50"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </Button>
+                <div className="grid grid-cols-[1fr_1fr_36px] gap-2 text-sm font-medium text-gray-600"><span>店铺名称</span><span>平台简称</span><span /></div>
+                {config.platformMappings.map((item, index) => (
+                  <div key={index} className="grid grid-cols-[1fr_1fr_36px] items-center gap-2">
+                    <Input value={item.shopName} placeholder="旺店通店铺名称" disabled={!isAdmin} onChange={event => setConfig(previous => ({ ...previous, platformMappings: previous.platformMappings.map((row, i) => i === index ? { ...row, shopName: event.target.value } : row) }))}/>
+                    <Input value={item.shortName} placeholder="平台简称" disabled={!isAdmin} onChange={event => setConfig(previous => ({ ...previous, platformMappings: previous.platformMappings.map((row, i) => i === index ? { ...row, shortName: event.target.value } : row) }))}/>
+                    <Button variant="ghost" size="sm" aria-label="删除平台" disabled={!isAdmin} className="text-red-500" onClick={() => setConfig(previous => ({ ...previous, platformMappings: previous.platformMappings.filter((_, i) => i !== index) }))}><Trash2 className="w-4 h-4"/></Button>
                   </div>
                 ))}
               </div>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => addItem("platforms")}
-                disabled={!isAdmin}
-                className="mt-3"
-              >
-                <Plus className="w-4 h-4 mr-1" /> 添加平台
+              <Button variant="outline" size="sm" disabled={!isAdmin} className="mt-3" onClick={() => setConfig(previous => ({ ...previous, platformMappings: [...previous.platformMappings, { shopName: '', shortName: '' }] }))}>
+                <Plus className="w-4 h-4 mr-1"/> 添加平台
               </Button>
             </CardContent>
           </Card>

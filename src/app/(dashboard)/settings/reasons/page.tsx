@@ -1,5 +1,6 @@
 "use client";
 
+import { usePageState } from '@/hooks/use-page-state';
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
@@ -24,8 +25,8 @@ export default function ReasonsPage() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<{ type: "success" | "error"; text: string } | null>(null);
-  const [expandedItems, setExpandedItems] = useState<Set<number>>(new Set([0]));
-  const [expandedChildren, setExpandedChildren] = useState<Set<string>>(new Set()); // "parentIndex-childIndex"
+  const [expandedItems, setExpandedItems] = usePageState<Set<number>>("settings/reasons/page.tsx:expandedItems", new Set([0]));
+  const [expandedChildren, setExpandedChildren] = usePageState<Set<string>>("settings/reasons/page.tsx:expandedChildren", new Set()); // "parentIndex-childIndex"
   const [userRole, setUserRole] = useState<string>("");
   const isAdmin = userRole === "admin";
 

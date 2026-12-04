@@ -1,5 +1,6 @@
 'use client';
 
+import { usePageState } from '@/hooks/use-page-state';
 import { useState, useEffect, useRef } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -27,12 +28,12 @@ interface ReasonStat {
 }
 
 export default function QualityReportPage() {
-  const [startDate, setStartDate] = useState(() => {
+  const [startDate, setStartDate] = usePageState("reports/quality/page.tsx:startDate", () => {
     const today = new Date();
     const firstDay = new Date(today.getFullYear(), today.getMonth(), 1);
     return firstDay.toISOString().split('T')[0];
   });
-  const [endDate, setEndDate] = useState(() => {
+  const [endDate, setEndDate] = usePageState("reports/quality/page.tsx:endDate", () => {
     const today = new Date();
     return today.toISOString().split('T')[0];
   });

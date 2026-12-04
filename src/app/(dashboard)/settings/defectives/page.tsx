@@ -1,5 +1,6 @@
 "use client";
 
+import { usePageState } from '@/hooks/use-page-state';
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
@@ -18,7 +19,7 @@ export default function DefectivesPage() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<{ type: "success" | "error"; text: string } | null>(null);
-  const [expandedItems, setExpandedItems] = useState<Set<number>>(new Set([0]));
+  const [expandedItems, setExpandedItems] = usePageState<Set<number>>("settings/defectives/page.tsx:expandedItems", new Set([0]));
 
   useEffect(() => {
     fetchData();

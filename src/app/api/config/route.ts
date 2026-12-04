@@ -1,9 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseClient } from "@/storage/database/supabase-client";
 import { startScheduledBackup, stopScheduledBackup } from "@/lib/backup-scheduler";
+import { readPlatformMappings, type PlatformMapping } from "@/lib/platform-mappings";
 
 // 默认配置数据（数组格式，前端期望的格式）
 const defaultConfig = {
+  platformMappings: [] as PlatformMapping[],
   platforms: [
     "天猫", "京东POP", "京东自营", "抖音", "抖音企业店", "拼多多视感店",
     "拼多多旗舰店", "小红书", "快手", "得物格势", "得物视感", "B站",
@@ -29,6 +31,8 @@ const defaultConfig = {
     retentionDays: 30
   }
 };
+
+defaultConfig.platformMappings = readPlatformMappings(undefined, defaultConfig.platforms);
 
 // 对象转数组格式（数据库存储的是对象，前端需要数组格式）
 function convertReasonsToArray(obj: Record<string, unknown>): Array<{ name: string; children: string[] }> {
@@ -82,6 +86,8 @@ export async function GET(request: NextRequest) {
     for (const item of configs) {
       if (item.config_key === "platforms") {
         mergedConfig.platforms = item.config_value || defaultConfig.platforms;
+      } else if (item.config_key === "platformMappings") {
+        // Platform mappings are normalized after the other config keys are read.
       } else if (item.config_key === "afterSalesTypes") {
         mergedConfig.afterSalesTypes = item.config_value || defaultConfig.afterSalesTypes;
       } else if (item.config_key === "afterSalesReasons") {
@@ -97,6 +103,7 @@ export async function GET(request: NextRequest) {
       }
     }
 
+    mergedConfig.platformMappings = readPlatformMappings(configs.find(item => item.config_key === "platformMappings")?.config_value, mergedConfig.platforms);
     return NextResponse.json({ success: true, data: mergedConfig });
   } catch (error) {
     console.error("Get config error:", error);
@@ -121,9 +128,20 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    if (config.platformMappings !== undefined) {
+      if (!Array.isArray(config.platformMappings)) return NextResponse.json({ success: false, error: "平台配置格式错误" }, { status: 400 });
+      const mappings = readPlatformMappings(config.platformMappings, []).map(row => ({ shopName: row.shopName.trim(), shortName: row.shortName.trim() }));
+      const names = mappings.map(row => row.shopName.toLowerCase()).filter(Boolean);
+      if (mappings.length !== config.platformMappings.length || mappings.some(row => !row.shortName || row.shopName.length > 200 || row.shortName.length > 50) || new Set(names).size !== names.length) {
+        return NextResponse.json({ success: false, error: "请填写平台简称，店铺名称不能重复" }, { status: 400 });
+      }
+      config.platformMappings = mappings;
+      config.platforms = [...new Set(mappings.map(row => row.shortName))];
+    }
     // 保存各个配置项
     const configKeys = [
       "platforms",
+      "platformMappings",
       "afterSalesTypes",
       "afterSalesReasons",
       "models",
@@ -133,7 +151,7 @@ export async function POST(request: NextRequest) {
 
     for (const key of configKeys) {
       if (config[key] !== undefined) {
-        if (key === "models") {
+        if (key === "models" || key === "platformMappings" || key === "platforms") {
           const { data: updated, error: updateError } = await supabase.from("system_config").update({ config_value: config[key] }).eq("config_key", key).select("config_key");
           if (updateError) throw updateError;
           if (!updated?.length) {
@@ -164,6 +182,18 @@ export async function POST(request: NextRequest) {
       }
     }
 
+    if (Array.isArray(config.platformMappings)) {
+      // Fill missing platform abbreviations for previously synchronized records using saved exact mappings.
+      for (const row of config.platformMappings as PlatformMapping[]) {
+        if (!row.shopName) continue;
+        for (const missing of [null, ""]) {
+          let query = supabase.from("after_sales_orders").update({ platform: row.shortName }).eq("shipping_source_shop", row.shopName).in("recorder", ["旺店通自动导入", "旺店通手动同步"]);
+          query = missing === null ? query.is("platform", null) : query.eq("platform", missing);
+          const { error } = await query;
+          if (error) throw error;
+        }
+      }
+    }
     // 如果备份配置有变化，重启定时任务
     if (config.backupConfig) {
       console.log("[Config POST] Restarting backup scheduler with new config");

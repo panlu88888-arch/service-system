@@ -28,7 +28,14 @@ BEGIN
  IF track IS DISTINCT FROM 'TEST-RETURN-UPDATED' THEN RAISE EXCEPTION 'Return tracking did not update'; END IF;
  SELECT count(*) INTO n FROM public.after_sales_orders WHERE order_no LIKE test_no||'%';
  IF n<>3 THEN RAISE EXCEPTION 'Expected 3 after-sales rows'; END IF;
- RAISE NOTICE 'PASS: deduplication, eligible types, notifications, after-sales creation and tracking update';
+ UPDATE public.wangdiantong_returns SET manual_sync=true, sync_status='pending' WHERE return_no=test_no||'4';
+ result:=public.sync_wdt_returns(payload);
+ IF (result->>'created')::int<>1 THEN RAISE EXCEPTION 'Manual refund sync failed: %',result; END IF;
+ IF NOT EXISTS(SELECT 1 FROM public.after_sales_orders WHERE order_no=test_no||'4' AND after_sales_type='退货' AND recorder='旺店通手动同步') THEN RAISE EXCEPTION 'Manual refund origin/type wrong'; END IF;
+ UPDATE public.wangdiantong_returns SET tracking_no='TEST-MANUAL-TRACK' WHERE return_no=test_no||'4';
+ result:=public.sync_wdt_returns(payload);
+ IF NOT EXISTS(SELECT 1 FROM public.after_sales_orders WHERE order_no=test_no||'4' AND return_logistics_no='TEST-MANUAL-TRACK') THEN RAISE EXCEPTION 'Manual tracking update failed'; END IF;
+ RAISE NOTICE 'PASS: automatic eligible types, manual refund recovery, deduplication, notice and tracking update';
 END $$;
 RESET ROLE;
 ROLLBACK;

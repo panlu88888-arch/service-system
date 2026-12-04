@@ -1,5 +1,6 @@
 "use client";
 
+import { usePageState } from '@/hooks/use-page-state';
 import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -134,8 +135,8 @@ export default function ReturnPage() {
   const { config } = useConfig();
   const [orders, setOrders] = useState<ReturnOrder[]>([]);
   const [loading, setLoading] = useState(true);
-  const [searchInput, setSearchInput] = useState("");
-  const [filters, setFilters] = useState<Record<string, string>>(() => {
+  const [searchInput, setSearchInput] = usePageState("return/page.tsx:searchInput", "");
+  const [filters, setFilters] = usePageState<Record<string, string>>("return/page.tsx:filters", () => {
     const today = new Date();
     const year = today.getFullYear();
     const month = today.getMonth();
@@ -148,17 +149,17 @@ export default function ReturnPage() {
       models: "双键盘,双键盘+音箱",
     };
   });
-  const [currentPage, setCurrentPage] = useState(1);
-  const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
+  const [currentPage, setCurrentPage] = usePageState("return/page.tsx:currentPage", 1);
+  const [pageSize, setPageSize] = usePageState("return/page.tsx:pageSize", DEFAULT_PAGE_SIZE);
   const [selectedRows, setSelectedRows] = useState<Set<string>>(new Set());
   const [editDialogOpen, setEditDialogOpen] = useState(false);
   const [addDialogOpen, setAddDialogOpen] = useState(false);
   const [editOrder, setEditOrder] = useState<ReturnOrder | null>(null);
 
-  const [activePlatformTab, setActivePlatformTab] = useState("all");
-  const [activeStatusTab, setActiveStatusTab] = useState("all");
-  const [timeRange, setTimeRange] = useState("thisMonth");
-  const [customRange, setCustomRange] = useState({ start: "", end: "" });
+  const [activePlatformTab, setActivePlatformTab] = usePageState("return:activePlatformTab", "all");
+  const [activeStatusTab, setActiveStatusTab] = usePageState("return:activeStatusTab", "all");
+  const [timeRange, setTimeRange] = usePageState("return/page.tsx:timeRange", "thisMonth");
+  const [customRange, setCustomRange] = usePageState("return:customRange", { start: "", end: "" });
   const [importDialogOpen, setImportDialogOpen] = useState(false);
   const [importData, setImportData] = useState<Record<string, string> | null>(null);
   const [batchDeleting, setBatchDeleting] = useState(false);
@@ -167,7 +168,7 @@ export default function ReturnPage() {
 
   
   // 列可见性状态 - 默认全部显示
-  const [visibleColumns, setVisibleColumns] = useState<Set<string>>(() => {
+  const [visibleColumns, setVisibleColumns] = usePageState<Set<string>>("return/page.tsx:visibleColumns", () => {
     if (typeof window !== "undefined") {
       const saved = localStorage.getItem("return_columns");
       if (saved) {
@@ -654,10 +655,11 @@ export default function ReturnPage() {
   const paginatedOrders = filteredOrders.slice((currentPage - 1) * pageSize, currentPage * pageSize);
   const totalPages = Math.ceil(filteredOrders.length / pageSize);
 
-  // 当平台或状态切换时重置页码
+  const previousTabs = useRef([activePlatformTab, activeStatusTab]);
   useEffect(() => {
-    setCurrentPage(1);
-  }, [activePlatformTab, activeStatusTab]);
+    if (previousTabs.current[0] !== activePlatformTab || previousTabs.current[1] !== activeStatusTab) setCurrentPage(1);
+    previousTabs.current = [activePlatformTab, activeStatusTab];
+  }, [activePlatformTab, activeStatusTab, setCurrentPage]);
 
   return (
     <div className="bg-gray-50">

@@ -1,5 +1,6 @@
 "use client";
 
+import { usePageState } from '@/hooks/use-page-state';
 import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -35,8 +36,8 @@ export default function ErpCodesPage() {
   const { refresh: refreshGlobalErpCodes } = useErpCodes();
   const [erpCodes, setErpCodes] = useState<ErpCode[]>([]);
   const [selected, setSelected] = useState<Set<string>>(new Set());
-  const [keyword, setKeyword] = useState("");
-  const [typeFilter, setTypeFilter] = useState("all");
+  const [keyword, setKeyword] = usePageState("settings/erp-codes/page.tsx:keyword", "");
+  const [typeFilter, setTypeFilter] = usePageState("settings/erp-codes/page.tsx:typeFilter", "all");
   const [batchType, setBatchType] = useState("副品");
   const [batchSaving, setBatchSaving] = useState(false);
   const filteredCodes = erpCodes.filter(code => (typeFilter === "all" || (code.product_type || "") === typeFilter) && [code.erp_code, code.name, code.short_name].some(value => (value || "").toLowerCase().includes(keyword.trim().toLowerCase())));

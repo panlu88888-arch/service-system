@@ -1,5 +1,6 @@
 "use client";
 
+import { usePageState } from '@/hooks/use-page-state';
 import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -76,9 +77,9 @@ interface CustomParam {
 export default function ProductParamsPage() {
   const [data, setData] = useState<ProductParam[]>([]);
   const [total, setTotal] = useState(0);
-  const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(20);
-  const [search, setSearch] = useState("");
+  const [page, setPage] = usePageState("product-params/page.tsx:page", 1);
+  const [pageSize, setPageSize] = usePageState("product-params/page.tsx:pageSize", 20);
+  const [search, setSearch] = usePageState("product-params/page.tsx:search", "");
   const [loading, setLoading] = useState(false);
   const [selectedIds, setSelectedIds] = useState<number[]>([]);
 

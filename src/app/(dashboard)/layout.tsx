@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useRouter, usePathname } from "next/navigation";
 import Link, { useLinkStatus } from "next/link";
 import { Loader2, LogOut, User, ChevronDown, ChevronRight, X } from "lucide-react";
@@ -123,6 +123,52 @@ function WorkspaceTabs({ menus, userId }: { menus: NavItem[]; userId: string }) 
     </nav>
   );
 }
+const scrollPositions = new Map<string, number>();
+
+function PageScroll({ pageKey, children }: { pageKey: string; children: React.ReactNode }) {
+  const viewport = useRef<HTMLDivElement>(null);
+  const content = useRef<HTMLDivElement>(null);
+  const restoring = useRef(false);
+  useLayoutEffect(() => {
+    const element = viewport.current;
+    if (!element || !content.current) return;
+    const target = scrollPositions.get(pageKey) ?? 0;
+    restoring.current = target > 0;
+    const restore = () => {
+      if (!restoring.current) return;
+      element.scrollTop = target;
+      if (element.scrollTop >= target - 1) restoring.current = false;
+    };
+    const stop = () => {
+      restoring.current = false;
+      scrollPositions.set(pageKey, element.scrollTop);
+    };
+    // The list may be short while its API request is still loading.
+    const observer = new ResizeObserver(restore);
+    observer.observe(content.current);
+    observer.observe(element);
+    element.addEventListener('wheel', stop, { passive: true });
+    element.addEventListener('touchstart', stop, { passive: true });
+    element.addEventListener('pointerdown', stop);
+    element.addEventListener('keydown', stop);
+    restore();
+    return () => {
+      observer.disconnect();
+      element.removeEventListener('wheel', stop);
+      element.removeEventListener('touchstart', stop);
+      element.removeEventListener('pointerdown', stop);
+      element.removeEventListener('keydown', stop);
+    };
+  }, [pageKey]);
+  return (
+    <div ref={viewport} className="flex-1 overflow-auto" style={{ minHeight: 0 }} onScroll={event => {
+      if (!restoring.current) scrollPositions.set(pageKey, event.currentTarget.scrollTop);
+    }}>
+      <div ref={content} className="min-h-full flow-root">{children}</div>
+    </div>
+  );
+}
+
 export default function DashboardLayout({ children }: DashboardLayoutProps) {
   const router = useRouter();
   const pathname = usePathname();
@@ -243,7 +289,7 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
     <div className="fixed inset-0 flex bg-gray-50">
       {/* Sidebar */}
       <aside 
-        className={`${sidebarOpen ? "w-[134px]" : "w-14"} h-full bg-white border-r border-gray-200 transition-all duration-200 flex flex-col flex-shrink-0 overflow-hidden`}
+        className={`${sidebarOpen ? "w-[184px]" : "w-14"} h-full bg-white border-r border-gray-200 transition-all duration-200 flex flex-col flex-shrink-0 overflow-hidden`}
         style={{ height: '100vh' }}
       >
         {/* Logo */}
@@ -274,16 +320,16 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
                 <div key={item.href}>
                   <button
                     onClick={() => toggleMenu(item.href)}
-                    className={`w-full flex items-center mx-1 my-0.5 px-2 py-2 rounded-lg transition-colors ${
+                    className={`w-[calc(100%_-_8px)] flex items-center mx-1 my-0.5 px-2 py-2 gap-1 rounded-lg transition-colors ${
                       isSubActive
                         ? "bg-blue-50 text-blue-600 font-medium"
                         : "text-gray-600 hover:bg-gray-50 hover:text-gray-900"
                     }`}
                   >
                     <span className="text-base">{item.icon}</span>
-                    <span className="ml-2 text-sm whitespace-nowrap flex-1 text-left">{item.label}</span>
-                    {item.href === "/wangdiantong-orders" && returnNotices>0 && <span className="rounded-full bg-red-600 text-white px-1 text-[10px]">{returnNotices>99?"99+":returnNotices}</span>}
-                    <ChevronRight className={`h-3 w-3 transition-transform ${isExpanded ? "rotate-90" : ""}`} />
+                    <span className="ml-1 text-sm whitespace-nowrap flex-1 min-w-0 text-left">{item.label}</span>
+                    {item.href === "/wangdiantong-orders" && returnNotices>0 && <span className="shrink-0 rounded-full bg-red-600 text-white px-1.5 text-[10px] leading-4">{returnNotices>99?"99+":returnNotices}</span>}
+                    <ChevronRight className={`h-3 w-3 shrink-0 transition-transform ${isExpanded ? "rotate-90" : ""}`} />
                   </button>
                   {/* 子菜单 - 仅在展开时显示 */}
                   {isExpanded && (
@@ -298,9 +344,9 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
                               : "text-gray-500 hover:bg-gray-50 hover:text-gray-900"
                           }`}
                         >
-                          <span className="text-sm mr-1.5">{child.icon}</span>
-                          <span className="text-sm whitespace-nowrap">{child.label}</span>
-                          {child.href === "/wangdiantong-orders/returns" && returnNotices>0 && <span className="rounded-full bg-red-600 text-white px-1 text-[10px]">{returnNotices>99?"99+":returnNotices}</span>}
+                          <span className="text-sm mr-1.5 shrink-0">{child.icon}</span>
+                          <span className="text-sm whitespace-nowrap flex-1 min-w-0">{child.label}</span>
+                          {child.href === "/wangdiantong-orders/returns" && returnNotices>0 && <span className="shrink-0 rounded-full bg-red-600 text-white px-1.5 text-[10px] leading-4">{returnNotices>99?"99+":returnNotices}</span>}
                           <NavigationPending />
                         </Link>
                       ))}
@@ -366,9 +412,9 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
         <WorkspaceTabs key={user.id} userId={user.id} menus={[...navItems, ...systemMenu]} />
         {returnNotices>0 && <Link href="/wangdiantong-orders/returns" className="shrink-0 bg-amber-50 border-b border-amber-200 px-4 py-2 text-sm text-amber-800 flex items-center justify-between"><span>🔔 旺店通有 {returnNotices} 条新的退货、换货或维修申请</span><span className="font-medium">查看退换管理 →</span></Link>}
         {/* Page Content */}
-        <div className="flex-1 overflow-auto" style={{ minHeight: 0 }}>
+        <PageScroll key={user.id + pathname} pageKey={user.id + pathname}>
           {children}
-        </div>
+        </PageScroll>
       </main>
 
       {/* AI Customer Service Window */}

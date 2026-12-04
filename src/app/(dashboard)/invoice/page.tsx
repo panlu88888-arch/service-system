@@ -1,5 +1,6 @@
 "use client";
 
+import { usePageState } from '@/hooks/use-page-state';
 import { useState, useEffect, useCallback, useRef } from "react";
 import {
   Table,
@@ -70,10 +71,10 @@ export default function InvoicePage() {
     totalOrders: 0,
     totalAmount: "0.00",
   });
-  const [filters, setFilters] = useState<Record<string, string>>({});
-  const [searchInput, setSearchInput] = useState("");
-  const [currentPage, setCurrentPage] = useState(1);
-  const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
+  const [filters, setFilters] = usePageState<Record<string, string>>("invoice/page.tsx:filters", {});
+  const [searchInput, setSearchInput] = usePageState("invoice/page.tsx:searchInput", "");
+  const [currentPage, setCurrentPage] = usePageState("invoice/page.tsx:currentPage", 1);
+  const [pageSize, setPageSize] = usePageState("invoice/page.tsx:pageSize", DEFAULT_PAGE_SIZE);
   const [selectedRows, setSelectedRows] = useState<Set<string>>(new Set());
   const [editOrder, setEditOrder] = useState<Order | null>(null);
   const [batchDeleting, setBatchDeleting] = useState(false);

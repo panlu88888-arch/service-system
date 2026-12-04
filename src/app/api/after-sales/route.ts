@@ -40,6 +40,8 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ success: false, error: "Database not initialized" }, { status: 500 });
   }
 
+  const focusId = searchParams.get("focusId")?.trim();
+  if (focusId && !/^[a-zA-Z0-9_-]{1,36}$/.test(focusId)) return NextResponse.json({ success: false, error: "售后订单 ID 无效" }, { status: 400 });
   const exactOrderNo = searchParams.get("exactOrderNo")?.trim();
   if (exactOrderNo) {
     if (exactOrderNo.length > 200) return NextResponse.json({ success: false, error: "订单号过长" }, { status: 400 });
@@ -58,6 +60,7 @@ export async function GET(request: NextRequest) {
     const startOfYear = `${new Date().getFullYear()}-01-01`;
     let list = supabase.from("after_sales_orders").select("*", { count: "exact" })
       .order("date", { ascending: false }).order("created_at", { ascending: false }).order("id");
+    if (focusId) list = list.eq("id", focusId);
     if (platform) list = list.eq("platform", platform);
     if (afterSalesType) list = list.eq("after_sales_type", afterSalesType);
     if (recorder) list = list.eq("recorder", recorder);

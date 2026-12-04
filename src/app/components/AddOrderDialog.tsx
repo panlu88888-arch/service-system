@@ -207,13 +207,13 @@ export default function AddOrderDialog({ open, onOpenChange, onSuccess, defaultD
 
   useEffect(() => {
     if (open && sourceOrder && matchData) {
-      const values = shippingPrefill(sourceOrder, matchData.config.models, matchData.config.platforms, matchData.erpCodes);
+      const values = shippingPrefill(sourceOrder, matchData.config.models, matchData.config.platforms, matchData.erpCodes, matchData.config.platformMappings);
       setFormData(prev => ({ ...prev, model: values.model, platform: values.platform, defective: resolveShippingAccessories(sourceOrder, values.model, matchData.config.models, matchData.erpCodes).names }));
     }
   }, [open, sourceOrder, matchData]);
 
   function prefill(group: ShippingOrderGroup) {
-    const values = shippingPrefill(group, config?.models || [], platformOptions, erpCodes);
+    const values = shippingPrefill(group, config?.models || [], platformOptions, erpCodes, config?.platformMappings);
     const accessories = resolveShippingAccessories(group, values.model, config?.models || [], erpCodes);
     return { ...values, defective: accessories.names };
   }

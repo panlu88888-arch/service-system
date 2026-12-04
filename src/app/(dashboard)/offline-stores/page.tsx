@@ -1,5 +1,6 @@
 'use client';
 
+import { usePageState } from '@/hooks/use-page-state';
 import { useState, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
 import { RefreshCw, MapPin, Store, Search, Copy, Check } from 'lucide-react';
@@ -21,9 +22,9 @@ export default function OfflineStoresPage() {
   const [error, setError] = useState('');
   const [syncing, setSyncing] = useState(false);
   const [lastSync, setLastSync] = useState<Date | null>(null);
-  const [searchTerm, setSearchTerm] = useState('');
-  const [selectedRegion, setSelectedRegion] = useState('');
-  const [selectedBrand, setSelectedBrand] = useState('');
+  const [searchTerm, setSearchTerm] = usePageState("offline-stores/page.tsx:searchTerm", '');
+  const [selectedRegion, setSelectedRegion] = usePageState("offline-stores:region", '');
+  const [selectedBrand, setSelectedBrand] = usePageState("offline-stores:brand", '');
   const [copiedId, setCopiedId] = useState<number | null>(null);
 
   const fetchStores = async () => {

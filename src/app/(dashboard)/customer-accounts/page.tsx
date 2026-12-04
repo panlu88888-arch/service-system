@@ -1,5 +1,6 @@
 "use client";
 
+import { usePageState } from '@/hooks/use-page-state';
 import { useState, useEffect, useMemo } from "react";
 import {
   Search,
@@ -47,7 +48,7 @@ interface ShopGroup {
 export default function CustomerAccountsPage() {
   const [accounts, setAccounts] = useState<CustomerAccount[]>([]);
   const [loading, setLoading] = useState(true);
-  const [search, setSearch] = useState("");
+  const [search, setSearch] = usePageState("customer-accounts/page.tsx:search", "");
   const [dialogOpen, setDialogOpen] = useState(false);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [currentAccount, setCurrentAccount] = useState<CustomerAccount | null>(
@@ -55,7 +56,7 @@ export default function CustomerAccountsPage() {
   );
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState(false);
-  const [expandedShops, setExpandedShops] = useState<Set<string>>(new Set());
+  const [expandedShops, setExpandedShops] = usePageState<Set<string>>("customer-accounts/page.tsx:expandedShops", new Set());
 
   // 表单数据
   const [formData, setFormData] = useState({

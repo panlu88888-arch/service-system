@@ -1,5 +1,6 @@
 'use client';
 
+import { usePageState } from '@/hooks/use-page-state';
 import { useState, useEffect, useCallback } from 'react';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -70,7 +71,7 @@ interface Holiday {
 }
 
 export default function StaffSchedulePage() {
-  const [currentDate, setCurrentDate] = useState(new Date());
+  const [currentDate, setCurrentDate] = usePageState("staff-schedule/page.tsx:currentDate", new Date());
   const [staffSchedules, setStaffSchedules] = useState<StaffSchedule[]>([]);
   const [staffConfig, setStaffConfig] = useState<StaffConfig[]>([]);
   const [loading, setLoading] = useState(false);

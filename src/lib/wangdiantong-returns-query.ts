@@ -4,7 +4,7 @@ import { columns } from '@/lib/wangdiantong-returns-import';
 export function orderQuery(params: URLSearchParams) {
   const db = getSupabaseClient();
   if (!db) throw new Error('数据库未配置');
-  let query = db.from('wangdiantong_returns').select(['source_key', 'notice_pending', 'sync_status', 'sync_message', 'after_sales_id', ...columns.map(([,key]) => key)].join(','), { count: 'exact' });
+  let query = db.from('wangdiantong_returns').select(['source_key', 'notice_pending', 'sync_status', 'sync_message', 'after_sales_id', 'manual_sync', ...columns.map(([,key]) => key)].join(','), { count: 'exact' });
   const search = params.get('search')?.trim().slice(0, 200);
   const shop = params.get('shop')?.trim().slice(0, 200);
   const type = params.get('type')?.trim().slice(0, 200);

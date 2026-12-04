@@ -1,5 +1,6 @@
 'use client';
 
+import { usePageState } from '@/hooks/use-page-state';
 import Link from 'next/link';
 import { useConfig } from '@/contexts/config-context';
 import { useErpCodes } from '@/contexts/erp-code-context';
@@ -27,8 +28,8 @@ export default function WangdiantongOrders() {
   const { loading: configLoading } = useConfig();
   const { loading: erpLoading } = useErpCodes();
   const [applied, setApplied] = useSessionFilters('wangdiantong-orders', initial);
-  const [filters, setFilters] = useState(() => ({ ...applied }));
-  const [page, setPage] = useState(1);
+  const [filters, setFilters] = usePageState("wangdiantong-orders/page.tsx:filters", () => ({ ...applied }));
+  const [page, setPage] = usePageState("wangdiantong-orders/page.tsx:page", 1);
   const [rows, setRows] = useState<Row[]>([]);
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);

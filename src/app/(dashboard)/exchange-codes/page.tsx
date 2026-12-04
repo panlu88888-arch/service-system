@@ -1,5 +1,6 @@
 'use client';
 
+import { usePageState } from '@/hooks/use-page-state';
 import { useState, useEffect, useCallback } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -70,9 +71,9 @@ export default function ExchangeCodesPage() {
     return initial;
   });
   
-  const [activeType, setActiveType] = useState('尤克里里');
-  const [search, setSearch] = useState('');
-  const [usedFilter, setUsedFilter] = useState<string | undefined>(undefined);
+  const [activeType, setActiveType] = usePageState("exchange-codes:type", '尤克里里');
+  const [search, setSearch] = usePageState("exchange-codes/page.tsx:search", '');
+  const [usedFilter, setUsedFilter] = usePageState<string | undefined>("exchange-codes/page.tsx:usedFilter", undefined);
   const [copyingId, setCopyingId] = useState<number | null>(null);
   const [copiedId, setCopiedId] = useState<number | null>(null);
   const [addDialogOpen, setAddDialogOpen] = useState(false);
