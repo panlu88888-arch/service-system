@@ -3,7 +3,7 @@ SET LOCAL lock_timeout='5s';
 SET LOCAL statement_timeout='30s';
 SET ROLE vision_support_stage_api;
 DO $$
-DECLARE result jsonb; source jsonb; payload jsonb; test_no text:='codex-test-'||gen_random_uuid()::text; types text[]:=ARRAY['退货','换货','维修','退款','退款不退货']; i int; k text; track text; n int;
+DECLARE result jsonb; source jsonb; payload jsonb; late_tracking_payload jsonb; test_no text:='codex-test-'||gen_random_uuid()::text; types text[]:=ARRAY['退货','换货','维修','退款','退款不退货']; i int; k text; track text; n int; linked_id text;
 BEGIN
  FOR i IN 1..5 LOOP
    k:=encode(sha256(convert_to(test_no||i::text,'UTF8')),'hex');
@@ -28,6 +28,32 @@ BEGIN
  IF track IS DISTINCT FROM 'TEST-RETURN-UPDATED' THEN RAISE EXCEPTION 'Return tracking did not update'; END IF;
  SELECT count(*) INTO n FROM public.after_sales_orders WHERE order_no LIKE test_no||'%';
  IF n<>3 THEN RAISE EXCEPTION 'Expected 3 after-sales rows'; END IF;
+ -- Reimport the same exchange after tracking appears. The warehouse's outbound
+ -- tracking is deliberately different and must never become return logistics.
+ k:=encode(sha256(convert_to(test_no||'2','UTF8')),'hex');
+ SELECT after_sales_id INTO STRICT linked_id FROM public.wangdiantong_returns WHERE source_key=k;
+ IF NOT EXISTS(SELECT 1 FROM public.after_sales_orders WHERE id=linked_id AND coalesce(return_logistics_no,'')='') THEN
+   RAISE EXCEPTION 'Expected an already linked exchange without return tracking';
+ END IF;
+ SELECT jsonb_build_array(to_jsonb(r)) INTO source FROM public.wangdiantong_returns r WHERE source_key=k;
+ late_tracking_payload:=jsonb_build_array(jsonb_build_object('source_key',k,'shop','测试店','order_no',test_no||'2','platform','天猫','new_id',gen_random_uuid()::text,
+   'shipping_items',jsonb_build_array(jsonb_build_object('tracking_no','TEST-OUTBOUND-TRACK'))));
+ result:=public.import_wangdiantong_returns(
+   jsonb_set(jsonb_set(source,'{0,tracking_no}','"TEST-LATE-RETURN-TRACK"'),'{0,process_status}','"已完成"'),
+   'day-three.csv','synthetic-test',0,0);
+ IF (result->>'inserted')::int<>0 OR (result->>'updated')::int<>1 THEN RAISE EXCEPTION 'Later export must update the original return: %',result; END IF;
+ result:=public.sync_wdt_returns(late_tracking_payload);
+ IF (result->>'created')::int<>0 OR (result->>'linked')::int<>1 OR NOT EXISTS(
+   SELECT 1 FROM public.wangdiantong_returns r JOIN public.after_sales_orders a ON a.id=r.after_sales_id
+   WHERE r.source_key=k AND a.id=linked_id AND r.tracking_no='TEST-LATE-RETURN-TRACK' AND a.return_logistics_no=r.tracking_no
+ ) THEN RAISE EXCEPTION 'Logistics must be filled on the original linked case: %',result; END IF;
+ SELECT jsonb_build_array(to_jsonb(r)) INTO source FROM public.wangdiantong_returns r WHERE source_key=k;
+ result:=public.import_wangdiantong_returns(source,'day-three-repeat.csv','synthetic-test',0,0);
+ IF (result->>'unchanged')::int<>1 THEN RAISE EXCEPTION 'Repeated export must be ignored: %',result; END IF;
+ result:=public.import_wangdiantong_returns(jsonb_set(source,'{0,tracking_no}','""'),'blank-tracking.csv','synthetic-test',0,0);
+ IF (result->>'unchanged')::int<>1 THEN RAISE EXCEPTION 'An empty export must preserve existing return tracking: %',result; END IF;
+ result:=public.sync_wdt_returns(late_tracking_payload);
+ IF (result->>'created')::int<>0 OR (result->>'linked')::int<>0 THEN RAISE EXCEPTION 'Unchanged exports must not resync the case: %',result; END IF;
  UPDATE public.wangdiantong_returns SET manual_sync=true, sync_status='pending' WHERE return_no=test_no||'4';
  result:=public.sync_wdt_returns(payload);
  IF (result->>'created')::int<>1 THEN RAISE EXCEPTION 'Manual refund sync failed: %',result; END IF;
