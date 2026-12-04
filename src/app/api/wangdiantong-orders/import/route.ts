@@ -1,0 +1,32 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { getSupabaseClient } from '@/storage/database/supabase-client';
+import { readAppSession, sessionCookie } from '@/lib/app-session';
+import { maxFileSize, parseOrders } from '@/lib/wangdiantong-import';
+
+export async function POST(request: NextRequest) {
+  const user = await readAppSession(request.cookies.get(sessionCookie)?.value);
+  if (!user) return NextResponse.json({ success: false, error: '请先登录' }, { status: 401 });
+  let parsed;
+  let filename: string;
+  try {
+    const form = await request.formData();
+    const file = form.get('file');
+    if (!(file instanceof File) || !file.size) throw new Error('请选择订单文件');
+    if (file.size > maxFileSize) throw new Error('文件不能超过 20 MB');
+    filename = file.name;
+    parsed = parseOrders(Buffer.from(await file.arrayBuffer()), filename);
+  } catch (error) {
+    return NextResponse.json({ success: false, error: error instanceof Error ? error.message : '导入文件无效' }, { status: 400 });
+  }
+  const db = getSupabaseClient();
+  if (!db) return NextResponse.json({ success: false, error: '数据库未配置' }, { status: 503 });
+  const { data, error } = await db.rpc('import_wangdiantong_orders', {
+    p_rows: parsed.orders, p_filename: filename, p_user: user.displayName || user.username,
+    p_summary: parsed.summaryRows, p_duplicates: parsed.duplicateRows,
+  });
+  if (error) {
+    console.error('旺店通订单导入失败', error.code);
+    return NextResponse.json({ success: false, error: '数据库导入失败，本次数据未提交' }, { status: 500 });
+  }
+  return NextResponse.json({ success: true, data });
+}

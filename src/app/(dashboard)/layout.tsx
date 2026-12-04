@@ -1,9 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter, usePathname } from "next/navigation";
-import Link from "next/link";
-import { Loader2, LogOut, User, ChevronDown, ChevronRight } from "lucide-react";
+import Link, { useLinkStatus } from "next/link";
+import { Loader2, LogOut, User, ChevronDown, ChevronRight, X } from "lucide-react";
 import { UserWithRole } from "@/types";
 import { AICustomerService } from "./ai-customer-service";
 import { Toaster } from "@/components/ui/sonner";
@@ -30,6 +30,10 @@ const navItems: NavItem[] = [
   { href: "/return", label: "退货订单", icon: "📦" },
   { href: "/replace", label: "补发订单", icon: "🔄" },
   { href: "/sales-stats", label: "销售订单", icon: "📈" },
+  { href: "/wangdiantong-orders", label: "发货订单", icon: "📦", children: [
+    { href: "/wangdiantong-orders", label: "旺店通订单", icon: "📦" },
+    { href: "/wangdiantong-orders/daily-shipping", label: "发货报表", icon: "📊" },
+  ] },
   { href: "/cashback", label: "返现订单", icon: "💰" },
   { href: "/invoice", label: "发票订单", icon: "🧾" },
   { 
@@ -56,6 +60,68 @@ const navItems: NavItem[] = [
   },
 ];
 
+function NavigationPending() {
+  const { pending } = useLinkStatus();
+  return pending ? <Loader2 role="status" aria-label="正在切换页面" className="ml-auto h-4 w-4 shrink-0 animate-spin motion-reduce:animate-none" /> : null;
+}
+
+function WorkspaceTabs({ menus, userId }: { menus: NavItem[]; userId: string }) {
+  const pathname = usePathname();
+  const router = useRouter();
+  const links = menus.flatMap(item => item.children?.length ? item.children : [item]);
+  const labels = new Map(links.map(item => [item.href, item.label]));
+  const activePath = links.filter(item => pathname === item.href || (item.href !== '/' && pathname.startsWith(`${item.href}/`)))
+    .sort((a, b) => b.href.length - a.href.length)[0]?.href ?? '/';
+  const storageKey = `kefu:workspace-tabs:${userId}`;
+  const [openPaths, setOpenPaths] = useState<string[]>(() => {
+    try {
+      const saved: unknown = JSON.parse(sessionStorage.getItem(storageKey) || '[]');
+      if (Array.isArray(saved)) return [...new Set(['/', ...saved.filter((path): path is string => typeof path === 'string' && labels.has(path))])];
+    } catch { /* Browser storage can be unavailable. */ }
+    return ['/'];
+  });
+  const activeRef = useRef<HTMLDivElement>(null);
+  const visiblePaths = [...new Set([...openPaths, activePath])].filter(path => labels.has(path));
+
+  useEffect(() => {
+    setOpenPaths(previous => previous.includes(activePath) ? previous : [...previous, activePath]);
+  }, [activePath]);
+
+  useEffect(() => {
+    try { sessionStorage.setItem(storageKey, JSON.stringify(openPaths)); } catch { /* Keep navigation available without storage. */ }
+  }, [storageKey, openPaths]);
+
+  useEffect(() => {
+    activeRef.current?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }, [activePath]);
+
+  function closeTab(path: string) {
+    if (path === '/') return;
+    const remaining = visiblePaths.filter(value => value !== path);
+    if (path === activePath) {
+      const index = visiblePaths.indexOf(path);
+      router.replace(remaining[Math.max(0, index - 1)] ?? '/');
+    }
+    setOpenPaths(remaining);
+  }
+
+  return (
+    <nav aria-label="已打开的板块" className="flex h-11 shrink-0 items-end gap-1 overflow-x-auto overflow-y-hidden border-b border-gray-200 bg-gray-100 px-2 pt-1">
+      {visiblePaths.map(path => {
+        const active = path === activePath;
+        const label = labels.get(path);
+        return (
+          <div key={path} ref={active ? activeRef : null} className={`flex h-9 shrink-0 items-center gap-1 rounded-t-md border-t-2 px-2 ${active ? 'border-blue-600 bg-white text-blue-700' : 'border-transparent text-gray-600 hover:bg-gray-200'}`}>
+            <Link href={path} prefetch={false} aria-current={active ? 'page' : undefined} className={`flex items-center gap-1 whitespace-nowrap px-2 text-sm ${active ? 'font-semibold' : 'font-medium'}`}>
+              {label}<NavigationPending />
+            </Link>
+            {path !== '/' && <button type="button" aria-label={`关闭${label}`} title={`关闭${label}`} onClick={() => closeTab(path)} className="rounded p-1 text-gray-400 hover:bg-gray-200 hover:text-gray-800"><X className="h-3.5 w-3.5" /></button>}
+          </div>
+        );
+      })}
+    </nav>
+  );
+}
 export default function DashboardLayout({ children }: DashboardLayoutProps) {
   const router = useRouter();
   const pathname = usePathname();
@@ -79,42 +145,14 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
 
   useEffect(() => {
     setMounted(true);
-    
-    // 从 localStorage 读取用户信息
-    const cachedUser = localStorage.getItem("user");
-    if (cachedUser) {
-      try {
-        const parsed = JSON.parse(cachedUser);
-        if (parsed && parsed.id) {
-          // 直接使用缓存的用户信息
-          setUser(parsed);
-          setLoading(false);
-          return;
-        }
-      } catch {
-        localStorage.removeItem("user");
-      }
-    }
-    
-    // 如果没有缓存用户，跳转到登录页
-    setLoading(false);
+    let current = true;
+    fetch('/api/auth/session', { cache: 'no-store' })
+      .then(response => response.json())
+      .then(result => { if (current) setUser(result.success ? result.data : null); })
+      .catch(() => { if (current) setUser(null); })
+      .finally(() => { if (current) setLoading(false); });
+    return () => { current = false; };
   }, []);
-
-  // 强制刷新用户信息的函数（可在设置页面调用）
-  const refreshUserInfo = async () => {
-    try {
-      const res = await fetch("/api/auth/refresh", { method: "POST" });
-      const data = await res.json();
-      if (data.success && data.data?.user) {
-        localStorage.setItem("user", JSON.stringify(data.data.user));
-        setUser(data.data.user);
-        return true;
-      }
-    } catch (error) {
-      console.error("刷新用户信息失败:", error);
-    }
-    return false;
-  };
 
   useEffect(() => {
     if (!mounted) return;
@@ -250,6 +288,7 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
                         >
                           <span className="text-sm mr-1.5">{child.icon}</span>
                           <span className="text-sm whitespace-nowrap">{child.label}</span>
+                          <NavigationPending />
                         </Link>
                       ))}
                     </div>
@@ -270,6 +309,7 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
               >
                 <span className="text-base">{item.icon}</span>
                 {sidebarOpen && <span className="ml-2 text-sm whitespace-nowrap">{item.label}</span>}
+                <NavigationPending />
               </Link>
             );
           })}
@@ -310,6 +350,7 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
 
       {/* Main Content */}
       <main className="flex-1 flex flex-col min-w-0 overflow-hidden">
+        <WorkspaceTabs key={user.id} userId={user.id} menus={[...navItems, ...systemMenu]} />
         {/* Page Content */}
         <div className="flex-1 overflow-auto" style={{ minHeight: 0 }}>
           {children}
@@ -324,3 +365,7 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
     </div>
   );
 }
+
+
+
+

@@ -2,18 +2,26 @@ import { createClient, SupabaseClient } from "@supabase/supabase-js";
 import { v4 as uuidv4 } from "uuid";
 
 // Supabase 客户端配置
-const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.COZE_SUPABASE_URL || "http://localhost:54321";
+const supabaseUrl = process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL || "";
 // 优先使用 service role key 以绕过 RLS
-const supabaseKey = process.env.SUPABASE_SERVICE_KEY || process.env.COZE_SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "";
-const isServiceRole = !!process.env.SUPABASE_SERVICE_KEY;
+const supabaseKey = process.env.SUPABASE_SERVICE_KEY || "";
 
 // 创建 Supabase 客户端
 let supabase: SupabaseClient;
 
-try {
-  supabase = createClient(supabaseUrl, supabaseKey);
-} catch (error) {
-  console.error("Failed to create Supabase client:", error);
+if (supabaseUrl && supabaseKey) {
+  const directRest = process.env.SUPABASE_REST_DIRECT === '1';
+  supabase = createClient(supabaseUrl, supabaseKey, {
+    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+    global: directRest ? {
+      fetch: (input, init) => {
+        const url = new URL(String(input));
+        url.pathname = url.pathname.replace(/^\/rest\/v1(?=\/)/, '');
+        return fetch(url, init);
+      },
+    } : undefined,
+  });
+} else {
   supabase = null as unknown as SupabaseClient;
 }
 

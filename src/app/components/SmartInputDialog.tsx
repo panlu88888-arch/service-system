@@ -100,7 +100,6 @@ export default function SmartInputDialog({
       });
       const data = await res.json();
       if (data.success) {
-        // API 现在返回公网可访问的签名 URL，直接使用
         setLocalImageUrl(data.url);
         setImageUrl(data.url);
       } else {

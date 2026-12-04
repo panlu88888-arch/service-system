@@ -1,6 +1,23 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseClient } from "@/storage/database/supabase-client";
-import { updateRecord, deleteRecord } from "@/storage/database/memory-store";
+import { queryTable, updateRecord, deleteRecord } from "@/storage/database/memory-store";
+
+export async function GET(_request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  try {
+    const { id } = await params;
+    const supabase = getSupabaseClient();
+    const result = supabase
+      ? await supabase.from("cashback_orders").select("chat_screenshot").eq("id", id).maybeSingle()
+      : await queryTable<{ chat_screenshot: string | null }>("cashback_orders", { eq: { column: "id", value: id } });
+    if (result.error) throw result.error;
+    const row = Array.isArray(result.data) ? result.data[0] : result.data;
+    if (!row) return NextResponse.json({ error: "找不到这条返现订单" }, { status: 404 });
+    return NextResponse.json({ screenshot: row.chat_screenshot ?? "" }, { headers: { "Cache-Control": "private, no-store" } });
+  } catch (error) {
+    console.error("返现凭证查询失败", error);
+    return NextResponse.json({ error: "返现凭证加载失败" }, { status: 500 });
+  }
+}
 
 export async function PUT(
   request: NextRequest,

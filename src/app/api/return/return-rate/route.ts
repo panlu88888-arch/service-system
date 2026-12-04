@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { getReturnReportModelMatcher } from "@/lib/return-report-models";
 import { getSupabaseClient } from "@/storage/database/supabase-client";
 
 // 平台合并映射
@@ -59,8 +60,7 @@ export async function GET(request: NextRequest) {
   }
 
   try {
-    // 只统计型号包含"双键盘"或"礼盒款"的订单
-    // 匹配模式：XX双键盘、XX双键盘+XX音箱、XX礼盒款
+    const matchesModel = await getReturnReportModelMatcher(supabase);
 
     // 1. 从退货订单获取各平台退货数量（按到仓日期筛选，然后在代码中过滤型号）
     // 注：退货订单表的订单天然就是退货类型，无需验证after_sales_type
@@ -95,11 +95,7 @@ export async function GET(request: NextRequest) {
       from += pageSize;
     }
 
-    // 在代码中过滤型号包含"双键盘"或"礼盒款"的订单
-    const returnOrders = allReturnOrders.filter(order => {
-      const model = order.model || '';
-      return model.includes('双键盘') || model.includes('礼盒款');
-    });
+    const returnOrders = allReturnOrders.filter(order => matchesModel(order.model));
 
     // 统计退货订单中的型号分布
     const modelCount: Record<string, number> = {};
@@ -140,11 +136,7 @@ export async function GET(request: NextRequest) {
       from += pageSize;
     }
 
-    // 在代码中过滤型号包含"双键盘"或"礼盒款"的订单
-    const salesOrders = allSalesOrders.filter(order => {
-      const model = order.model || '';
-      return model.includes('双键盘') || model.includes('礼盒款');
-    });
+    const salesOrders = allSalesOrders.filter(order => matchesModel(order.model));
 
     // 3. 统计退货数量（按合并后的平台）- 仅从退货订单表获取
     const returnCountMap: Record<string, number> = {};
@@ -216,3 +208,4 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ success: false, error: "Internal server error" }, { status: 500 });
   }
 }
+

@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { LLMClient, Config, HeaderUtils, Message, ContentPart } from "coze-coding-dev-sdk";
+import { aiClient, type Message, type ContentPart } from "@/lib/ai-client";
 
 const SYSTEM_PROMPT = `你是一个专业的补寄换货订单信息提取助手。请从提供的文本或图片中提取补寄换货订单的相关信息。
 
@@ -44,10 +44,6 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const customHeaders = HeaderUtils.extractForwardHeaders(request.headers);
-    const config = new Config();
-    const client = new LLMClient(config, customHeaders);
-
     // Build content parts
     const contentParts: ContentPart[] = [];
 
@@ -73,13 +69,13 @@ export async function POST(request: NextRequest) {
     ];
 
     // Call LLM for extraction
-    const response = await client.invoke(
+    const response = await aiClient.invoke(
       [
         { role: "system", content: SYSTEM_PROMPT },
         ...messages,
       ],
       {
-        model: "doubao-seed-2-0-mini-260215",
+        model: "vision",
         temperature: 0.3,
       }
     );

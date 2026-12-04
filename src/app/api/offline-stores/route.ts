@@ -1,79 +1,43 @@
-import { NextResponse } from 'next/server';
+import { NextResponse } from "next/server";
 
-const API_BASE = 'https://gbj9svbd9d.coze.site';
-const LOGIN_EMAIL = 'panlu@poputar.com';
-const LOGIN_PASSWORD = 'poputar1234';
+const STORES_URL = "https://yunying.shiganneibu.com/api/stores/public";
 
-// 缓存token
-let cachedToken: string | null = null;
-let tokenExpiresAt: number = 0;
-
-// 登录获取token
-async function login(): Promise<string> {
-  const res = await fetch(`${API_BASE}/api/auth/login`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ email: LOGIN_EMAIL, password: LOGIN_PASSWORD }),
-  });
-  
-  if (!res.ok) {
-    throw new Error('登录失败');
-  }
-  
-  const data = await res.json();
-  cachedToken = data.session.access_token;
-  tokenExpiresAt = data.session.expires_at * 1000; // 转换为毫秒
-  return cachedToken!;
+interface Store {
+  id: number;
+  brand: string;
+  name: string;
+  address: string;
+  region: string;
+  notes: string | null;
 }
 
-// 获取有效token
-async function getToken(): Promise<string> {
-  const now = Date.now();
-  // 如果token存在且未过期（提前5分钟刷新）
-  if (cachedToken && tokenExpiresAt > now + 5 * 60 * 1000) {
-    return cachedToken;
-  }
-  return await login();
+function isStore(value: unknown): value is Store {
+  if (!value || typeof value !== "object") return false;
+  const store = value as Partial<Store>;
+  return Number.isSafeInteger(store.id) && typeof store.brand === "string" &&
+    typeof store.name === "string" && typeof store.address === "string" &&
+    typeof store.region === "string" && (store.notes === null || typeof store.notes === "string");
 }
 
-// GET /api/offline-stores - 获取门店列表
 export async function GET() {
   try {
-    const token = await getToken();
-    
-    const timestamp = Date.now();
-    const res = await fetch(`${API_BASE}/api/stores?_t=${timestamp}`, {
-      headers: {
-        'Authorization': `Bearer ${token}`,
-        'Content-Type': 'application/json',
-      },
-      cache: 'no-store', // 禁用缓存
+    const response = await fetch(STORES_URL, {
+      headers: { Accept: "application/json" },
+      cache: "no-store",
+      redirect: "error",
+      signal: AbortSignal.timeout(8_000),
     });
-    
-    if (!res.ok) {
-      // 如果token失效，重新登录
-      if (res.status === 401) {
-        const newToken = await login();
-        const retryRes = await fetch(`${API_BASE}/api/stores?_t=${timestamp}`, {
-          headers: {
-            'Authorization': `Bearer ${newToken}`,
-            'Content-Type': 'application/json',
-          },
-          cache: 'no-store',
-        });
-        const data = await retryRes.json();
-        return NextResponse.json(data);
-      }
-      throw new Error(`API请求失败: ${res.status}`);
+    if (!response.ok) throw new Error(`Store source returned HTTP ${response.status}`);
+    const result = await response.json();
+    if (result?.success !== true || !Array.isArray(result.stores) || !result.stores.every(isStore)) {
+      throw new Error("Unexpected store source response");
     }
-    
-    const data = await res.json();
-    return NextResponse.json(data);
+    const stores = (result.stores as Store[]).map(({ id, brand, name, address, region, notes }) => ({
+      id, brand, name, address, region, notes,
+    }));
+    return NextResponse.json({ success: true, data: stores }, { headers: { "Cache-Control": "private, no-store" } });
   } catch (error) {
-    console.error('获取门店数据失败:', error);
-    return NextResponse.json(
-      { error: error instanceof Error ? error.message : '获取数据失败' },
-      { status: 500 }
-    );
+    console.error("[Offline Stores]", error);
+    return NextResponse.json({ success: false, error: "暂时无法从运营系统获取门店数据" }, { status: 502 });
   }
 }

@@ -10,11 +10,33 @@ import { ArrowLeft, Plus, Trash2, Save, Package, ChevronDown, ChevronRight, Arro
 interface ModelItem {
   name: string;
   children: string[];
+  erpCode?: string;
+  childErpCodes?: string[];
+}
+
+interface ErpCode {
+  erp_code: string;
+  short_name: string;
+  name: string;
+}
+
+function bindings(model: ModelItem): string[] {
+  return model.children.map((_, index) => model.childErpCodes?.[index] || '');
+}
+
+function ErpBinding({ value, codes, disabled, onChange }: { value: string; codes: ErpCode[]; disabled: boolean; onChange: (value: string) => void }) {
+  return <select aria-label="绑定ERP编码" title="绑定ERP编码" className="h-10 w-56 min-w-32 rounded-md border border-gray-200 bg-white px-2 text-sm" value={value} disabled={disabled} onChange={event => onChange(event.target.value)}>
+    <option value="">未绑定 ERP 编码</option>
+    {value && !codes.some(code => code.erp_code === value) && <option value={value}>{value}（编码库中未找到）</option>}
+    {codes.map(code => <option key={code.erp_code} value={code.erp_code}>{code.erp_code} — {code.short_name || code.name}</option>)}
+  </select>;
 }
 
 export default function ModelsPage() {
   const router = useRouter();
   const [models, setModels] = useState<ModelItem[]>([]);
+  const [erpCodes, setErpCodes] = useState<ErpCode[]>([]);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<{ type: "success" | "error"; text: string } | null>(null);
@@ -38,8 +60,10 @@ export default function ModelsPage() {
 
   const fetchData = async () => {
     try {
-      const configRes = await fetch("/api/config");
-      const configData = await configRes.json();
+      const [configRes, erpRes] = await Promise.all([fetch("/api/config?strict=1", { cache: 'no-store' }), fetch("/api/erp-codes", { cache: 'no-store' })]);
+      const [configData, erpData] = await Promise.all([configRes.json(), erpRes.json()]);
+      if (!configRes.ok || !erpRes.ok || !Array.isArray(configData.data?.models) || !Array.isArray(erpData.data)) throw new Error('配置或 ERP 编码加载失败');
+      setErpCodes(erpData.data);
       if (configRes.ok && configData.data?.models) {
         // 兼容旧数据格式
         const rawModels = configData.data.models;
@@ -55,7 +79,8 @@ export default function ModelsPage() {
       }
     } catch (error) {
       console.error("Failed to fetch data:", error);
-      setModels([{ name: "", children: [] }]);
+      setLoadFailed(true);
+      setMessage({ type: 'error', text: '产品型号或 ERP 编码加载失败，请刷新页面后重试。' });
     } finally {
       setLoading(false);
     }
@@ -66,7 +91,7 @@ export default function ModelsPage() {
     setMessage(null);
     try {
       // 过滤掉空名称的项
-      const filteredModels = models.filter(m => m.name.trim() !== "");
+      const filteredModels = models.filter(m => m.name.trim() !== "").map(model => ({ ...model, childErpCodes: bindings(model) }));
       const res = await fetch("/api/config", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -77,9 +102,9 @@ export default function ModelsPage() {
         })
       });
       const data = await res.json();
-      if (data.success) {
+      if (res.ok && data.success) {
         setMessage({ type: "success", text: "配置保存成功！" });
-        setTimeout(() => window.location.reload(), 1000);
+
       } else {
         setMessage({ type: "error", text: data.error || "保存失败" });
       }
@@ -123,7 +148,10 @@ export default function ModelsPage() {
   // 添加子选项（如颜色）
   const addChild = (parentIndex: number) => {
     const newItems = [...models];
-    newItems[parentIndex].children.push("");
+    const model = newItems[parentIndex];
+    const codes = bindings(model);
+    model.children = [...model.children, ''];
+    model.childErpCodes = [...codes, ''];
     setModels(newItems);
     // 自动展开父级
     setExpandedItems(new Set([...expandedItems, parentIndex]));
@@ -139,7 +167,9 @@ export default function ModelsPage() {
   // 删除子选项
   const removeChild = (parentIndex: number, childIndex: number) => {
     const newItems = [...models];
-    newItems[parentIndex].children = newItems[parentIndex].children.filter((_, i) => i !== childIndex);
+    const model = newItems[parentIndex];
+    model.childErpCodes = bindings(model).filter((_, i) => i !== childIndex);
+    model.children = model.children.filter((_, i) => i !== childIndex);
     setModels(newItems);
   };
 
@@ -158,9 +188,22 @@ export default function ModelsPage() {
     const children = [...newItems[parentIndex].children];
     const targetIndex = direction === "up" ? childIndex - 1 : childIndex + 1;
     if (targetIndex < 0 || targetIndex >= children.length) return;
+    const codes = bindings(newItems[parentIndex]);
     [children[childIndex], children[targetIndex]] = [children[targetIndex], children[childIndex]];
+    [codes[childIndex], codes[targetIndex]] = [codes[targetIndex], codes[childIndex]];
     newItems[parentIndex].children = children;
+    newItems[parentIndex].childErpCodes = codes;
     setModels(newItems);
+  };
+
+  const updateErp = (parentIndex: number, childIndex: number | null, value: string) => {
+    setModels(previous => previous.map((model, index) => {
+      if (index !== parentIndex) return model;
+      if (childIndex === null) return { ...model, erpCode: value };
+      const codes = bindings(model);
+      codes[childIndex] = value;
+      return { ...model, childErpCodes: codes };
+    }));
   };
 
   if (loading) {
@@ -190,7 +233,7 @@ export default function ModelsPage() {
           </div>
           <Button
             onClick={handleSave}
-            disabled={saving || !isAdmin}
+            disabled={saving || loadFailed || !isAdmin}
             className="bg-white text-blue-600 hover:bg-blue-50"
           >
             <Save className="w-4 h-4 mr-2" />
@@ -199,7 +242,7 @@ export default function ModelsPage() {
         </div>
       </div>
 
-      <div className="p-6 max-w-3xl mx-auto">
+      <div className="p-6 max-w-5xl mx-auto">
         {message && (
           <div className={`mb-4 p-4 rounded-lg ${message.type === "success" ? "bg-green-100 text-green-800" : "bg-red-100 text-red-800"}`}>
             {message.text}
@@ -209,7 +252,7 @@ export default function ModelsPage() {
         <Card>
           <CardHeader>
             <CardTitle className="text-base font-medium">产品型号列表</CardTitle>
-            <p className="text-sm text-gray-500">支持多级分类，如：单键盘 &gt; 黑色、白色</p>
+            <p className="text-sm text-gray-500">支持多级分类，每个具体型号可从 ERP 编码库选择对应编码</p>
           </CardHeader>
           <CardContent>
             <div className="space-y-4">
@@ -252,6 +295,7 @@ export default function ModelsPage() {
                       placeholder="型号名称，如：单键盘、双键盘"
                       className="flex-1"
                     />
+                    {model.children.length === 0 && <ErpBinding value={model.erpCode || ''} codes={erpCodes} disabled={!isAdmin || loadFailed} onChange={value => updateErp(modelIndex, null, value)} />}
                     <Button
                       variant="ghost"
                       size="sm"
@@ -305,6 +349,7 @@ export default function ModelsPage() {
                             placeholder="子选项，如：黑色、白色"
                             className="flex-1"
                           />
+                          <ErpBinding value={model.childErpCodes?.[childIndex] || ''} codes={erpCodes} disabled={!isAdmin || loadFailed} onChange={value => updateErp(modelIndex, childIndex, value)} />
                           <Button
                             variant="ghost"
                             size="sm"

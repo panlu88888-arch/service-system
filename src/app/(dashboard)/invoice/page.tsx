@@ -62,6 +62,10 @@ interface Statistics {
 export default function InvoicePage() {
   const { config: configData, refresh: refreshConfig } = useConfig();
   const [orders, setOrders] = useState<Order[]>([]);
+  const [totalOrders, setTotalOrders] = useState(0);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
+  const activeRequest = useRef<AbortController | null>(null);
   const [statistics, setStatistics] = useState<Statistics>({
     totalOrders: 0,
     totalAmount: "0.00",
@@ -271,20 +275,38 @@ export default function InvoicePage() {
   });
 
   const fetchOrders = useCallback(async () => {
-    const params = new URLSearchParams();
+    activeRequest.current?.abort();
+    const controller = new AbortController();
+    activeRequest.current = controller;
+    setLoading(true);
+    setLoadError("");
+    const params = new URLSearchParams({ page: String(currentPage), pageSize: String(pageSize) });
     if (filters.search) params.set("search", filters.search);
     if (filters.platform) params.set("platform", filters.platform);
     if (filters.startDate) params.set("startDate", filters.startDate);
     if (filters.endDate) params.set("endDate", filters.endDate);
 
-    const res = await fetch(`/api/invoice?${params.toString()}`);
-    const data = await res.json();
-    setOrders(Array.isArray(data.data) ? data.data.map(mapDbToFrontend) : []);
-    setStatistics(data.statistics || {});
-  }, [filters]);
+    try {
+      const res = await fetch("/api/invoice?" + params, { cache: "no-store", signal: AbortSignal.any([controller.signal, AbortSignal.timeout(20_000)]) });
+      if (res.status === 401) throw new Error("登录已失效，请重新登录");
+      const data = await res.json();
+      if (!res.ok || !data.success || !Array.isArray(data.data) || !Number.isSafeInteger(data.total)) throw new Error("发票订单加载失败，请重试");
+      if (controller.signal.aborted) return;
+      setOrders(data.data.map(mapDbToFrontend));
+      setTotalOrders(data.total);
+      setStatistics(data.statistics);
+      const lastPage = Math.max(1, Math.ceil(data.total / pageSize));
+      if (currentPage > lastPage) setCurrentPage(lastPage);
+    } catch (error) {
+      if (!controller.signal.aborted) setLoadError(error instanceof Error && error.message.startsWith("登录") ? error.message : "发票订单加载失败，请重试");
+    } finally {
+      if (!controller.signal.aborted) setLoading(false);
+    }
+  }, [currentPage, filters, pageSize]);
 
   useEffect(() => {
-    fetchOrders();
+    void fetchOrders();
+    return () => activeRequest.current?.abort();
   }, [fetchOrders]);
 
   const handleSearch = () => {
@@ -448,8 +470,8 @@ export default function InvoicePage() {
     setSelectedRows(newSet);
   };
 
-  const paginatedOrders = orders.slice((currentPage - 1) * pageSize, currentPage * pageSize);
-  const totalPages = Math.ceil(orders.length / pageSize);
+  const paginatedOrders = loading || loadError ? [] : orders;
+  const totalPages = Math.max(1, Math.ceil(totalOrders / pageSize));
 
   return (
     <TooltipProvider>
@@ -649,7 +671,7 @@ export default function InvoicePage() {
                 {paginatedOrders.length === 0 ? (
                   <TableRow>
                     <TableCell colSpan={12} className="text-center py-8 text-gray-500">
-                      暂无数据
+                      {loading ? <span role="status">正在加载发票订单…</span> : loadError ? <><span role="alert">{loadError}</span><Button variant="link" onClick={() => void fetchOrders()}>重试</Button></> : "暂无数据"}
                     </TableCell>
                   </TableRow>
                 ) : (
@@ -756,7 +778,7 @@ export default function InvoicePage() {
             </div>
             <div className="flex items-center gap-2">
               <span className="text-sm text-gray-500">
-                共 {orders.length} 条，第 {currentPage}/{totalPages || 1} 页
+                共 {totalOrders} 条，第 {currentPage}/{totalPages || 1} 页
               </span>
               <Button
                 variant="outline"

@@ -20,6 +20,7 @@ import { Plus, Trash2, Edit2, ChevronDown, ChevronRight, Upload, Download, X } f
 import { CopyableCell } from "@/components/ui/copyable-cell";
 import { ModelCell } from "@/components/ui/model-cell";
 import { useConfig } from "@/contexts/config-context";
+import { useSessionFilters, chinaDate, monthRange } from "@/hooks/use-session-filters";
 
 // 错误边界组件
 class ErrorBoundary extends Component<{ children: ReactNode; fallback?: ReactNode }, { hasError: boolean; error?: Error }> {
@@ -53,15 +54,7 @@ const DEFAULT_PAGE_SIZE = 10;
 
 // 获取当月日期范围
 const getCurrentMonthRange = () => {
-  const now = new Date();
-  const year = now.getFullYear();
-  const month = now.getMonth();
-  const lastDay = new Date(year, month + 1, 0).getDate();
-  const monthStr = String(month + 1).padStart(2, "0");
-  return {
-    start: `${year}-${monthStr}-01`,
-    end: `${year}-${monthStr}-${String(lastDay).padStart(2, "0")}`,
-  };
+  return monthRange();
 };
 
 // 格式化价格：整数不显示小数点，非整数保留4位小数
@@ -116,7 +109,7 @@ export default function SalesStatsPage() {
   const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
   const [totalPages, setTotalPages] = useState(1);
 
-  const [filters, setFilters] = useState(() => {
+  const [filters, setFilters] = useSessionFilters("sales-orders", () => {
     const month = getCurrentMonthRange();
     return {
       platform: "",
@@ -332,14 +325,12 @@ export default function SalesStatsPage() {
   };
 
   const setToday = () => {
-    const today = new Date().toISOString().split("T")[0];
+    const today = chinaDate();
     setFilters((prev) => ({ ...prev, startDate: today, endDate: today }));
   };
 
   const setYesterday = () => {
-    const yesterday = new Date();
-    yesterday.setDate(yesterday.getDate() - 1);
-    const yesterdayStr = yesterday.toISOString().split("T")[0];
+    const yesterdayStr = chinaDate(-1);
     setFilters((prev) => ({ ...prev, startDate: yesterdayStr, endDate: yesterdayStr }));
   };
 

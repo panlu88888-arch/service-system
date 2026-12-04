@@ -53,7 +53,8 @@ interface CashbackOrder {
   cashback_account: string;
   cashback_date: string;
   account_set: string;
-  chat_screenshot: string;
+  chat_screenshot?: string;
+  has_screenshot?: boolean;
   recorder: string;
   user_id: string;
   created_at: string;
@@ -73,7 +74,10 @@ export default function CashbackPage() {
   const [timeType, setTimeType] = useState<"all" | "thisMonth" | "custom">("all");
   const [startDateStr, setStartDateStr] = useState("");
   const [endDateStr, setEndDateStr] = useState("");
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
+  const activeRequest = useRef<AbortController | null>(null);
+  const [attachmentBusy, setAttachmentBusy] = useState(false);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingOrder, setEditingOrder] = useState<CashbackOrder | null>(null);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
@@ -106,14 +110,15 @@ export default function CashbackPage() {
 
 
 
-  useEffect(() => {
-    fetchData();
-  }, [page, pageSize, search, platform]);
-
   const fetchData = useCallback(async () => {
+    activeRequest.current?.abort();
+    const controller = new AbortController();
+    activeRequest.current = controller;
     setLoading(true);
+    setLoadError("");
     try {
       const params = new URLSearchParams({
+        view: "list",
         page: page.toString(),
         pageSize: pageSize.toString(),
       });
@@ -122,19 +127,25 @@ export default function CashbackPage() {
       if (startDate) params.append("startDate", format(startDate, "yyyy-MM-dd"));
       if (endDate) params.append("endDate", format(endDate, "yyyy-MM-dd"));
 
-      const res = await fetch(`/api/cashback?${params}`);
+      const res = await fetch("/api/cashback?" + params, { cache: "no-store", signal: AbortSignal.any([controller.signal, AbortSignal.timeout(20_000)]) });
+      if (res.status === 401) throw new Error("登录已失效，请重新登录");
       const json = await res.json();
-      setData(json.data || []);
-      setTotal(json.total || 0);
+      if (!res.ok || !Array.isArray(json.data) || !Number.isSafeInteger(json.total)) throw new Error("返现订单加载失败，请重试");
+      if (controller.signal.aborted) return;
+      setData(json.data);
+      setTotal(json.total);
+      const lastPage = Math.max(1, Math.ceil(json.total / pageSize));
+      if (page > lastPage) setPage(lastPage);
     } catch (error) {
-      console.error("Failed to fetch data:", error);
+      if (!controller.signal.aborted) setLoadError(error instanceof Error && error.message.startsWith("登录") ? error.message : "返现订单加载失败，请重试");
     } finally {
-      setLoading(false);
+      if (!controller.signal.aborted) setLoading(false);
     }
   }, [page, pageSize, search, platform, startDate, endDate]);
 
   useEffect(() => {
     fetchData();
+    return () => activeRequest.current?.abort();
   }, [fetchData]);
 
   const handleSearch = (value: string) => {
@@ -218,7 +229,27 @@ export default function CashbackPage() {
     setDialogOpen(true);
   };
 
-  const handleEdit = (order: CashbackOrder) => {
+  async function openAttachment(order: CashbackOrder, onLoad: (screenshot: string) => void) {
+    if (attachmentBusy) return;
+    if (order.chat_screenshot || !order.has_screenshot) {
+      onLoad(order.chat_screenshot || "");
+      return;
+    }
+    setAttachmentBusy(true);
+    try {
+      const response = await fetch("/api/cashback/" + encodeURIComponent(order.id), { cache: "no-store", signal: AbortSignal.timeout(20_000) });
+      if (!response.ok) throw new Error("凭证加载失败");
+      const body = await response.json();
+      if (typeof body.screenshot !== "string") throw new Error("凭证加载失败");
+      onLoad(body.screenshot);
+    } catch {
+      alert("聊天凭证加载失败，请重试");
+    } finally {
+      setAttachmentBusy(false);
+    }
+  }
+
+  const handleEdit = (order: CashbackOrder) => void openAttachment(order, (screenshot) => {
     setEditingOrder(order);
     setFormData({
       date: order.date || "",
@@ -231,11 +262,11 @@ export default function CashbackPage() {
       cashback_account: order.cashback_account || "",
       cashback_date: order.cashback_date || "",
       account_set: order.account_set || "",
-      chat_screenshot: order.chat_screenshot || "",
+      chat_screenshot: screenshot,
       recorder: order.recorder || "",
     });
     setDialogOpen(true);
-  };
+  });
 
   // 批量导入
   const handleImport = async () => {
@@ -699,10 +730,10 @@ export default function CashbackPage() {
                   加载中...
                 </TableCell>
               </TableRow>
-            ) : data.length === 0 ? (
+            ) : loadError || data.length === 0 ? (
               <TableRow>
                 <TableCell colSpan={12} className="text-center py-8">
-                  暂无数据
+                  {loadError ? <><span role="alert">{loadError}</span><Button variant="link" onClick={() => void fetchData()}>重试</Button></> : "暂无数据"}
                 </TableCell>
               </TableRow>
             ) : (
@@ -731,11 +762,13 @@ export default function CashbackPage() {
                   <TableCell>{order.cashback_date}</TableCell>
                   <TableCell>{order.account_set || "-"}</TableCell>
                   <TableCell>
-                    {order.chat_screenshot ? (
+                    {order.has_screenshot || order.chat_screenshot ? (
                       <Button
                         variant="ghost"
                         size="sm"
-                        onClick={() => setImagePreview(order.chat_screenshot)}
+                        disabled={attachmentBusy}
+                        aria-label="查看聊天凭证"
+                        onClick={() => void openAttachment(order, setImagePreview)}
                       >
                         <ImageIcon className="w-4 h-4" />
                       </Button>
@@ -745,7 +778,7 @@ export default function CashbackPage() {
                   </TableCell>
                   <TableCell>
                     <div className="flex gap-1">
-                      <Button variant="ghost" size="sm" onClick={() => handleEdit(order)}>
+                      <Button variant="ghost" size="sm" disabled={attachmentBusy} onClick={() => handleEdit(order)}>
                         <Edit className="w-4 h-4" />
                       </Button>
                       <Button

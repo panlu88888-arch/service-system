@@ -39,7 +39,50 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ success: false, error: "Database not initialized" }, { status: 500 });
   }
 
-  // 使用分页查询获取所有数据，避免 Supabase 1000 条上限
+  // 列表页只传输当前页；未指定分页的内部调用继续使用原有返回格式。
+  const requestedPage = Number(searchParams.get("page"));
+  const requestedSize = Number(searchParams.get("pageSize"));
+  const paging = Number.isSafeInteger(requestedPage) && requestedPage >= 1 && requestedPage <= 10000;
+  const pageSizeForList = [10, 20, 50, 100].includes(requestedSize) ? requestedSize : 10;
+  const pageStart = paging ? (requestedPage - 1) * pageSizeForList : 0;
+  if (paging && !search) {
+    const startOfYear = `${new Date().getFullYear()}-01-01`;
+    let list = supabase.from("after_sales_orders").select("*", { count: "exact" })
+      .order("date", { ascending: false }).order("created_at", { ascending: false }).order("id");
+    if (platform) list = list.eq("platform", platform);
+    if (afterSalesType) list = list.eq("after_sales_type", afterSalesType);
+    if (recorder) list = list.eq("recorder", recorder);
+    if (startDate) list = list.gte("date", startDate);
+    if (endDate) list = list.lte("date", endDate);
+
+    const countYear = (type?: string) => {
+      const query = supabase.from("after_sales_orders")
+        .select("id", { count: "exact", head: true }).gte("date", startOfYear);
+      return type ? query.eq("after_sales_type", type) : query;
+    };
+    const [rows, totalOrders, exchange, repair, returnCount, returnOrderCount] = await Promise.all([
+      list.range(pageStart, pageStart + pageSizeForList - 1),
+      countYear(), countYear("换货"), countYear("维修"), countYear("召回"), countYear("退货"),
+    ]);
+    const error = [totalOrders, exchange, repair, returnCount, returnOrderCount, rows]
+      .find((result) => result.error)?.error;
+    // PostgREST can return 416 when the requested page was removed by a concurrent deletion.
+    if (error && !(rows.status === 416 && rows.error === error && rows.count !== null)) {
+      console.error("After-sales list query failed:", error.code);
+      return NextResponse.json({ success: false, error: "售后订单查询失败，请重试" }, { status: 500 });
+    }
+    return NextResponse.json({
+      success: true,
+      data: rows.data ?? [],
+      total: rows.count ?? 0,
+      statistics: {
+        totalOrders: totalOrders.count ?? 0, exchange: exchange.count ?? 0, repair: repair.count ?? 0,
+        returnCount: returnCount.count ?? 0, returnOrderCount: returnOrderCount.count ?? 0,
+      },
+    }, { headers: { "Cache-Control": "private, no-store" } });
+  }
+
+  // 旧式内部调用和关键字筛选保留原来的匹配规则，分页请求仍只返回当前页。
   const allOrders: AfterSalesOrder[] = [];
   let from = 0;
   const pageSize = 1000;
@@ -50,6 +93,7 @@ export async function GET(request: NextRequest) {
       .select("*")
       .order("date", { ascending: false })
       .order("created_at", { ascending: false })
+      .order("id")
       .range(from, from + pageSize - 1);
 
     if (error) {
@@ -125,10 +169,10 @@ export async function GET(request: NextRequest) {
 
   return NextResponse.json({
     success: true,
-    data: orderList,
+    data: paging ? orderList.slice(pageStart, pageStart + pageSizeForList) : orderList,
     total: orderList.length,
     statistics,
-  });
+  }, { headers: { "Cache-Control": "private, no-store" } });
 }
 
 export async function POST(request: NextRequest) {

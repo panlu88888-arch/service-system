@@ -1,5 +1,5 @@
 import { NextRequest } from "next/server";
-import { LLMClient, Config, HeaderUtils } from "coze-coding-dev-sdk";
+import { aiClient } from "@/lib/ai-client";
 import { supabase } from "@/storage/database/supabase-client";
 
 // 数据查询函数
@@ -568,13 +568,6 @@ export async function POST(req: NextRequest) {
       });
     }
     
-    // 提取请求头
-    const customHeaders = HeaderUtils.extractForwardHeaders(req.headers);
-    
-    // 初始化客户端
-    const config = new Config();
-    const client = new LLMClient(config, customHeaders);
-    
     // 构建对话历史
     const conversationHistory = [
       { role: "system", content: SYSTEM_PROMPT },
@@ -582,8 +575,8 @@ export async function POST(req: NextRequest) {
     ];
     
     // 第一次调用LLM，获取函数调用
-    const firstResponse = await client.invoke(conversationHistory, {
-      model: "doubao-seed-2-0-lite-260215",
+    const firstResponse = await aiClient.invoke(conversationHistory, {
+      model: "chat",
       temperature: 0.7
     });
     
@@ -616,8 +609,8 @@ export async function POST(req: NextRequest) {
       const stream = new ReadableStream({
         async start(controller) {
           try {
-            const finalStream = client.stream(conversationHistory, {
-              model: "doubao-seed-2-0-lite-260215",
+            const finalStream = aiClient.stream(conversationHistory, {
+              model: "chat",
               temperature: 0.7
             });
             
@@ -647,8 +640,8 @@ export async function POST(req: NextRequest) {
       const stream = new ReadableStream({
         async start(controller) {
           try {
-            const streamResponse = client.stream(conversationHistory, {
-              model: "doubao-seed-2-0-lite-260215",
+            const streamResponse = aiClient.stream(conversationHistory, {
+              model: "chat",
               temperature: 0.7
             });
             

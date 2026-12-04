@@ -24,6 +24,8 @@ export interface CashbackOrder {
 
 export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url);
+  const compact = searchParams.get("view") === "list";
+  const listColumns = "id,date,platform,order_no,customer_name,price,cashback_reason,cashback_amount,cashback_account,cashback_date,account_set,recorder,user_id,created_at,updated_at";
   const search = searchParams.get("search") || "";
   const platform = searchParams.get("platform") || "";
   const startDate = searchParams.get("startDate") || "";
@@ -43,7 +45,8 @@ export async function GET(request: NextRequest) {
       while (true) {
         let query = supabase
           .from("cashback_orders")
-          .select("*", { count: "exact" })
+          .select(compact ? listColumns : "*", { count: "exact" })
+          .order("id")
           .range(from, from + fetchPageSize - 1);
 
         // Apply filters
@@ -111,8 +114,16 @@ export async function GET(request: NextRequest) {
       const pageTo = pageFrom + pageSize;
       const paginatedData = sortedData.slice(pageFrom, pageTo);
 
+      let rows = paginatedData;
+      if (compact && rows.length) {
+        const { data: attachments, error } = await supabase.from("cashback_orders").select("id")
+          .in("id", rows.map((row) => row.id)).not("chat_screenshot", "is", null).neq("chat_screenshot", "");
+        if (error) throw error;
+        const attachedIds = new Set(attachments.map(({ id }) => id));
+        rows = rows.map((row) => ({ ...row, has_screenshot: attachedIds.has(row.id) }));
+      }
       return NextResponse.json({
-        data: paginatedData,
+        data: rows,
         total,
         page,
         pageSize,
@@ -168,7 +179,7 @@ export async function GET(request: NextRequest) {
       const paginatedData = filtered.slice((page - 1) * pageSize, page * pageSize);
 
       return NextResponse.json({
-        data: paginatedData,
+        data: compact ? paginatedData.map(({ chat_screenshot, ...row }) => ({ ...row, has_screenshot: Boolean(chat_screenshot) })) : paginatedData,
         total,
         page,
         pageSize,

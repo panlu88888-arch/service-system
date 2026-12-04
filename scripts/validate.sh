@@ -1,7 +1,4 @@
-#!/bin/bash
-set -Eeuo pipefail
-COZE_WORKSPACE_PATH="${COZE_WORKSPACE_PATH:-$(pwd)}"
-cd "${COZE_WORKSPACE_PATH}"
-echo "Running validate..."
-pnpm validate
-echo "Validate passed!"
+#!/usr/bin/env bash
+set -euo pipefail
+cd -- "$(dirname -- "$0")/.."
+exec corepack pnpm validate

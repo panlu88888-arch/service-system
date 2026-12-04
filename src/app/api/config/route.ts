@@ -48,14 +48,15 @@ function convertModelsToArray(obj: Record<string, unknown>): Array<{ name: strin
 }
 
 // 获取所有配置
-export async function GET() {
+export async function GET(request: NextRequest) {
+  const strict = request.nextUrl.searchParams.get("strict") === "1";
   try {
     const supabase = getSupabaseClient();
     console.log("[Config GET] supabase:", supabase ? "exists" : "null");
     
     if (!supabase) {
       console.log("[Config GET] Using default config (supabase not available)");
-      return NextResponse.json({ success: true, data: defaultConfig });
+      return strict ? NextResponse.json({ success: false, error: "配置读取失败" }, { status: 503 }) : NextResponse.json({ success: true, data: defaultConfig });
     }
     
     const { data: configs, error } = await supabase
@@ -68,12 +69,12 @@ export async function GET() {
     if (error) {
       console.error("Get config error:", error);
       // 网络错误时返回默认配置
-      return NextResponse.json({ success: true, data: defaultConfig });
+      return strict ? NextResponse.json({ success: false, error: "配置读取失败" }, { status: 503 }) : NextResponse.json({ success: true, data: defaultConfig });
     }
 
     if (!configs || configs.length === 0) {
       console.log("[Config GET] No configs in database, using defaults");
-      return NextResponse.json({ success: true, data: defaultConfig });
+      return strict ? NextResponse.json({ success: false, error: "配置读取失败" }, { status: 503 }) : NextResponse.json({ success: true, data: defaultConfig });
     }
 
     // 合并数据库配置，并转换格式
@@ -99,7 +100,7 @@ export async function GET() {
     return NextResponse.json({ success: true, data: mergedConfig });
   } catch (error) {
     console.error("Get config error:", error);
-    return NextResponse.json({ success: true, data: defaultConfig });
+    return strict ? NextResponse.json({ success: false, error: "配置读取失败" }, { status: 503 }) : NextResponse.json({ success: true, data: defaultConfig });
   }
 }
 
@@ -132,6 +133,15 @@ export async function POST(request: NextRequest) {
 
     for (const key of configKeys) {
       if (config[key] !== undefined) {
+        if (key === "models") {
+          const { data: updated, error: updateError } = await supabase.from("system_config").update({ config_value: config[key] }).eq("config_key", key).select("config_key");
+          if (updateError) throw updateError;
+          if (!updated?.length) {
+            const { error: insertError } = await supabase.from("system_config").insert({ config_key: key, config_value: config[key] });
+            if (insertError) throw insertError;
+          }
+          continue;
+        }
         // 先删除旧记录
         await supabase
           .from("system_config")

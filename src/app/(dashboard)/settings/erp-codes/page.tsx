@@ -73,12 +73,16 @@ export default function ErpCodesPage() {
     setFormData({
       erp_code: code.erp_code,
       name: code.name,
-      short_name: code.short_name,
+      short_name: code.short_name === code.erp_code ? "" : code.short_name,
     });
     setDialogOpen(true);
   };
 
   const handleSave = async () => {
+    if (!formData.short_name.trim() || formData.short_name.trim() === formData.erp_code.trim()) {
+      alert("请填写实际简称，简称不可与 ERP 编码相同");
+      return;
+    }
     try {
       if (editingCode) {
         const res = await fetch(`/api/erp-codes/${editingCode.id}`, {
@@ -166,7 +170,7 @@ export default function ErpCodesPage() {
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "导入失败");
 
-      alert(`导入成功！共导入 ${data.count} 条记录`);
+      alert(`导入成功！共导入 ${data.count} 条记录${data.pendingShortNames ? `，其中 ${data.pendingShortNames} 条简称待补充` : ""}`);
       fetchErpCodes();
     } catch (error: any) {
       console.error("导入失败:", error);
@@ -272,7 +276,7 @@ export default function ErpCodesPage() {
                     </div>
                   </TableCell>
                   <TableCell>{code.name}</TableCell>
-                  <TableCell>{code.short_name}</TableCell>
+                  <TableCell>{!code.short_name || code.short_name === code.erp_code ? <span className="text-amber-600">待补充</span> : code.short_name}</TableCell>
                   <TableCell>
                     <div className="flex items-center gap-2">
                       <Button
@@ -352,3 +356,5 @@ export default function ErpCodesPage() {
     </div>
   );
 }
+
+

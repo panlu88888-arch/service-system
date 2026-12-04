@@ -248,7 +248,7 @@ export default function BackupSettingsPage() {
 
   // 从备份历史恢复
   const handleRestoreFromUrl = async (downloadUrl: string, fileName: string) => {
-    if (!confirm(`确定要从 "${fileName}" 恢复数据吗？\n\n注意：这将覆盖当前所有数据！`)) {
+    if (!confirm(`确定要从 "${fileName}" 恢复数据吗？\n\n注意：这会将备份记录追加到当前数据，可能产生重复记录。`)) {
       return;
     }
     
@@ -650,7 +650,7 @@ export default function BackupSettingsPage() {
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="p-3 bg-yellow-50 rounded-lg text-sm text-yellow-700">
-                <strong>注意：</strong>恢复操作将覆盖当前所有数据，请谨慎操作！建议先备份当前数据。
+                <strong>注意：</strong>恢复会追加备份记录，可能产生重复记录。请先备份当前数据。
               </div>
               
               <div className="space-y-2">

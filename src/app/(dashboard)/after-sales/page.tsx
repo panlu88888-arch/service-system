@@ -52,6 +52,12 @@ interface Order {
 
 export default function AfterSalesPage() {
   const [orders, setOrders] = useState<Order[]>([]);
+  const [totalRows, setTotalRows] = useState<number | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const requestRef = useRef<AbortController | null>(null);
+  const [refreshVersion, setRefreshVersion] = useState(0);
+  const refreshOrders = () => setRefreshVersion((version) => version + 1);
   const [statistics, setStatistics] = useState<Statistics>({
     totalOrders: 0,
     exchange: 0,
@@ -63,7 +69,6 @@ export default function AfterSalesPage() {
   const [searchInput, setSearchInput] = useState("");
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
-  const [recorders, setRecorders] = useState<string[]>([]);
   const [selectedRows, setSelectedRows] = useState<Set<string>>(new Set());
   const [addOrderOpen, setAddOrderOpen] = useState(false);
   const [addOrderDefaultData, setAddOrderDefaultData] = useState<Record<string, string>>({});
@@ -137,7 +142,12 @@ export default function AfterSalesPage() {
   });
 
   const fetchOrders = useCallback(async () => {
-    const params = new URLSearchParams();
+    requestRef.current?.abort();
+    const controller = new AbortController();
+    requestRef.current = controller;
+    setLoading(true);
+    setLoadError(null);
+    const params = new URLSearchParams({ page: String(currentPage), pageSize: String(pageSize) });
     if (filters.search) params.set("search", filters.search);
     if (filters.platform) params.set("platform", filters.platform);
     if (filters.afterSalesType) params.set("afterSalesType", filters.afterSalesType);
@@ -145,17 +155,40 @@ export default function AfterSalesPage() {
     if (filters.startDate) params.set("startDate", filters.startDate);
     if (filters.endDate) params.set("endDate", filters.endDate);
 
-    const res = await fetch(`/api/after-sales?${params.toString()}`);
-    const data = await res.json();
-    // 将数据库字段名映射到前端字段名
-    setOrders(Array.isArray(data.data) ? data.data.map(mapDbToFrontend) : []);
-    setStatistics(data.statistics || {});
-    setRecorders(data.filters?.recorders || []);
-  }, [filters]);
+    const timeout = window.setTimeout(() => controller.abort(), 20000);
+    try {
+      const res = await fetch(`/api/after-sales?${params.toString()}`, { signal: controller.signal, cache: "no-store" });
+      if (requestRef.current !== controller) return;
+      if (res.status === 401) throw new Error("登录已失效，请重新登录后再试");
+      if (res.status === 403) throw new Error("当前账号没有查看售后订单的权限");
+      const data = await res.json();
+      if (!res.ok || !data.success || !Array.isArray(data.data) || !Number.isSafeInteger(data.total)) {
+        throw new Error("订单加载失败，请重试");
+      }
+      if (requestRef.current !== controller || controller.signal.aborted) return;
+      setOrders(data.data.map(mapDbToFrontend));
+      setTotalRows(data.total);
+      setStatistics(data.statistics);
+      const lastPage = Math.max(1, Math.ceil(data.total / pageSize));
+      if (currentPage > lastPage) setCurrentPage(lastPage);
+    } catch (error) {
+      if (requestRef.current === controller) {
+        setLoadError(controller.signal.aborted ? "订单加载超时，请重试" :
+          error instanceof Error && /^(登录|当前账号|订单)/.test(error.message) ? error.message : "订单加载失败，请重试");
+      }
+    } finally {
+      window.clearTimeout(timeout);
+      if (requestRef.current === controller) setLoading(false);
+    }
+  }, [currentPage, filters, pageSize]);
 
   useEffect(() => {
-    fetchOrders();
-  }, [fetchOrders]);
+    void fetchOrders();
+    return () => {
+      requestRef.current?.abort();
+      requestRef.current = null;
+    };
+  }, [fetchOrders, refreshVersion]);
 
   const handleSearch = () => {
     setFilters((prev) => ({ ...prev, search: searchInput }));
@@ -171,7 +204,7 @@ export default function AfterSalesPage() {
   const handleDelete = async (id: string) => {
     if (!confirm("确定要删除这条订单吗？")) return;
     await fetch(`/api/after-sales/${id}`, { method: "DELETE" });
-    fetchOrders();
+    refreshOrders();
   };
 
   const handleBatchDelete = async () => {
@@ -190,8 +223,7 @@ export default function AfterSalesPage() {
       
       if (data.success) {
         setSelectedRows(new Set());
-        setOrders([]);
-        await fetchOrders();
+        refreshOrders();
       } else {
         alert(data.error || "删除失败");
       }
@@ -275,7 +307,7 @@ export default function AfterSalesPage() {
       const data = await res.json();
       if (data.success) {
         alert(data.message || `成功导入 ${data.imported} 条订单`);
-        fetchOrders();
+        refreshOrders();
       } else {
         alert(data.error || "导入失败");
       }
@@ -289,8 +321,8 @@ export default function AfterSalesPage() {
     }
   };
 
-  const paginatedOrders = orders.slice((currentPage - 1) * pageSize, currentPage * pageSize);
-  const totalPages = Math.ceil(orders.length / pageSize);
+  const paginatedOrders = loading || loadError ? [] : orders;
+  const totalPages = Math.max(1, Math.ceil((totalRows ?? 0) / pageSize));
 
   return (
     <div className="bg-gray-50">
@@ -351,23 +383,23 @@ export default function AfterSalesPage() {
         <div className="flex gap-8 flex-wrap">
           <div className="flex items-center gap-2">
             <span className="text-white/80">总订单:</span>
-            <span className="text-white font-bold text-lg">{statistics.totalOrders}</span>
+            <span className="text-white font-bold text-lg">{totalRows === null ? "—" : (statistics.totalOrders)}</span>
           </div>
           <div className="flex items-center gap-2">
             <span className="text-white/80">退货:</span>
-            <span className="text-white font-bold text-lg">{statistics.returnOrderCount || 0}</span>
+            <span className="text-white font-bold text-lg">{totalRows === null ? "—" : (statistics.returnOrderCount || 0)}</span>
           </div>
           <div className="flex items-center gap-2">
             <span className="text-white/80">换货:</span>
-            <span className="text-white font-bold text-lg">{statistics.exchange}</span>
+            <span className="text-white font-bold text-lg">{totalRows === null ? "—" : (statistics.exchange)}</span>
           </div>
           <div className="flex items-center gap-2">
             <span className="text-white/80">维修:</span>
-            <span className="text-white font-bold text-lg">{statistics.repair}</span>
+            <span className="text-white font-bold text-lg">{totalRows === null ? "—" : (statistics.repair)}</span>
           </div>
           <div className="flex items-center gap-2">
             <span className="text-white/80">召回:</span>
-            <span className="text-white font-bold text-lg">{statistics.returnCount || 0}</span>
+            <span className="text-white font-bold text-lg">{totalRows === null ? "—" : (statistics.returnCount || 0)}</span>
           </div>
         </div>
       </div>
@@ -550,7 +582,12 @@ export default function AfterSalesPage() {
               {paginatedOrders.length === 0 ? (
                 <TableRow>
                   <TableCell colSpan={visibleColumns.size + 2} className="text-center py-8 text-gray-500">
-                    暂无数据
+                    {loading ? <span role="status">正在加载订单…</span> : loadError ? (
+                      <div role="alert" className="flex items-center justify-center gap-3">
+                        <span>{loadError}</span>
+                        <Button variant="outline" size="sm" onClick={refreshOrders}>重试</Button>
+                      </div>
+                    ) : "暂无数据"}
                   </TableCell>
                 </TableRow>
               ) : (
@@ -654,7 +691,7 @@ export default function AfterSalesPage() {
         <div className="flex items-center justify-between mt-4 flex-wrap gap-3">
           <div className="flex items-center gap-3">
             <span className="text-sm text-gray-600">
-              共 {orders.length} 条记录
+              {totalRows === null ? "—" : `共 ${totalRows} 条记录`}
             </span>
             <select
               value={pageSize}
@@ -710,7 +747,7 @@ export default function AfterSalesPage() {
               variant="outline"
               size="sm"
               onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
-              disabled={currentPage === totalPages}
+              disabled={loading || currentPage >= totalPages}
             >
               下一页
               <ChevronRight className="w-4 h-4" />
@@ -724,7 +761,7 @@ export default function AfterSalesPage() {
         open={addOrderOpen}
         onOpenChange={setAddOrderOpen}
         onSuccess={() => {
-          fetchOrders();
+          refreshOrders();
           setAddOrderOpen(false);
         }}
       />
@@ -732,7 +769,7 @@ export default function AfterSalesPage() {
         order={editOrder}
         onOpenChange={(open) => !open && setEditOrder(null)}
         onSuccess={async () => {
-          await fetchOrders();
+          refreshOrders();
           setEditOrder(null);
         }}
       />

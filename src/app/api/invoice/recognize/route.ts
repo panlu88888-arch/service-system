@@ -1,53 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { LLMClient, Config, HeaderUtils, Message, ContentPart } from "coze-coding-dev-sdk";
-
-// 将URL或Data URL或base64字符串转换为base64 Data URL
-async function convertToBase64DataUrl(input: string): Promise<string> {
-  console.log("[Invoice] Converting to data URL, input starts with:", input.substring(0, 50));
-  
-  // 如果已经是 data URL，直接返回
-  if (input.startsWith("data:")) {
-    console.log("[Invoice] Already a data URL");
-    return input;
-  }
-  
-  // 如果是纯 base64 字符串（不含前缀），添加 JPEG 前缀
-  if (/^[A-Za-z0-9+/=]{20,}$/.test(input)) {
-    console.log("[Invoice] Detected raw base64 string, adding prefix");
-    return `data:image/jpeg;base64,${input}`;
-  }
-  
-  // 否则作为 URL 下载
-  try {
-    console.log("[Invoice] Fetching image from URL...");
-    const response = await fetch(input, {
-      method: 'GET',
-      headers: {
-        'Accept': 'image/*',
-      },
-    });
-    console.log("[Invoice] Fetch response status:", response.status, "ok:", response.ok);
-    
-    if (!response.ok) {
-      console.error("[Invoice] Fetch failed with status:", response.status);
-      throw new Error(`Failed to fetch image: ${response.status}`);
-    }
-    
-    const contentType = response.headers.get("content-type") || "image/png";
-    console.log("[Invoice] Content-Type:", contentType);
-    
-    const arrayBuffer = await response.arrayBuffer();
-    console.log("[Invoice] ArrayBuffer size:", arrayBuffer.byteLength);
-    const buffer = Buffer.from(arrayBuffer);
-    const base64 = buffer.toString("base64");
-    const dataUrl = `data:${contentType};base64,${base64}`;
-    console.log("[Invoice] Generated data URL length:", dataUrl.length);
-    return dataUrl;
-  } catch (error) {
-    console.error("[Invoice] Failed to convert image to base64:", error);
-    throw error;
-  }
-}
+import { aiClient, type Message, type ContentPart } from "@/lib/ai-client";
 
 // 从纯文本中识别发票信息（备用方案）
 function recognizeFromText(text: string): any {
@@ -198,11 +150,6 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // 使用 SDK 的 LLMClient（与 smart-input 相同的方式）
-    const customHeaders = HeaderUtils.extractForwardHeaders(request.headers);
-    const config = new Config();
-    const client = new LLMClient(config, customHeaders);
-
     // Build content parts
     const contentParts: ContentPart[] = [];
 
@@ -214,17 +161,9 @@ export async function POST(request: NextRequest) {
     }
 
     if (imageUrl) {
-      // 将图片URL转换为base64 Data URL
-      try {
-        imageUrl = await convertToBase64DataUrl(imageUrl);
-        console.log("[Invoice] Converted image URL (first 100 chars):", imageUrl.substring(0, 100));
-      } catch (error) {
-        return NextResponse.json(
-          { success: false, error: "图片加载失败，请检查图片链接是否有效" },
-          { status: 400 }
-        );
+      if (typeof imageUrl === "string" && /^[A-Za-z0-9+/=]{20,}$/.test(imageUrl)) {
+        imageUrl = `data:image/jpeg;base64,${imageUrl}`;
       }
-      
       contentParts.push({
         type: "image_url",
         image_url: {
@@ -256,13 +195,13 @@ export async function POST(request: NextRequest) {
     ];
 
     // Call LLM for extraction
-    const response = await client.invoke(
+    const response = await aiClient.invoke(
       [
         { role: "system", content: systemPrompt },
         ...messages,
       ],
       {
-        model: "doubao-seed-2-0-mini-260215",
+        model: "vision",
         temperature: 0.3,
       }
     );

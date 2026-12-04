@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import ExcelJS from "exceljs";
+import { backupDownloadPrefix, readMigratedBackup } from '@/lib/migrated-backups';
 import { getSupabaseClient } from "@/storage/database/supabase-client";
 
 export async function POST(request: NextRequest) {
@@ -11,13 +12,17 @@ export async function POST(request: NextRequest) {
     let uint8Array: Uint8Array;
 
     if (backupUrl) {
-      // 从URL下载备份文件
-      const response = await fetch(backupUrl);
-      if (!response.ok) {
-        return NextResponse.json({ error: "下载备份文件失败" }, { status: 400 });
+      const relativePath = backupUrl.startsWith(backupDownloadPrefix) && backupUrl.endsWith('/download')
+        ? backupUrl.slice(backupDownloadPrefix.length, -'/download'.length)
+        : '';
+      if (!relativePath || !/^[A-Za-z0-9_-]+$/.test(relativePath)) {
+        return NextResponse.json({ error: '请选择迁移后的历史备份，或上传备份文件' }, { status: 400 });
       }
-      const arrayBuffer = await response.arrayBuffer();
-      uint8Array = new Uint8Array(arrayBuffer);
+      const backup = await readMigratedBackup(relativePath);
+      if (!backup) {
+        return NextResponse.json({ error: '找不到历史备份文件' }, { status: 404 });
+      }
+      uint8Array = new Uint8Array(backup.bytes);
     } else if (file) {
       // 从上传的文件读取
       const arrayBuffer = await file.arrayBuffer();

@@ -12,6 +12,9 @@ export async function PUT(
     const { id } = await params;
     const body = await request.json();
     const { erp_code, name, short_name } = body;
+    if (typeof erp_code !== "string" || typeof name !== "string" || typeof short_name !== "string" || !erp_code.trim() || !name.trim() || !short_name.trim() || erp_code.trim() === short_name.trim()) {
+      return NextResponse.json({ error: "请填写实际简称，简称不可与 ERP 编码相同" }, { status: 400 });
+    }
 
     const { data, error } = await supabase
       .from("erp_codes")
@@ -57,3 +60,4 @@ export async function DELETE(
     );
   }
 }
+

@@ -43,7 +43,7 @@ export async function GET(request: NextRequest) {
     const { data, error } = await supabase
       .from("invoice_orders")
       .select("*", { count: "exact" })
-      .order("created_at", { ascending: false })
+      .order("created_at", { ascending: false }).order("id")
       .range(from, from + fetchPageSize - 1);
 
     if (error) {

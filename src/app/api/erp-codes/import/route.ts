@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import * as XLSX from "xlsx";
 import { supabase } from "@/storage/database/supabase-client";
 
 export async function POST(request: NextRequest) {
@@ -14,50 +15,42 @@ export async function POST(request: NextRequest) {
     const buffer = Buffer.from(await file.arrayBuffer());
     const fileName = file.name.toLowerCase();
 
-    let records: Array<{ erp_code: string; name: string; short_name: string }> = [];
-
-    if (fileName.endsWith(".csv")) {
-      // 解析CSV
-      const text = buffer.toString("utf-8");
-      const lines = text.split("\n").filter((l) => l.trim());
-      
-      // 跳过表头
-      for (let i = 1; i < lines.length; i++) {
-        const cols = lines[i].split(",").map((c) => c.trim().replace(/^"|"$/g, ""));
-        if (cols.length >= 3 && cols[0]) {
-          records.push({
-            erp_code: cols[0],
-            name: cols[1] || "",
-            short_name: cols[2] || cols[0],
-          });
-        }
-      }
-    } else if (fileName.endsWith(".xlsx") || fileName.endsWith(".xls")) {
-      // 使用exceljs解析Excel
-      const ExcelJS = require("exceljs");
-      const workbook = new ExcelJS.Workbook();
-      await workbook.xlsx.load(buffer);
-      const worksheet = workbook.worksheets[0];
-
-      if (!worksheet) {
-        return NextResponse.json({ error: "Excel文件为空" }, { status: 400 });
-      }
-
-      // 跳过表头行
-      worksheet.eachRow((row: any, rowNumber: number) => {
-        if (rowNumber > 1) {
-          const values = row.values;
-          if (values && values[1]) {
-            records.push({
-              erp_code: String(values[1] || "").trim(),
-              name: String(values[2] || "").trim(),
-              short_name: String(values[3] || values[1] || "").trim(),
-            });
-          }
-        }
-      });
-    } else {
+    if (!/\.(csv|xlsx|xls)$/.test(fileName)) {
       return NextResponse.json({ error: "不支持的文件格式" }, { status: 400 });
+    }
+
+    const workbook = fileName.endsWith(".csv")
+      ? XLSX.read(buffer.toString("utf-8").replace(/^\uFEFF/, ""), { type: "string", raw: true })
+      : XLSX.read(buffer, { type: "buffer", raw: true });
+    const sheet = workbook.Sheets[workbook.SheetNames[0]];
+    const rows = sheet ? XLSX.utils.sheet_to_json<string[]>(sheet, {
+      header: 1, raw: false, defval: "", blankrows: true,
+    }) : [];
+    const headers = (rows[0] ?? []).map(value => String(value).trim().replace(/^\uFEFF/, ""));
+    const codeIndex = headers.findIndex(header => header === "ERP编码" || header === "物料编码");
+    const nameIndex = headers.findIndex(header => header === "名称" || header === "物料");
+    const shortIndex = headers.findIndex(header => header === "简称");
+    if ([codeIndex, nameIndex].some(index => index < 0)) {
+      return NextResponse.json({ error: "请使用 ERP 编码模板或物料明细，包含编码和名称表头" }, { status: 400 });
+    }
+
+    const records: Array<{ erp_code: string; name: string; short_name: string }> = [];
+    const invalidRows: number[] = [];
+    for (let index = 1; index < rows.length; index++) {
+      const row = rows[index];
+      if (!row.some(value => String(value).trim())) continue;
+      const erp_code = String(row[codeIndex] ?? "").trim();
+      const name = String(row[nameIndex] ?? "").trim();
+      const importedShortName = String(row[shortIndex] ?? "").trim();
+      const short_name = importedShortName === erp_code ? "" : importedShortName;
+      if (!erp_code || !name) {
+        invalidRows.push(index + 1);
+        continue;
+      }
+      records.push({ erp_code, name, short_name });
+    }
+    if (invalidRows.length) {
+      return NextResponse.json({ error: `第 ${invalidRows.slice(0, 20).join("、")} 行的编码或名称无效，共 ${invalidRows.length} 行，请修正后重新导入` }, { status: 400 });
     }
 
     if (records.length === 0) {
@@ -67,6 +60,27 @@ export async function POST(request: NextRequest) {
     if (!supabase) {
       return NextResponse.json({ error: "数据库未配置" }, { status: 500 });
     }
+
+    // 物料明细没有简称时，保留数据库已有的实际简称。
+    const missingCodes = [...new Set(records.filter(record => !record.short_name).map(record => record.erp_code))];
+    const existingNames = new Map<string, string>();
+    for (let offset = 0; offset < missingCodes.length; offset += 100) {
+      const { data, error } = await supabase.from("erp_codes")
+        .select("erp_code,short_name")
+        .in("erp_code", missingCodes.slice(offset, offset + 100));
+      if (error) {
+        return NextResponse.json({ error: "读取已有简称失败，请重试导入" }, { status: 500 });
+      }
+      for (const item of data ?? []) {
+        if (typeof item.short_name === "string" && item.short_name.trim() && item.short_name.trim() !== item.erp_code) {
+          existingNames.set(item.erp_code, item.short_name);
+        }
+      }
+    }
+    for (const record of records) {
+      if (!record.short_name) record.short_name = existingNames.get(record.erp_code) ?? "";
+    }
+    const pendingShortNames = records.filter(record => !record.short_name).length;
 
     // 批量插入或更新
     const { data, error } = await supabase
@@ -89,9 +103,13 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({
       success: true,
       count: data?.length || 0,
+      pendingShortNames,
     });
   } catch (error: any) {
     console.error("Import error:", error);
     return NextResponse.json({ error: "导入失败: " + error.message }, { status: 500 });
   }
 }
+
+
+

@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { LLMClient, Config, HeaderUtils, Message, ContentPart } from "coze-coding-dev-sdk";
+import { aiClient, type Message, type ContentPart } from "@/lib/ai-client";
 
 const SYSTEM_PROMPT = `你是一个专业的售后订单信息提取助手。请从提供的文本或图片中提取售后订单的相关信息。
 
@@ -26,48 +26,6 @@ const SYSTEM_PROMPT = `你是一个专业的售后订单信息提取助手。请
 如果某个字段无法确定，请使用空字符串""。
 如果包含图片，请仔细分析图片内容，识别其中的文字和数字。`;
 
-// 将URL或Data URL转换为base64 Data URL
-async function convertToBase64DataUrl(url: string): Promise<string> {
-  console.log("Converting URL to base64:", url.substring(0, 100));
-  
-  // 如果已经是data URL，直接返回
-  if (url.startsWith("data:")) {
-    console.log("URL is already data URL");
-    return url;
-  }
-  
-  // 否则下载图片并转换为base64
-  try {
-    console.log("Fetching image from URL...");
-    const response = await fetch(url, {
-      method: 'GET',
-      headers: {
-        'Accept': 'image/*',
-      },
-    });
-    console.log("Fetch response status:", response.status, "ok:", response.ok);
-    
-    if (!response.ok) {
-      console.error("Fetch failed with status:", response.status);
-      throw new Error(`Failed to fetch image: ${response.status}`);
-    }
-    
-    const contentType = response.headers.get("content-type") || "image/png";
-    console.log("Content-Type:", contentType);
-    
-    const arrayBuffer = await response.arrayBuffer();
-    console.log("ArrayBuffer size:", arrayBuffer.byteLength);
-    const buffer = Buffer.from(arrayBuffer);
-    const base64 = buffer.toString("base64");
-    const dataUrl = `data:${contentType};base64,${base64}`;
-    console.log("Generated data URL length:", dataUrl.length);
-    return dataUrl;
-  } catch (error) {
-    console.error("Failed to convert image to base64:", error);
-    throw error;
-  }
-}
-
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
@@ -80,10 +38,6 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const customHeaders = HeaderUtils.extractForwardHeaders(request.headers);
-    const config = new Config();
-    const client = new LLMClient(config, customHeaders);
-
     // Build content parts
     const contentParts: ContentPart[] = [];
 
@@ -95,22 +49,10 @@ export async function POST(request: NextRequest) {
     }
 
     if (imageUrl) {
-      // 将图片URL转换为base64 Data URL
-      let dataUrl = imageUrl;
-      try {
-        dataUrl = await convertToBase64DataUrl(imageUrl);
-        console.log("Converted data URL (first 100 chars):", dataUrl.substring(0, 100));
-      } catch (error) {
-        return NextResponse.json(
-          { success: false, error: "图片加载失败，请检查图片链接是否有效" },
-          { status: 400 }
-        );
-      }
-      
       contentParts.push({
         type: "image_url",
         image_url: {
-          url: dataUrl,
+          url: imageUrl,
           detail: "high",
         },
       });
@@ -121,13 +63,13 @@ export async function POST(request: NextRequest) {
     ];
 
     // Call LLM for extraction
-    const response = await client.invoke(
+    const response = await aiClient.invoke(
       [
         { role: "system", content: SYSTEM_PROMPT },
         ...messages,
       ],
       {
-        model: "doubao-seed-2-0-mini-260215",
+        model: "vision",
         temperature: 0.3,
       }
     );

@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { migratedBackupDownloadUrl, migratedBackupIndex } from '@/lib/migrated-backups';
 import { getSupabaseClient } from "@/storage/database/supabase-client";
 
 // 获取备份历史记录
@@ -11,24 +12,27 @@ export async function GET() {
       return NextResponse.json({ success: true, data: [] });
     }
 
-    const { data, error } = await supabase
-      .from("backup_history")
-      .select("*")
-      .order("created_at", { ascending: false })
-      .limit(50);
-
-    // 网络错误时返回空数组
-    if (error) {
-      console.log("[Backup History] Error fetching history:", error.message);
-      return NextResponse.json({ success: true, data: [] });
+    const query = () => supabase.from("backup_history").select("*")
+      .order("created_at", { ascending: false }).order("id", { ascending: false });
+    const pageSize = 250;
+    const records = [];
+    for (let offset = 0; ; offset += pageSize) {
+      const { data, error } = await query().range(offset, offset + pageSize - 1);
+      if (error) throw new Error("Unable to load backup history");
+      records.push(...(data ?? []));
+      if (!data || data.length < pageSize) break;
     }
 
+    const migratedFiles = await migratedBackupIndex();
+
     // 格式化数据
-    const history = (data || []).map((record) => ({
+    const history = records.map((record) => ({
       id: record.id,
       fileName: record.file_name,
       filePath: record.file_path,
-      downloadUrl: record.download_url,
+      downloadUrl: migratedFiles?.has(record.file_path)
+        ? migratedBackupDownloadUrl(record.id)
+        : migratedFiles ? null : record.download_url,
       fileSize: record.file_size,
       backupType: record.backup_type,
       createdAt: record.created_at,
