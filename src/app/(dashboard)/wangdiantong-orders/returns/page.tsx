@@ -74,6 +74,13 @@ const fields = [
   ]
 ] as const;
 type Row = Record<string, string | number | boolean>;
+type Overview = { awaitingReceipt: number; anomalies: number; manualReview: number };
+
+const overviewCards = [
+  { key: 'awaitingReceipt', label: '待收货', hint: '处理状态为待收货', tone: 'border-sky-200 bg-sky-50 text-sky-900' },
+  { key: 'anomalies', label: '异常', hint: '退回物流单号关联多个店铺或原始订单', tone: 'border-red-200 bg-red-50 text-red-900' },
+  { key: 'manualReview', label: '手工核对', hint: '待核对或已建单待补充', tone: 'border-amber-200 bg-amber-50 text-amber-900' },
+] as const;
 const initial = () => ({ search: '', shop: '', type: '', status: '', platformStatus: '', stage: '', notice: '', syncFilter: '', ...monthRange() });
 const base = '/api/wangdiantong-returns';
 const size = 50;
@@ -96,6 +103,8 @@ export default function WangdiantongReturns() {
   const [page, setPage] = usePageState("wangdiantong-orders/returns/page.tsx:page", 1);
   const [rows, setRows] = useState<Row[]>([]);
   const [total, setTotal] = useState(0);
+  const [overview, setOverview] = useState<Overview | null>(null);
+  const [overviewError, setOverviewError] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [refresh, setRefresh] = useState(0);
@@ -185,6 +194,23 @@ export default function WangdiantongReturns() {
   }, [applied, page, refresh]);
 
   useEffect(() => {
+    const controller = new AbortController();
+    fetch(`${base}/overview`, { signal: controller.signal, cache: 'no-store' })
+      .then(async response => {
+        const result = await response.json();
+        if (!response.ok || !result.success) throw new Error('统计加载失败');
+        if (!controller.signal.aborted) {
+          setOverview(result.data);
+          setOverviewError(false);
+        }
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setOverviewError(true);
+      });
+    return () => controller.abort();
+  }, [refresh]);
+
+  useEffect(() => {
     if (!showHistory) return;
     const controller = new AbortController();
     setHistoryLoading(true); setHistoryError('');
@@ -241,6 +267,21 @@ export default function WangdiantongReturns() {
         <div className="flex flex-wrap items-center gap-4 text-sm"><span className="font-medium text-amber-700">🔔 新申请 {notices.unread} 条</span><span>待同步 {notices.pending} 条</span><span>待核对 {notices.review} 条</span><span className="text-xs text-gray-500">仅退货、换货、维修自动建立售后；仅退款不处理。</span></div>
         <div className="flex flex-wrap gap-2"><Button size="sm" variant="outline" disabled={acknowledging||!notices.unread} onClick={acknowledge}>全部标记已读</Button><Button size="sm" variant="outline" disabled={syncing||importing||(!notices.pending&&!notices.review)} onClick={retrySync}>{syncing?'同步中…':'重试待同步 / 核对'}</Button></div>
       </section>
+      <section aria-label="退换数据概览">
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-sm">
+          <h2 className="font-medium text-gray-900">退换数据概览</h2>
+          <span className={overviewError ? 'text-red-700' : 'text-gray-500'}>{overviewError ? '统计暂时无法加载' : '全部退换记录'}</span>
+        </div>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+          {overviewCards.map(({ key, label, hint, tone }) => (
+            <div key={key} className={`rounded-lg border px-4 py-3 ${tone}`}>
+              <h3 className="text-sm font-medium">{label}</h3>
+              <p className="my-1 text-2xl font-semibold tabular-nums">{!overviewError && overview ? overview[key].toLocaleString() : '—'}</p>
+              <p className="text-xs">{hint}</p>
+            </div>
+          ))}
+        </div>
+      </section>
       {showHistory && <section className="rounded-lg border bg-white p-4"><h2 className="font-medium mb-3">最近 100 次导入</h2>
         {historyLoading ? <p>加载中…</p> : historyError ? <p className="text-red-600">{historyError}</p> : <div className="overflow-auto max-h-64"><table className="w-full text-sm text-left"><thead><tr>{['导入时间','文件','操作人','新增','更新','已存在','汇总行','重复行'].map(label => <th key={label} className="p-2 bg-gray-50">{label}</th>)}</tr></thead><tbody>{history.map(item => <tr key={String(item.id)} className="border-t">{['created_at','filename','uploaded_by','inserted','updated','unchanged','summary_rows','duplicate_rows'].map(key => <td key={key} className="p-2 whitespace-nowrap">{key === 'created_at' ? new Date(String(item[key])).toLocaleString('zh-CN', { timeZone: 'Asia/Shanghai' }) : item[key]}</td>)}</tr>)}</tbody></table>{!history.length && <p className="text-gray-500 p-4">暂无导入记录</p>}</div>}
       </section>}
@@ -275,6 +316,7 @@ export default function WangdiantongReturns() {
               <tbody>
                 {rows.map(row => {
                   const needsDecision = requiresManualDecision(row);
+                  const trackingAnomaly = row.tracking_anomaly === true;
                   const status = String(row.sync_status);
                   const statusColor = status === 'linked' ? 'text-green-700'
                     : status === 'review' || status === 'needs_details' ? 'text-amber-700' : 'text-gray-500';
@@ -301,6 +343,9 @@ export default function WangdiantongReturns() {
                       {fields.map(([key]) => (
                         <td key={key} className={`p-3 ${key === 'refund_reason' || key === 'note' ? 'min-w-48 max-w-72 break-words' : 'whitespace-nowrap'}`}>
                           {row[key] === '' || row[key] == null ? '—' : row[key]}
+                          {key === 'tracking_no' && trackingAnomaly && (
+                            <span title="同一退回物流单号出现在其他店铺或原始订单" className="ml-2 inline-flex rounded-md border border-red-200 bg-red-100 px-2 py-0.5 text-xs font-semibold text-red-800">异常</span>
+                          )}
                         </td>
                       ))}
                     </tr>

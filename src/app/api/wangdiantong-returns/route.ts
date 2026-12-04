@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { orderQuery } from '@/lib/wangdiantong-returns-query';
+import { getSupabaseClient } from '@/storage/database/supabase-client';
 
 export async function GET(request: NextRequest) {
   const params = request.nextUrl.searchParams;
@@ -8,7 +9,16 @@ export async function GET(request: NextRequest) {
   try {
     const { data, error, count } = await orderQuery(params).range((page - 1) * size, page * size - 1);
     if (error) throw error;
-    return NextResponse.json({ success: true, data, total: count || 0 });
+    const rows = (data || []) as unknown as (Record<string, unknown> & { source_key: string })[];
+    if (!rows.length) return NextResponse.json({ success: true, data: [], total: count || 0 });
+
+    const db = getSupabaseClient();
+    const { data: conflicts, error: conflictError } = await db.rpc('wdt_return_tracking_anomalies', {
+      p_source_keys: rows.map(row => row.source_key),
+    });
+    if (conflictError) throw conflictError;
+    const flagged = new Set((conflicts as { source_key: string }[] | null)?.map(row => row.source_key));
+    return NextResponse.json({ success: true, data: rows.map(row => ({ ...row, tracking_anomaly: flagged.has(row.source_key) })), total: count || 0 });
   } catch {
     return NextResponse.json({ success: false, error: '查询退换管理失败，请稍后重试' }, { status: 500 });
   }
