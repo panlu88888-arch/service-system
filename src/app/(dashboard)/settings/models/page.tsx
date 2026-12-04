@@ -5,13 +5,14 @@ import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { ArrowLeft, Plus, Trash2, Save, Package, ChevronDown, ChevronRight, ArrowUp, ArrowDown } from "lucide-react";
 
 interface ModelItem {
   name: string;
   children: string[];
-  erpCode?: string;
-  childErpCodes?: string[];
+  erpCode?: string | string[];
+  childErpCodes?: (string | string[])[];
 }
 
 interface ErpCode {
@@ -20,16 +21,44 @@ interface ErpCode {
   name: string;
 }
 
-function bindings(model: ModelItem): string[] {
-  return model.children.map((_, index) => model.childErpCodes?.[index] || '');
+function normalizeCodes(value?: string | string[]): string[] {
+  return [...new Set((Array.isArray(value) ? value : value ? [value] : []).filter(Boolean))];
 }
 
-function ErpBinding({ value, codes, disabled, onChange }: { value: string; codes: ErpCode[]; disabled: boolean; onChange: (value: string) => void }) {
-  return <select aria-label="绑定ERP编码" title="绑定ERP编码" className="h-10 w-56 min-w-32 rounded-md border border-gray-200 bg-white px-2 text-sm" value={value} disabled={disabled} onChange={event => onChange(event.target.value)}>
-    <option value="">未绑定 ERP 编码</option>
-    {value && !codes.some(code => code.erp_code === value) && <option value={value}>{value}（编码库中未找到）</option>}
-    {codes.map(code => <option key={code.erp_code} value={code.erp_code}>{code.erp_code} — {code.short_name || code.name}</option>)}
-  </select>;
+function bindings(model: ModelItem): string[][] {
+  return model.children.map((_, index) => normalizeCodes(model.childErpCodes?.[index]));
+}
+
+function ErpBinding({ value, codes, disabled, onChange }: { value: string[]; codes: ErpCode[]; disabled: boolean; onChange: (value: string[]) => void }) {
+  const [search, setSearch] = useState('');
+  const options = [...codes, ...value.filter(code => !codes.some(item => item.erp_code === code)).map(code => ({ erp_code: code, short_name: '', name: '编码库中未找到' }))];
+  const label = (code: string) => {
+    const item = options.find(item => item.erp_code === code);
+    return item ? `${code} — ${item.short_name || item.name}` : code;
+  };
+  return <Popover onOpenChange={open => { if (open) setSearch(''); }}>
+    <PopoverTrigger asChild>
+      <button type="button" disabled={disabled} aria-label="绑定ERP编码（可多选）" title={value.map(label).join('\n')} className="flex min-h-10 w-64 shrink-0 items-center justify-between gap-2 rounded-md border border-gray-200 bg-white px-3 py-2 text-left text-sm disabled:opacity-60">
+        <span className="min-w-0 flex-1">
+          {value.length ? value.map(code => <span key={code} className="block truncate">{label(code)}</span>) : '未绑定 ERP 编码'}
+        </span>
+        <ChevronDown className="h-4 w-4 shrink-0 text-gray-500" />
+      </button>
+    </PopoverTrigger>
+    <PopoverContent align="end" className="w-80 space-y-2 bg-white p-3">
+      <Input aria-label="搜索ERP编码" placeholder="搜索编码、简称或名称" value={search} onChange={event => setSearch(event.target.value)} />
+      <div className="max-h-64 overflow-y-auto">
+        {options.filter(item => `${item.erp_code} ${item.short_name} ${item.name}`.toLowerCase().includes(search.trim().toLowerCase())).map(item => <label key={item.erp_code} className="flex cursor-pointer items-start gap-2 rounded px-2 py-2 text-sm hover:bg-gray-100">
+          <input type="checkbox" className="mt-1" checked={value.includes(item.erp_code)} onChange={event => onChange(event.target.checked ? [...value, item.erp_code] : value.filter(code => code !== item.erp_code))} />
+          <span>{label(item.erp_code)}</span>
+        </label>)}
+      </div>
+      <div className="flex items-center justify-between border-t pt-2 text-xs text-gray-500">
+        <span>已选 {value.length} 个编码</span>
+        <Button type="button" variant="ghost" size="sm" onClick={() => onChange([])} disabled={!value.length}>清空</Button>
+      </div>
+    </PopoverContent>
+  </Popover>;
 }
 
 export default function ModelsPage() {
@@ -151,7 +180,7 @@ export default function ModelsPage() {
     const model = newItems[parentIndex];
     const codes = bindings(model);
     model.children = [...model.children, ''];
-    model.childErpCodes = [...codes, ''];
+    model.childErpCodes = [...codes, []];
     setModels(newItems);
     // 自动展开父级
     setExpandedItems(new Set([...expandedItems, parentIndex]));
@@ -196,7 +225,7 @@ export default function ModelsPage() {
     setModels(newItems);
   };
 
-  const updateErp = (parentIndex: number, childIndex: number | null, value: string) => {
+  const updateErp = (parentIndex: number, childIndex: number | null, value: string[]) => {
     setModels(previous => previous.map((model, index) => {
       if (index !== parentIndex) return model;
       if (childIndex === null) return { ...model, erpCode: value };
@@ -252,7 +281,7 @@ export default function ModelsPage() {
         <Card>
           <CardHeader>
             <CardTitle className="text-base font-medium">产品型号列表</CardTitle>
-            <p className="text-sm text-gray-500">支持多级分类，每个具体型号可从 ERP 编码库选择对应编码</p>
+            <p className="text-sm text-gray-500">支持多级分类，每个具体型号可从 ERP 编码库选择一个或多个编码</p>
           </CardHeader>
           <CardContent>
             <div className="space-y-4">
@@ -295,7 +324,7 @@ export default function ModelsPage() {
                       placeholder="型号名称，如：单键盘、双键盘"
                       className="flex-1"
                     />
-                    {model.children.length === 0 && <ErpBinding value={model.erpCode || ''} codes={erpCodes} disabled={!isAdmin || loadFailed} onChange={value => updateErp(modelIndex, null, value)} />}
+                    {model.children.length === 0 && <ErpBinding value={normalizeCodes(model.erpCode)} codes={erpCodes} disabled={!isAdmin || loadFailed} onChange={value => updateErp(modelIndex, null, value)} />}
                     <Button
                       variant="ghost"
                       size="sm"
@@ -349,7 +378,7 @@ export default function ModelsPage() {
                             placeholder="子选项，如：黑色、白色"
                             className="flex-1"
                           />
-                          <ErpBinding value={model.childErpCodes?.[childIndex] || ''} codes={erpCodes} disabled={!isAdmin || loadFailed} onChange={value => updateErp(modelIndex, childIndex, value)} />
+                          <ErpBinding value={normalizeCodes(model.childErpCodes?.[childIndex])} codes={erpCodes} disabled={!isAdmin || loadFailed} onChange={value => updateErp(modelIndex, childIndex, value)} />
                           <Button
                             variant="ghost"
                             size="sm"

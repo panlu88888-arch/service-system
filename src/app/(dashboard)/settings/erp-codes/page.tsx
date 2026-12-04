@@ -27,6 +27,7 @@ interface ErpCode {
   erp_code: string;
   name: string;
   short_name: string;
+  product_type?: string;
 }
 
 export default function ErpCodesPage() {
@@ -38,6 +39,7 @@ export default function ErpCodesPage() {
     erp_code: "",
     name: "",
     short_name: "",
+    product_type: "",
   });
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [importing, setImporting] = useState(false);
@@ -64,7 +66,7 @@ export default function ErpCodesPage() {
 
   const handleAdd = () => {
     setEditingCode(null);
-    setFormData({ erp_code: "", name: "", short_name: "" });
+    setFormData({ erp_code: "", name: "", short_name: "", product_type: "" });
     setDialogOpen(true);
   };
 
@@ -74,6 +76,7 @@ export default function ErpCodesPage() {
       erp_code: code.erp_code,
       name: code.name,
       short_name: code.short_name === code.erp_code ? "" : code.short_name,
+      product_type: code.product_type || "",
     });
     setDialogOpen(true);
   };
@@ -241,19 +244,20 @@ export default function ErpCodesPage() {
               <TableHead className="w-[200px]">ERP编码</TableHead>
               <TableHead>名称</TableHead>
               <TableHead>简称</TableHead>
+              <TableHead className="w-28">类型</TableHead>
               <TableHead className="w-[120px]">操作</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {loading ? (
               <TableRow>
-                <TableCell colSpan={4} className="text-center py-8">
+                <TableCell colSpan={5} className="text-center py-8">
                   加载中...
                 </TableCell>
               </TableRow>
             ) : erpCodes.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={4} className="text-center py-8 text-gray-500">
+                <TableCell colSpan={5} className="text-center py-8 text-gray-500">
                   暂无数据
                 </TableCell>
               </TableRow>
@@ -277,6 +281,7 @@ export default function ErpCodesPage() {
                   </TableCell>
                   <TableCell>{code.name}</TableCell>
                   <TableCell>{!code.short_name || code.short_name === code.erp_code ? <span className="text-amber-600">待补充</span> : code.short_name}</TableCell>
+                  <TableCell><span className={code.product_type === "主品" ? "text-blue-700 font-medium" : code.product_type === "副品" ? "text-gray-700" : "text-gray-400"}>{code.product_type || "未分类"}</span></TableCell>
                   <TableCell>
                     <div className="flex items-center gap-2">
                       <Button
@@ -344,6 +349,14 @@ export default function ErpCodesPage() {
                 placeholder="例如：黑色双键盘"
               />
             </div>
+          </div>
+          <div className="space-y-2 pb-3">
+            <Label htmlFor="product_type">类型</Label>
+            <select id="product_type" className="block h-10 w-full rounded-md border bg-white px-3 text-sm" value={formData.product_type} onChange={event => setFormData(previous => ({ ...previous, product_type: event.target.value }))}>
+              <option value="">未分类</option>
+              <option value="主品">主品</option>
+              <option value="副品">副品</option>
+            </select>
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setDialogOpen(false)}>

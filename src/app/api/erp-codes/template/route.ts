@@ -12,6 +12,7 @@ export async function GET(request: NextRequest) {
       { header: "ERP编码", key: "erp_code", width: 20 },
       { header: "名称", key: "name", width: 30 },
       { header: "简称", key: "short_name", width: 20 },
+      { header: "类型", key: "product_type", width: 12 },
     ];
 
     // 设置表头样式
@@ -27,11 +28,13 @@ export async function GET(request: NextRequest) {
       erp_code: "31.0000.20",
       name: "黑色双键盘",
       short_name: "黑色双键盘",
+      product_type: "主品",
     });
     worksheet.addRow({
       erp_code: "61.0000.06",
       name: "二代音箱黑色",
       short_name: "黑色音箱",
+      product_type: "主品",
     });
 
     // 生成Excel文件

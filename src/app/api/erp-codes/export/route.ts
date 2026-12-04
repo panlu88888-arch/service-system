@@ -26,6 +26,7 @@ export async function GET(request: NextRequest) {
       { header: "ERP编码", key: "erp_code", width: 20 },
       { header: "名称", key: "name", width: 30 },
       { header: "简称", key: "short_name", width: 20 },
+      { header: "类型", key: "product_type", width: 12 },
     ];
 
     // 设置表头样式
@@ -42,6 +43,7 @@ export async function GET(request: NextRequest) {
         erp_code: row.erp_code,
         name: row.name,
         short_name: row.short_name,
+        product_type: row.product_type || "",
       });
     });
 
