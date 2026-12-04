@@ -66,6 +66,13 @@ REVOKE ALL ON public.wangdiantong_returns, public.wangdiantong_return_imports FR
 DO $$ DECLARE role_name text; BEGIN
   FOREACH role_name IN ARRAY ARRAY['service_role','vision_support_stage_api'] LOOP
     IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = role_name) THEN
+      -- Apply row policies only to trusted backend database roles. API sessions remain checked by the application.
+      EXECUTE format('DROP POLICY IF EXISTS %I ON public.wangdiantong_returns', 'wdt_returns_' || role_name);
+      EXECUTE format('CREATE POLICY %I ON public.wangdiantong_returns FOR ALL TO %I USING (true) WITH CHECK (true)', 'wdt_returns_' || role_name, role_name);
+      EXECUTE format('DROP POLICY IF EXISTS %I ON public.wangdiantong_return_imports', 'wdt_return_imports_read_' || role_name);
+      EXECUTE format('CREATE POLICY %I ON public.wangdiantong_return_imports FOR SELECT TO %I USING (true)', 'wdt_return_imports_read_' || role_name, role_name);
+      EXECUTE format('DROP POLICY IF EXISTS %I ON public.wangdiantong_return_imports', 'wdt_return_imports_insert_' || role_name);
+      EXECUTE format('CREATE POLICY %I ON public.wangdiantong_return_imports FOR INSERT TO %I WITH CHECK (true)', 'wdt_return_imports_insert_' || role_name, role_name);
       EXECUTE format('GRANT SELECT, INSERT, UPDATE, DELETE ON public.wangdiantong_returns TO %I',role_name);
       EXECUTE format('GRANT SELECT, INSERT ON public.wangdiantong_return_imports TO %I',role_name);
       EXECUTE format('GRANT USAGE, SELECT ON SEQUENCE public.wangdiantong_return_imports_id_seq TO %I',role_name);
