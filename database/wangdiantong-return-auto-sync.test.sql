@@ -70,6 +70,15 @@ BEGIN
  UPDATE public.wangdiantong_returns SET manual_sync=true,sync_status='pending' WHERE source_key=k;
  result:=public.sync_wdt_returns(payload);
  IF (result->>'created')::int<>1 OR NOT EXISTS(SELECT 1 FROM public.after_sales_orders WHERE order_no=test_no||'unshipped' AND after_sales_type='召回' AND recorder='旺店通手动同步') THEN RAISE EXCEPTION 'Explicit manual recall failed: %',result; END IF;
+ -- A declined decision survives a reimport and a later retry.
+ k:=encode(sha256(convert_to(test_no||'declined','UTF8')),'hex');
+ INSERT INTO public.wangdiantong_returns(source_key,return_no,shop,return_type,process_status,platform_status,order_no,refund_amount,note,sync_status)
+ VALUES(k,test_no||'declined','测试店','退货','待收货','退款成功',test_no||'declined',99,'【在途退】','review');
+ UPDATE public.wangdiantong_returns SET sync_status='declined',sync_message='',notice_pending=false WHERE source_key=k;
+ UPDATE public.wangdiantong_returns SET tracking_no='TEST-DECLINED-TRACK',note='【在途退】已更新' WHERE source_key=k;
+ IF NOT EXISTS(SELECT 1 FROM public.wangdiantong_returns WHERE source_key=k AND sync_status='declined' AND NOT notice_pending) THEN RAISE EXCEPTION 'Reimport reopened a declined decision'; END IF;
+ result:=public.sync_wdt_returns(jsonb_build_array(jsonb_build_object('source_key',k,'shop','测试店','order_no',test_no||'declined','platform','天猫','new_id',gen_random_uuid()::text)));
+ IF (result->>'created')::int<>0 OR (result->>'linked')::int<>0 THEN RAISE EXCEPTION 'Retry synced a declined decision'; END IF;
  RAISE NOTICE 'PASS: automatic eligible types, manual refund recovery, recall classification, unshipped review, deduplication and tracking';
 END $$;
 RESET ROLE;

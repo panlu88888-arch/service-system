@@ -20,7 +20,9 @@ BEGIN
      NEW.notice_pending:=true; NEW.sync_status:='pending';
    END IF;
  ELSE
-   IF NEW.manual_sync THEN
+   IF OLD.sync_status='declined' THEN
+     NEW.sync_status:='declined'; NEW.sync_message:=''; NEW.notice_pending:=false;
+   ELSIF NEW.manual_sync THEN
      IF NOT OLD.manual_sync OR (NEW.tracking_no,NEW.shop,NEW.order_no,NEW.return_type,NEW.process_status,NEW.platform_status,NEW.refund_reason,NEW.note) IS DISTINCT FROM (OLD.tracking_no,OLD.shop,OLD.order_no,OLD.return_type,OLD.process_status,OLD.platform_status,OLD.refund_reason,OLD.note) THEN
        NEW.sync_status:='pending'; NEW.sync_message:='';
      END IF;
