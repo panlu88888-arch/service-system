@@ -328,7 +328,6 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
                   >
                     <span className="text-base">{item.icon}</span>
                     <span className="ml-1 text-sm whitespace-nowrap flex-1 min-w-0 text-left">{item.label}</span>
-                    {item.href === "/wangdiantong-orders" && returnNotices>0 && <span className="shrink-0 rounded-full bg-red-600 text-white px-1.5 text-[10px] leading-4">{returnNotices>99?"99+":returnNotices}</span>}
                     <ChevronRight className={`h-3 w-3 shrink-0 transition-transform ${isExpanded ? "rotate-90" : ""}`} />
                   </button>
                   {/* 子菜单 - 仅在展开时显示 */}
@@ -346,7 +345,6 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
                         >
                           <span className="text-sm mr-1.5 shrink-0">{child.icon}</span>
                           <span className="text-sm whitespace-nowrap flex-1 min-w-0">{child.label}</span>
-                          {child.href === "/wangdiantong-orders/returns" && returnNotices>0 && <span className="shrink-0 rounded-full bg-red-600 text-white px-1.5 text-[10px] leading-4">{returnNotices>99?"99+":returnNotices}</span>}
                           <NavigationPending />
                         </Link>
                       ))}
