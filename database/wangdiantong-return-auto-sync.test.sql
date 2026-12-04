@@ -35,7 +35,42 @@ BEGIN
  UPDATE public.wangdiantong_returns SET tracking_no='TEST-MANUAL-TRACK' WHERE return_no=test_no||'4';
  result:=public.sync_wdt_returns(payload);
  IF NOT EXISTS(SELECT 1 FROM public.after_sales_orders WHERE order_no=test_no||'4' AND return_logistics_no='TEST-MANUAL-TRACK') THEN RAISE EXCEPTION 'Manual tracking update failed'; END IF;
- RAISE NOTICE 'PASS: automatic eligible types, manual refund recovery, deduplication, notice and tracking update';
+ -- Seed actual shipments for the three recall cases (each matching shop and order).
+ INSERT INTO public.wangdiantong_orders(source_key,shop,order_no,product_name,sku,total_price,quantity,unit_price,shipped_at)
+ SELECT encode(sha256(convert_to(test_no||'ship-'||suffix,'UTF8')),'hex'),'测试店',test_no||suffix,'测试商品','TEST-SKU',99,1,99,'2026-12-04 10:00:00'
+ FROM unnest(ARRAY['1','recall','new-recall']) AS suffix;
+ -- A remark added to a previously synced order should change its auto-created type.
+ UPDATE public.wangdiantong_returns SET note='【在途退】' WHERE return_no=test_no||'1';
+ IF NOT EXISTS(SELECT 1 FROM public.wangdiantong_returns WHERE return_no=test_no||'1' AND sync_status='pending') THEN RAISE EXCEPTION 'Recall remark did not requeue'; END IF;
+ result:=public.sync_wdt_returns(payload);
+ IF NOT EXISTS(SELECT 1 FROM public.after_sales_orders WHERE order_no=test_no||'1' AND after_sales_type='召回' AND return_logistics_no='TEST-RETURN-UPDATED') THEN RAISE EXCEPTION 'Recall correction failed: %',result; END IF;
+ -- A uniquely matching manual recall should be linked, never duplicated.
+ k:=encode(sha256(convert_to(test_no||'recall','UTF8')),'hex');
+ INSERT INTO public.after_sales_orders(id,date,platform,order_no,after_sales_type,recorder,return_logistics_no) VALUES(gen_random_uuid()::text,'2026-12-04','天猫',test_no||'recall','召回','测试客服','TEST-RECALL-TRACK');
+ INSERT INTO public.wangdiantong_returns(source_key,return_no,shop,return_type,process_status,platform_status,order_no,refund_amount,tracking_no,note) VALUES(k,test_no||'recall','测试店','退货','待收货','退款成功',test_no||'recall',99,'TEST-RECALL-TRACK','【在途退】');
+ result:=public.sync_wdt_returns(jsonb_build_array(jsonb_build_object('source_key',k,'shop','测试店','order_no',test_no||'recall','platform','天猫','new_id',gen_random_uuid()::text)));
+ IF (result->>'linked')::int<>1 OR (result->>'created')::int<>0 THEN RAISE EXCEPTION 'Existing manual recall link failed: %',result; END IF;
+ -- A new in-transit return must create a recall.
+ k:=encode(sha256(convert_to(test_no||'new-recall','UTF8')),'hex');
+ INSERT INTO public.wangdiantong_returns(source_key,return_no,shop,return_type,process_status,platform_status,order_no,refund_amount,note) VALUES(k,test_no||'new-recall','测试店','退货','待收货','退款成功',test_no||'new-recall',99,'【在途退】');
+ result:=public.sync_wdt_returns(jsonb_build_array(jsonb_build_object('source_key',k,'shop','测试店','order_no',test_no||'new-recall','platform','天猫','model','测试型号','defective','无','new_id',gen_random_uuid()::text)));
+ IF (result->>'created')::int<>1 OR NOT EXISTS(SELECT 1 FROM public.after_sales_orders WHERE order_no=test_no||'new-recall' AND after_sales_type='召回') THEN RAISE EXCEPTION 'New recall creation failed: %',result; END IF;
+ -- An in-transit refund without a shipment requires explicit human confirmation.
+ k:=encode(sha256(convert_to(test_no||'unshipped','UTF8')),'hex');
+ INSERT INTO public.wangdiantong_returns(source_key,return_no,shop,return_type,process_status,platform_status,order_no,refund_amount,note) VALUES(k,test_no||'unshipped','测试店','退货','待收货','退款成功',test_no||'unshipped',99,'【在途退】');
+ -- A row from a different shop or a row without a shipped time is not a shipment.
+ INSERT INTO public.wangdiantong_orders(source_key,shop,order_no,product_name,sku,total_price,quantity,unit_price,shipped_at) VALUES
+ (encode(sha256(convert_to(test_no||'other-shop','UTF8')),'hex'),'其他店',test_no||'unshipped','测试商品','TEST-SKU',99,1,99,'2026-12-04 10:00:00'),
+ (encode(sha256(convert_to(test_no||'no-time','UTF8')),'hex'),'测试店',test_no||'unshipped','测试商品','TEST-SKU',99,1,99,'');
+ payload:=jsonb_build_array(jsonb_build_object('source_key',k,'shop','测试店','order_no',test_no||'unshipped','platform','天猫','model','测试型号','defective','无','new_id',gen_random_uuid()::text));
+ result:=public.sync_wdt_returns(payload);
+ IF (result->>'created')::int<>0 OR (result->>'review')::int<>1 OR NOT EXISTS(SELECT 1 FROM public.wangdiantong_returns WHERE source_key=k AND sync_status='review' AND sync_message='疑似未发出仅退款，需要手动确认') THEN RAISE EXCEPTION 'Unshipped review failed: %',result; END IF;
+ result:=public.sync_wdt_returns(payload);
+ IF (result->>'created')::int<>0 THEN RAISE EXCEPTION 'Retry bypassed manual review'; END IF;
+ UPDATE public.wangdiantong_returns SET manual_sync=true,sync_status='pending' WHERE source_key=k;
+ result:=public.sync_wdt_returns(payload);
+ IF (result->>'created')::int<>1 OR NOT EXISTS(SELECT 1 FROM public.after_sales_orders WHERE order_no=test_no||'unshipped' AND after_sales_type='召回' AND recorder='旺店通手动同步') THEN RAISE EXCEPTION 'Explicit manual recall failed: %',result; END IF;
+ RAISE NOTICE 'PASS: automatic eligible types, manual refund recovery, recall classification, unshipped review, deduplication and tracking';
 END $$;
 RESET ROLE;
 ROLLBACK;
