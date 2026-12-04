@@ -85,14 +85,15 @@ export default function DailyShipping() {
         {!visibleShops.length && <div className="rounded-lg border bg-white p-12 text-center text-gray-500">所选周期暂无网店销售发货记录。</div>}
         {visibleShops.length > 0 && <section className="rounded-lg border bg-white overflow-hidden">
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
+            <table className="w-full min-w-[900px] text-left text-sm">
               <thead className="bg-gray-50 text-gray-600"><tr>
-                {['','日期','店铺','ERP编码','规格（简称）','数量','均价（元）','总价（元）','发货仓库'].map(label => <th key={label} className="px-3 py-3 font-medium whitespace-nowrap">{label}</th>)}
+                {['','日期','店铺','规格数','数量','均价（元）','总价（元）','发货仓库'].map((label, index) => <th key={label} className={`px-3 py-3 font-medium whitespace-nowrap ${index >= 3 && index <= 6 ? 'text-right' : ''}`}>{label}</th>)}
               </tr></thead>
               <tbody>
                 {[...grouped].map(([key, { date: groupDate, shop: name, rows }]) => {
                   const quantity = rows.reduce((sum, line) => sum + line.quantity, 0);
                   const amount = rows.reduce((sum, line) => sum + line.amount, 0);
+                  const warehouses = [...new Set(rows.flatMap(line => line.warehouse.split('、')).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'zh-CN'));
                   const expanded = period === 'day' ? !toggled.has(key) : toggled.has(key);
                   return <Fragment key={key}>
                     <tr className="border-t bg-gray-100 font-medium">
@@ -102,18 +103,34 @@ export default function DailyShipping() {
                         return next;
                       })}>{expanded ? <ChevronDown size={16}/> : <ChevronRight size={16}/>}</button></td>
                       <td className="px-3 py-2 whitespace-nowrap">{groupDate}</td>
-                      <td colSpan={3} className="px-3 py-2">{name}</td>
-                      <td colSpan={4} className="px-3 py-2 text-right whitespace-nowrap font-semibold">合计：{rows.length} 个规格 | 数量：{quantity} | 销售额：¥{money(amount)}</td>
+                      <td className="px-3 py-2">{name}</td>
+                      <td className="px-3 py-2 text-right tabular-nums whitespace-nowrap">{rows.length}</td>
+                      <td className="px-3 py-2 text-right tabular-nums">{quantity}</td>
+                      <td className="px-3 py-2 text-right tabular-nums whitespace-nowrap">{quantity === 0 ? '—' : `¥${money(amount / quantity)}`}</td>
+                      <td className="px-3 py-2 text-right tabular-nums whitespace-nowrap font-semibold">¥{money(amount)}</td>
+                      <td className="px-3 py-2">{warehouses.join('、') || '—'}</td>
                     </tr>
-                    {expanded && rows.map(line => <tr key={line.sku} className="border-t hover:bg-gray-50">
-                      <td colSpan={3}/>
-                      <td className="px-3 py-2.5 whitespace-nowrap">{line.sku}</td>
-                      <td className="px-3 py-2.5 min-w-36">{line.product_name}{line.missing_short_name && <span className="ml-2 text-xs text-amber-700">未配置简称</span>}</td>
-                      <td className="px-3 py-2.5 tabular-nums">{line.quantity}</td>
-                      <td className="px-3 py-2.5 tabular-nums whitespace-nowrap">{line.unit_price === null ? '—' : `¥${money(line.unit_price)}`}</td>
-                      <td className="px-3 py-2.5 tabular-nums whitespace-nowrap">¥{money(line.amount)}</td>
-                      <td className="px-3 py-2.5 min-w-32">{line.warehouse || '—'}</td>
-                    </tr>)}
+                    {expanded && <tr className="border-t bg-white">
+                      <td colSpan={8} className="px-4 py-3 sm:pl-12">
+                        <div className="overflow-x-auto rounded-md border">
+                          <table className="w-full text-left text-sm">
+                            <thead className="bg-gray-50 text-gray-500"><tr>
+                              {['ERP编码','规格（简称）','数量','均价（元）','总价（元）','发货仓库'].map((label, index) => <th key={label} scope="col" className={`px-3 py-2 font-medium whitespace-nowrap ${index >= 2 && index <= 4 ? 'text-right' : ''}`}>{label}</th>)}
+                            </tr></thead>
+                            <tbody>
+                              {rows.map(line => <tr key={line.sku} className="border-t hover:bg-gray-50">
+                                <td className="px-3 py-2.5 whitespace-nowrap">{line.sku}</td>
+                                <td className="px-3 py-2.5 min-w-36">{line.product_name}{line.missing_short_name && <span className="ml-2 text-xs text-amber-700">未配置简称</span>}</td>
+                                <td className="px-3 py-2.5 text-right tabular-nums">{line.quantity}</td>
+                                <td className="px-3 py-2.5 text-right tabular-nums whitespace-nowrap">{line.unit_price === null ? '—' : `¥${money(line.unit_price)}`}</td>
+                                <td className="px-3 py-2.5 text-right tabular-nums whitespace-nowrap">¥{money(line.amount)}</td>
+                                <td className="px-3 py-2.5 min-w-32">{line.warehouse || '—'}</td>
+                              </tr>)}
+                            </tbody>
+                          </table>
+                        </div>
+                      </td>
+                    </tr>}
                   </Fragment>;
                 })}
               </tbody>
