@@ -70,8 +70,8 @@ const fields = [
     "备注"
   ]
 ] as const;
-type Row = Record<string, string | number>;
-const initial = () => ({ search: '', shop: '', type: '', status: '', platformStatus: '', stage: '', ...monthRange() });
+type Row = Record<string, string | number | boolean>;
+const initial = () => ({ search: '', shop: '', type: '', status: '', platformStatus: '', stage: '', notice: '', syncFilter: '', ...monthRange() });
 const base = '/api/wangdiantong-returns';
 const size = 50;
 
@@ -88,6 +88,14 @@ export default function WangdiantongReturns() {
   const [exporting, setExporting] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [deleting, setDeleting] = useState(false);
+  const [notices,setNotices]=useState({unread:0,pending:0,review:0});
+  const [syncing,setSyncing]=useState(false);
+  const [acknowledging,setAcknowledging]=useState(false);
+  useEffect(()=>{const controller=new AbortController();fetch(base+'/notices',{cache:'no-store',signal:controller.signal}).then(r=>r.json()).then(r=>{if(!controller.signal.aborted&&r.success)setNotices(r.data);}).catch(()=>{});return ()=>controller.abort();},[refresh]);
+  const changed=()=>{setRefresh(v=>v+1);window.dispatchEvent(new Event('wdt-returns-changed'));};
+  const syncMessage=(d:{created:number,linked:number,review:number,details:number,remaining:number})=>`已新建 ${d.created} 条售后，关联/更新 ${d.linked} 条，待核对 ${d.review+d.details} 条，剩余待同步 ${d.remaining} 条`;
+  async function retrySync(){setSyncing(true);try{const response=await fetch(base+'/sync',{method:'POST'});const result=await response.json();if(!response.ok||!result.success)throw new Error(result.error||'同步失败');toast.success(syncMessage(result.data));}catch(error){toast.error(error instanceof Error?error.message:'同步失败');}finally{setSyncing(false);changed();}}
+  async function acknowledge(){setAcknowledging(true);try{const response=await fetch(base+'/notices',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({acknowledge:true})});const result=await response.json();if(!response.ok||!result.success)throw new Error(result.error||'标记已读失败');toast.success('已标记所有申请为已读');}catch(error){toast.error(error instanceof Error?error.message:'标记已读失败');}finally{setAcknowledging(false);changed();}}
   const [showHistory, setShowHistory] = useState(false);
   const [history, setHistory] = useState<Row[]>([]);
   const [historyError, setHistoryError] = useState('');
@@ -116,7 +124,7 @@ export default function WangdiantongReturns() {
       toast.success(`成功删除 ${result.deleted} 条退换记录`);
       setSelected(new Set());
       setPage(1);
-      setRefresh(value => value + 1);
+      changed();
     } catch (err) { toast.error(err instanceof Error ? err.message : '删除失败'); }
     finally { setDeleting(false); }
   }
@@ -154,7 +162,9 @@ export default function WangdiantongReturns() {
       if (!response.ok || !result.success) throw new Error(result.error || '导入失败');
       const d = result.data;
       toast.success(`导入成功：新增 ${d.inserted} 条，更新 ${d.updated} 条，已存在 ${d.unchanged} 条，跳过汇总 ${d.summaryRows} 行，文件重复 ${d.duplicateRows} 行`);
-      setSelected(new Set()); setPage(1); setRefresh(value => value + 1);
+      if(d.sync) toast.success(syncMessage(d.sync));
+      if(d.syncError) toast.warning(d.syncError);
+      setSelected(new Set()); setPage(1); changed();
     } catch (err) { toast.error(err instanceof Error ? err.message : '导入失败'); }
     finally { setImporting(false); if (input.current) input.current.value = ''; }
   }
@@ -184,13 +194,17 @@ export default function WangdiantongReturns() {
           <Button variant="outline" onClick={() => setShowHistory(value => !value)}><History/> {showHistory ? '收起导入记录' : '导入记录'}</Button>
         </div>
       </header>
+      <section className="rounded-lg border bg-white p-3 flex flex-wrap gap-3 items-center justify-between">
+        <div className="flex flex-wrap items-center gap-4 text-sm"><span className="font-medium text-amber-700">🔔 新申请 {notices.unread} 条</span><span>待同步 {notices.pending} 条</span><span>待核对 {notices.review} 条</span><span className="text-xs text-gray-500">仅退货、换货、维修自动建立售后；仅退款不处理。</span></div>
+        <div className="flex flex-wrap gap-2"><Button size="sm" variant="outline" disabled={acknowledging||!notices.unread} onClick={acknowledge}>全部标记已读</Button><Button size="sm" variant="outline" disabled={syncing||importing||(!notices.pending&&!notices.review)} onClick={retrySync}>{syncing?'同步中…':'重试待同步 / 核对'}</Button></div>
+      </section>
       {showHistory && <section className="rounded-lg border bg-white p-4"><h2 className="font-medium mb-3">最近 100 次导入</h2>
-        {historyLoading ? <p>加载中…</p> : historyError ? <p className="text-red-600">{historyError}</p> : <div className="overflow-auto max-h-64"><table className="w-full text-sm text-left"><thead><tr>{['导入时间','文件','操作人','新增','更新','已存在','汇总行','重复行'].map(label => <th key={label} className="p-2 bg-gray-50">{label}</th>)}</tr></thead><tbody>{history.map(item => <tr key={item.id} className="border-t">{['created_at','filename','uploaded_by','inserted','updated','unchanged','summary_rows','duplicate_rows'].map(key => <td key={key} className="p-2 whitespace-nowrap">{key === 'created_at' ? new Date(String(item[key])).toLocaleString('zh-CN', { timeZone: 'Asia/Shanghai' }) : item[key]}</td>)}</tr>)}</tbody></table>{!history.length && <p className="text-gray-500 p-4">暂无导入记录</p>}</div>}
+        {historyLoading ? <p>加载中…</p> : historyError ? <p className="text-red-600">{historyError}</p> : <div className="overflow-auto max-h-64"><table className="w-full text-sm text-left"><thead><tr>{['导入时间','文件','操作人','新增','更新','已存在','汇总行','重复行'].map(label => <th key={label} className="p-2 bg-gray-50">{label}</th>)}</tr></thead><tbody>{history.map(item => <tr key={String(item.id)} className="border-t">{['created_at','filename','uploaded_by','inserted','updated','unchanged','summary_rows','duplicate_rows'].map(key => <td key={key} className="p-2 whitespace-nowrap">{key === 'created_at' ? new Date(String(item[key])).toLocaleString('zh-CN', { timeZone: 'Asia/Shanghai' }) : item[key]}</td>)}</tr>)}</tbody></table>{!history.length && <p className="text-gray-500 p-4">暂无导入记录</p>}</div>}
       </section>}
       <form className="flex flex-wrap items-end gap-3 bg-white border rounded-lg p-4" onSubmit={event => { event.preventDefault(); setSelected(new Set()); setApplied({ ...filters }); setPage(1); }}>
         <label className="text-xs text-gray-600 flex-1 min-w-48">搜索<Input className="mt-1" placeholder="退换单号 / 原始订单 / 物流单号" value={filters.search} onChange={event => filter('search',event.target.value)}/></label>
         <label className="text-xs text-gray-600 w-36">店铺<Input className="mt-1" value={filters.shop} onChange={event => filter('shop',event.target.value)}/></label>
-        <label className="text-xs text-gray-600">退换类型<select className="block h-9 rounded-md border px-2 mt-1 bg-white" value={filters.type} onChange={event => filter('type',event.target.value)}>{['','退货','换货','退款','退款不退货'].map(type => <option key={type} value={type}>{type || '全部'}</option>)}</select></label>
+        <label className="text-xs text-gray-600">退换类型<select className="block h-9 rounded-md border px-2 mt-1 bg-white" value={filters.type} onChange={event => filter('type',event.target.value)}>{['','退货','换货','维修','退款','退款不退货'].map(type => <option key={type} value={type}>{type || '全部'}</option>)}</select></label>
         <label className="text-xs text-gray-600">处理状态<select className="block h-9 rounded-md border px-2 mt-1 bg-white" value={filters.status} onChange={event => filter('status',event.target.value)}>{['','部分到货','待结算','待审核','待收货','已取消','已完成'].map(value => <option key={value} value={value}>{value || '全部'}</option>)}</select></label>
         <label className="text-xs text-gray-600">平台状态<Input className="mt-1 w-32" placeholder="全部" value={filters.platformStatus} onChange={event => filter('platformStatus',event.target.value)}/></label>
         <label className="text-xs text-gray-600">退款阶段<select className="block h-9 rounded-md border px-2 mt-1 bg-white" value={filters.stage} onChange={event => filter('stage',event.target.value)}>{['','售中','售后'].map(value => <option key={value} value={value}>{value || '全部'}</option>)}</select></label>
@@ -198,16 +212,14 @@ export default function WangdiantongReturns() {
         <label className="text-xs text-gray-600">建单开始日期<Input className="mt-1" type="date" value={filters.start} onChange={event => filter('start', event.target.value)}/></label>
         <label className="text-xs text-gray-600">建单结束日期<Input className="mt-1" type="date" value={filters.end} onChange={event => filter('end', event.target.value)}/></label>
         {[['今天',0],['昨天',-1]].map(([label,offset]) => <Button key={label} type="button" variant={applied.start === chinaDate(Number(offset)) && applied.end === chinaDate(Number(offset)) ? 'default' : 'outline'} onClick={() => { const date = chinaDate(Number(offset)); const next={...filters,start:date,end:date};setFilters(next);setApplied(next);setSelected(new Set());setPage(1); }}>{label}</Button>)}
+        <label className="text-xs text-gray-600 flex items-center gap-1"><input type="checkbox" checked={filters.notice==='1'} onChange={e=>filter('notice',e.target.checked?'1':'')}/>仅新申请</label><label className="text-xs text-gray-600 flex items-center gap-1"><input type="checkbox" checked={filters.syncFilter==='review'} onChange={e=>filter('syncFilter',e.target.checked?'review':'')}/>仅待同步/核对</label>
         <Button type="submit"><Search/>查询</Button><Button type="button" variant="outline" onClick={() => { setSelected(new Set()); setFilters(initial()); setApplied(initial()); setPage(1); }}>重置</Button>
       </form>
       <section className="rounded-lg border bg-white overflow-hidden">
         <div className="p-3 border-b text-sm flex flex-wrap items-center justify-between gap-2"><div className="flex items-center gap-3"><span>退换记录 <strong>{total.toLocaleString()}</strong> 条</span>{selected.size > 0 && <span>已选 {selected.size} 条 <button className="ml-1 text-blue-600" onClick={() => setSelected(new Set())} disabled={deleting}>清空选择</button></span>}{loading && <span className="text-gray-500">加载中…</span>}</div><Button variant="destructive" size="sm" disabled={!selected.size || deleting || loading || importing} onClick={deleteSelected}><Trash2/>批量删除</Button></div>
-        {error ? <div className="p-6 text-red-600">{error} <Button variant="outline" onClick={() => setRefresh(value => value + 1)}>重试</Button></div> : <div className="overflow-auto"><table className="text-sm w-full text-left"><thead className="bg-gray-50 text-gray-600"><tr><th className="p-3"><input type="checkbox" aria-label="全选当前页" checked={allSelected} disabled={loading || deleting || !pageKeys.length} onChange={event => toggleSelected(pageKeys, event.target.checked)}/></th>{fields.map(([key,label]) => <th key={key} className="p-3 whitespace-nowrap font-medium">{label}</th>)}</tr></thead><tbody>{rows.map(row => <tr key={row.source_key} className="border-t hover:bg-gray-50"><td className="p-3"><input type="checkbox" aria-label={`选择退换单 ${row.return_no}`} checked={selected.has(String(row.source_key))} disabled={loading || deleting} onChange={event => toggleSelected([String(row.source_key)], event.target.checked)}/></td>{fields.map(([key]) => <td key={key} className={`p-3 ${key === 'refund_reason' || key === 'note' ? 'min-w-48 max-w-72 break-words' : 'whitespace-nowrap'}`}>{row[key] === '' || row[key] == null ? '—' : row[key]}</td>)}</tr>)}</tbody></table>{!rows.length && !loading && <div className="p-12 text-center text-gray-500">暂无退换记录，请批量导入旺店通退换管理文件。</div>}</div>}
+        {error ? <div className="p-6 text-red-600">{error} <Button variant="outline" onClick={() => setRefresh(value => value + 1)}>重试</Button></div> : <div className="overflow-auto"><table className="text-sm w-full text-left"><thead className="bg-gray-50 text-gray-600"><tr><th className="p-3"><input type="checkbox" aria-label="全选当前页" checked={allSelected} disabled={loading || deleting || !pageKeys.length} onChange={event => toggleSelected(pageKeys, event.target.checked)}/></th><th className="p-3 whitespace-nowrap font-medium">售后同步</th>{fields.map(([key,label]) => <th key={key} className="p-3 whitespace-nowrap font-medium">{label}</th>)}</tr></thead><tbody>{rows.map(row => <tr key={String(row.source_key)} className="border-t hover:bg-gray-50"><td className="p-3"><input type="checkbox" aria-label={`选择退换单 ${row.return_no}`} checked={selected.has(String(row.source_key))} disabled={loading || deleting} onChange={event => toggleSelected([String(row.source_key)], event.target.checked)}/></td><td className="p-3 min-w-36 max-w-56"><div className="flex flex-wrap gap-1">{row.notice_pending&&<span className="bg-red-100 text-red-700 rounded px-1 text-xs">新申请</span>}<span className={row.sync_status==='linked'?'text-green-700':row.sync_status==='review'||row.sync_status==='needs_details'?'text-amber-700':'text-gray-500'}>{({linked:'已同步',pending:'待同步',review:'待核对',needs_details:'已建单·待补充',not_applicable:'不自动同步'} as Record<string,string>)[String(row.sync_status)]||'—'}</span></div>{row.sync_message&&<p className="text-xs text-gray-500 mt-1 break-words">{row.sync_message}</p>}{row.after_sales_id&&<Link className="text-xs text-blue-600" href="/after-sales">查看售后订单</Link>}</td>{fields.map(([key]) => <td key={key} className={`p-3 ${key === 'refund_reason' || key === 'note' ? 'min-w-48 max-w-72 break-words' : 'whitespace-nowrap'}`}>{row[key] === '' || row[key] == null ? '—' : row[key]}</td>)}</tr>)}</tbody></table>{!rows.length && !loading && <div className="p-12 text-center text-gray-500">暂无退换记录，请批量导入旺店通退换管理文件。</div>}</div>}
         <footer className="flex justify-end items-center gap-3 border-t p-3 text-sm"><Button variant="outline" size="sm" disabled={page <= 1 || loading} onClick={() => setPage(value => value - 1)}>上一页</Button><span>第 {page} / {pages} 页</span><Button variant="outline" size="sm" disabled={page >= pages || loading} onClick={() => setPage(value => value + 1)}>下一页</Button></footer>
       </section>
     </div>
   );
 }
-
-
-

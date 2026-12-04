@@ -129,6 +129,7 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
   const [user, setUser] = useState<UserWithRole | null>(null);
   const [loading, setLoading] = useState(true);
   const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [returnNotices, setReturnNotices] = useState(0);
   const [mounted, setMounted] = useState(false);
   const [expandedMenus, setExpandedMenus] = useState<Set<string>>(new Set());
 
@@ -178,6 +179,15 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
     
     return () => clearInterval(interval);
   }, [user]);
+
+  useEffect(() => {
+    if(!user) return;
+    let active=true;
+    const check=()=>{if(document.hidden)return; fetch('/api/wangdiantong-returns/notices',{cache:'no-store'}).then(r=>r.json()).then(r=>{if(active&&r.success)setReturnNotices(r.data.unread);}).catch(()=>{});};
+    check(); const timer=setInterval(check,60000);
+    window.addEventListener('wdt-returns-changed',check); document.addEventListener('visibilitychange',check);
+    return ()=>{active=false;clearInterval(timer);window.removeEventListener('wdt-returns-changed',check);document.removeEventListener('visibilitychange',check);};
+  },[user]);
 
   const handleLogout = async () => {
     localStorage.removeItem("user");
@@ -272,6 +282,7 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
                   >
                     <span className="text-base">{item.icon}</span>
                     <span className="ml-2 text-sm whitespace-nowrap flex-1 text-left">{item.label}</span>
+                    {item.href === "/wangdiantong-orders" && returnNotices>0 && <span className="rounded-full bg-red-600 text-white px-1 text-[10px]">{returnNotices>99?"99+":returnNotices}</span>}
                     <ChevronRight className={`h-3 w-3 transition-transform ${isExpanded ? "rotate-90" : ""}`} />
                   </button>
                   {/* 子菜单 - 仅在展开时显示 */}
@@ -289,6 +300,7 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
                         >
                           <span className="text-sm mr-1.5">{child.icon}</span>
                           <span className="text-sm whitespace-nowrap">{child.label}</span>
+                          {child.href === "/wangdiantong-orders/returns" && returnNotices>0 && <span className="rounded-full bg-red-600 text-white px-1 text-[10px]">{returnNotices>99?"99+":returnNotices}</span>}
                           <NavigationPending />
                         </Link>
                       ))}
@@ -352,6 +364,7 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
       {/* Main Content */}
       <main className="flex-1 flex flex-col min-w-0 overflow-hidden">
         <WorkspaceTabs key={user.id} userId={user.id} menus={[...navItems, ...systemMenu]} />
+        {returnNotices>0 && <Link href="/wangdiantong-orders/returns" className="shrink-0 bg-amber-50 border-b border-amber-200 px-4 py-2 text-sm text-amber-800 flex items-center justify-between"><span>🔔 旺店通有 {returnNotices} 条新的退货、换货或维修申请</span><span className="font-medium">查看退换管理 →</span></Link>}
         {/* Page Content */}
         <div className="flex-1 overflow-auto" style={{ minHeight: 0 }}>
           {children}
