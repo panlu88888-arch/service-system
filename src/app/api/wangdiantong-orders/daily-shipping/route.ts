@@ -15,7 +15,8 @@ export async function GET(request: NextRequest) {
     for (const line of lines) {
       line.warehouse = line.warehouse.split('、').filter(Boolean).sort((a, b) => a.localeCompare(b, 'zh-CN')).join('、');
     }
-    lines.sort((a, b) => b.date.localeCompare(a.date) || a.shop.localeCompare(b.shop, 'zh-CN') || a.sku.localeCompare(b.sku));
+    const priority = (type?: string) => type === '主品' ? 0 : type === '副品' ? 1 : 2;
+    lines.sort((a, b) => b.date.localeCompare(a.date) || a.shop.localeCompare(b.shop, 'zh-CN') || priority(a.product_type) - priority(b.product_type) || a.sku.localeCompare(b.sku));
     return NextResponse.json({ success: true, data: lines }, { headers: { 'Cache-Control': 'no-store' } });
   } catch (error) {
     console.error('Daily shipping report failed', error);

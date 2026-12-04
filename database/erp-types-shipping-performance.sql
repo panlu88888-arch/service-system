@@ -13,7 +13,7 @@ RETURNS jsonb LANGUAGE sql STABLE SECURITY INVOKER SET search_path = public, pg_
     WHERE order_type = '网店销售' AND shipped_at >= p_start AND shipped_at < p_end
     GROUP BY left(shipped_at, 10), shop, sku
   ), named AS (
-    SELECT g.date, g.shop, g.sku, g.warehouse, g.quantity, g.amount,
+    SELECT g.date, g.shop, g.sku, g.warehouse, g.quantity, g.amount, coalesce(e.product_type, '') AS product_type,
       CASE WHEN nullif(btrim(e.short_name), '') IS NOT NULL AND btrim(e.short_name) <> g.sku THEN btrim(e.short_name) ELSE g.product_name END AS product_name,
       (nullif(btrim(e.short_name), '') IS NULL OR btrim(e.short_name) = g.sku) AS missing_short_name,
       CASE WHEN g.quantity = 0 THEN NULL ELSE g.amount / g.quantity END AS unit_price

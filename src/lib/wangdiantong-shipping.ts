@@ -19,6 +19,7 @@ export interface ShippingLine {
   amount: number;
   quantity: number;
   missing_short_name: boolean;
+  product_type?: string;
 }
 
 export function summarizeShipping(details: ShippingDetail[], shortNames: ReadonlyMap<string, string> = new Map()): ShippingLine[] {
