@@ -35,6 +35,7 @@ export default function WangdiantongOrders() {
   const [error, setError] = useState('');
   const [refresh, setRefresh] = useState(0);
   const [importing, setImporting] = useState(false);
+  const [importSummary, setImportSummary] = useState<{ inserted: number; unchanged: number; duplicateRows: number; summaryRows: number } | null>(null);
   const [exporting, setExporting] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [deleting, setDeleting] = useState(false);
@@ -120,7 +121,11 @@ export default function WangdiantongOrders() {
       const result = await response.json();
       if (!response.ok || !result.success) throw new Error(result.error || '导入失败');
       const d = result.data;
-      toast.success(`导入成功：新增 ${d.inserted} 条，更新 ${d.updated} 条，已存在 ${d.unchanged} 条，跳过汇总 ${d.summaryRows} 行，文件重复 ${d.duplicateRows} 行`);
+      setImportSummary(d);
+      const skipped = Number(d.unchanged) + Number(d.duplicateRows);
+      const message = `本次新增 ${d.inserted} 条，已自动跳过 ${skipped} 条重复明细`;
+      if (skipped) toast.info(message, { duration: 8000 });
+      else toast.success(message);
       setSelected(new Set()); setPage(1); setRefresh(value => value + 1);
     } catch (err) { toast.error(err instanceof Error ? err.message : '导入失败'); }
     finally { setImporting(false); if (input.current) input.current.value = ''; }
@@ -142,7 +147,7 @@ export default function WangdiantongOrders() {
   return (
     <div className="p-5 space-y-4">
       <header className="flex flex-wrap items-center justify-between gap-3">
-        <div><h1 className="text-xl font-semibold text-gray-900">旺店通订单</h1><p className="text-sm text-gray-500 mt-1">每日导入旺店通商品明细，查询历史订单和发货信息。</p></div>
+        <div><h1 className="text-xl font-semibold text-gray-900">旺店通订单</h1><p className="text-sm text-gray-500 mt-1">每日导入旺店通商品明细，自动跳过已存在的店铺、原始单号及ERP编码相同的明细。</p></div>
         <div className="flex flex-wrap gap-2">
           <Button asChild variant="outline"><Link href="/wangdiantong-orders/daily-shipping">发货报表</Link></Button>
           <Button asChild variant="outline"><Link href="/wangdiantong-orders/returns">退换管理</Link></Button>
@@ -152,8 +157,16 @@ export default function WangdiantongOrders() {
           <Button variant="outline" onClick={() => setShowHistory(value => !value)}><History/> {showHistory ? '收起导入记录' : '导入记录'}</Button>
         </div>
       </header>
+      {importSummary && <div role="status" className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-900">
+        <strong>本次导入完成</strong>
+        <span>新增 {importSummary.inserted} 条</span>
+        <span>已存在并跳过 {importSummary.unchanged} 条</span>
+        <span>文件内重复 {importSummary.duplicateRows} 条</span>
+        <span>跳过汇总 {importSummary.summaryRows} 行</span>
+        <button type="button" onClick={() => setImportSummary(null)} className="ml-auto text-blue-700 hover:underline">关闭</button>
+      </div>}
       {showHistory && <section className="rounded-lg border bg-white p-4"><h2 className="font-medium mb-3">最近 100 次导入</h2>
-        {historyLoading ? <p>加载中…</p> : historyError ? <p className="text-red-600">{historyError}</p> : <div className="overflow-auto max-h-64"><table className="w-full text-sm text-left"><thead><tr>{['导入时间','文件','操作人','新增','更新','已存在','汇总行','重复行'].map(label => <th key={label} className="p-2 bg-gray-50">{label}</th>)}</tr></thead><tbody>{history.map(item => <tr key={item.id} className="border-t">{['created_at','filename','uploaded_by','inserted','updated','unchanged','summary_rows','duplicate_rows'].map(key => <td key={key} className="p-2 whitespace-nowrap">{key === 'created_at' ? new Date(String(item[key])).toLocaleString('zh-CN', { timeZone: 'Asia/Shanghai' }) : item[key]}</td>)}</tr>)}</tbody></table>{!history.length && <p className="text-gray-500 p-4">暂无导入记录</p>}</div>}
+        {historyLoading ? <p>加载中…</p> : historyError ? <p className="text-red-600">{historyError}</p> : <div className="overflow-auto max-h-64"><table className="w-full text-sm text-left"><thead><tr>{['导入时间','文件','操作人','新增','历史更新','重复跳过','汇总行','文件内重复'].map(label => <th key={label} className="p-2 bg-gray-50">{label}</th>)}</tr></thead><tbody>{history.map(item => <tr key={item.id} className="border-t">{['created_at','filename','uploaded_by','inserted','updated','unchanged','summary_rows','duplicate_rows'].map(key => <td key={key} className="p-2 whitespace-nowrap">{key === 'created_at' ? new Date(String(item[key])).toLocaleString('zh-CN', { timeZone: 'Asia/Shanghai' }) : item[key]}</td>)}</tr>)}</tbody></table>{!history.length && <p className="text-gray-500 p-4">暂无导入记录</p>}</div>}
       </section>}
       <form className="flex flex-wrap items-end gap-3 bg-white border rounded-lg p-4" onSubmit={event => { event.preventDefault(); setSelected(new Set()); setApplied({ ...filters }); setPage(1); }}>
         <label className="text-xs text-gray-600 flex-1 min-w-48">搜索<Input className="mt-1" placeholder="订单号 / 货号 / 商品 / 物流单号" value={filters.search} onChange={event => filter('search',event.target.value)}/></label>
