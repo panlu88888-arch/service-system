@@ -1,7 +1,8 @@
 import type { NextConfig } from 'next';
 
 const nextConfig: NextConfig = {
-  /* config options here */
+  // Keep the development inspector out of production builds.
+  experimental: { forceSwcTransforms: process.env.NODE_ENV === 'production' },
   images: {
     remotePatterns: [
       {
