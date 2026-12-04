@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useCallback, useRef } from "react";
+import { useState, useEffect, useCallback, useRef, Fragment } from "react";
 import {
   Table,
   TableBody,
@@ -13,7 +13,9 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Statistics } from "@/types";
-import { Search, Trash2, Edit2, ChevronLeft, ChevronRight, Upload, Download, Plus, Columns } from "lucide-react";
+import { Search, Trash2, Edit2, ChevronLeft, ChevronRight, Upload, Download, Plus, Columns, ChevronDown } from "lucide-react";
+import { ShippingItemsTable } from "@/app/components/ShippingItemsTable";
+import type { ShippingOrderLine } from "@/lib/after-sales-shipping";
 import AddOrderDialog from "@/app/components/AddOrderDialog";
 import EditOrderDialog from "@/app/components/EditOrderDialog";
 import { CopyableCell } from "@/components/ui/copyable-cell";
@@ -48,6 +50,7 @@ interface Order {
   customerServiceNote: string;
   createdAt: string;
   updatedAt: string;
+  shippingItems: ShippingOrderLine[];
 }
 
 export default function AfterSalesPage() {
@@ -70,6 +73,7 @@ export default function AfterSalesPage() {
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
   const [selectedRows, setSelectedRows] = useState<Set<string>>(new Set());
+  const [expandedOrders, setExpandedOrders] = useState<Set<string>>(new Set());
   const [addOrderOpen, setAddOrderOpen] = useState(false);
   const [addOrderDefaultData, setAddOrderDefaultData] = useState<Record<string, string>>({});
   const [editOrder, setEditOrder] = useState<Order | null>(null);
@@ -121,6 +125,7 @@ export default function AfterSalesPage() {
   // 数据库字段映射到前端字段
   const mapDbToFrontend = (record: Record<string, unknown>): Order => ({
     id: String(record.id || ""),
+    shippingItems: Array.isArray(record.shipping_items) ? record.shipping_items as ShippingOrderLine[] : [],
     date: String(record.date || ""),
     platform: String(record.platform || ""),
     orderNo: String(record.order_no || ""),
@@ -592,7 +597,8 @@ export default function AfterSalesPage() {
                 </TableRow>
               ) : (
                 paginatedOrders.map((order, index) => (
-                  <TableRow key={order.id} className={index % 2 === 1 ? "bg-gray-50/50" : ""}>
+                  <Fragment key={order.id}>
+                  <TableRow className={index % 2 === 1 ? "bg-gray-50/50" : ""}>
                     <TableCell>
                       <input
                         type="checkbox"
@@ -603,7 +609,7 @@ export default function AfterSalesPage() {
                     </TableCell>
                     {visibleColumns.has("date") && <TableCell>{order.date}</TableCell>}
                     {visibleColumns.has("platform") && <TableCell>{order.platform}</TableCell>}
-                    {visibleColumns.has("orderNo") && <TableCell className="font-mono text-sm whitespace-nowrap"><CopyableCell value={order.orderNo} maxLength={999} /></TableCell>}
+                    {visibleColumns.has("orderNo") && <TableCell className="font-mono text-sm whitespace-nowrap"><div className="flex items-center gap-1">{order.shippingItems.length > 0 && <button type="button" aria-label={`${expandedOrders.has(order.id) ? "收起" : "展开"}商品明细`} aria-expanded={expandedOrders.has(order.id)} className="rounded p-1 hover:bg-gray-200 text-blue-600" onClick={() => setExpandedOrders(previous => { const next = new Set(previous); if (next.has(order.id)) next.delete(order.id); else next.add(order.id); return next; })}>{expandedOrders.has(order.id) ? <ChevronDown className="w-4 h-4"/> : <ChevronRight className="w-4 h-4"/>}</button>}<CopyableCell value={order.orderNo} maxLength={999} />{order.shippingItems.length > 0 && <span className="text-xs font-sans text-blue-600">{order.shippingItems.length}项</span>}</div></TableCell>}
                     {visibleColumns.has("customerName") && <TableCell><CopyableCell value={order.customerName} /></TableCell>}
                     {visibleColumns.has("phone") && <TableCell><CopyableCell value={order.phone} /></TableCell>}
                     {visibleColumns.has("address") && <TableCell className="max-w-[120px] truncate"><CopyableCell value={order.address} /></TableCell>}
@@ -681,6 +687,8 @@ export default function AfterSalesPage() {
                       </div>
                     </TableCell>
                   </TableRow>
+                  {expandedOrders.has(order.id) && order.shippingItems.length > 0 && <TableRow className="bg-blue-50/40"><TableCell colSpan={visibleColumns.size + 2} className="px-6 py-3"><div className="max-w-full"><p className="text-sm font-medium text-gray-700">旺店通商品明细（{order.shippingItems.length} 项）</p><ShippingItemsTable items={order.shippingItems} /></div></TableCell></TableRow>}
+                  </Fragment>
                 ))
               )}
             </TableBody>

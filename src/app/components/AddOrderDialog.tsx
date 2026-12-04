@@ -18,22 +18,29 @@ import { DefectiveSelect } from "@/components/ui/defective-select";
 import { ModelSelect } from "@/components/ui/model-select";
 import { ReasonSelect } from "@/components/ui/reason-select";
 import { useConfig } from "@/contexts/config-context";
+import { useErpCodes } from "@/contexts/erp-code-context";
+import { ShippingOrderLookup } from "./ShippingOrderLookup";
+import { resolveShippingModels, resolveShippingAccessories, shippingPrefill, type ShippingOrderGroup } from "@/lib/after-sales-shipping";
 
 interface AddOrderDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onSuccess: () => void;
   defaultData?: Record<string, string>;
+  sourceOrder?: ShippingOrderGroup;
 }
 
-export default function AddOrderDialog({ open, onOpenChange, onSuccess, defaultData }: AddOrderDialogProps) {
-  const { config } = useConfig();
+export default function AddOrderDialog({ open, onOpenChange, onSuccess, defaultData, sourceOrder }: AddOrderDialogProps) {
+  const { config, loading: configLoading } = useConfig();
+  const { erpCodes, loading: erpLoading } = useErpCodes();
   const [formData, setFormData] = useState<Record<string, string>>({});
+  const [selectedShippingGroup, setSelectedShippingGroup] = useState<ShippingOrderGroup | null>(null);
   const [loading, setLoading] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
   // 订单编号重复检测
   const [duplicateOrderNo, setDuplicateOrderNo] = useState<string | null>(null);
   const [checkingDuplicate, setCheckingDuplicate] = useState(false);
+  const duplicateRequestRef = useRef<AbortController | null>(null);
   // 智能识别状态
   const [smartInputText, setSmartInputText] = useState("");
   const [smartInputImage, setSmartInputImage] = useState("");
@@ -189,11 +196,29 @@ export default function AddOrderDialog({ open, onOpenChange, onSuccess, defaultD
         recorder: currentUser,
       };
       // 合并默认数据和外部数据
-      setFormData({ ...initialData, ...defaultData });
+      setFormData({ ...initialData, ...defaultData, ...(sourceOrder ? prefill(sourceOrder) : {}) });
+      setSelectedShippingGroup(sourceOrder || null);
       setErrors({});
       setDuplicateOrderNo(null);
     }
-  }, [open, defaultData]);
+  }, [open, defaultData, sourceOrder]);
+
+  function prefill(group: ShippingOrderGroup) {
+    const values = shippingPrefill(group, config?.models || [], platformOptions);
+    const accessories = resolveShippingAccessories(group, values.model, config?.models || [], erpCodes);
+    return { ...values, defective: accessories.names };
+  }
+  function updateModel(model: string) {
+    setFormData(prev => ({ ...prev, model, ...(selectedShippingGroup ? {
+      defective: resolveShippingAccessories(selectedShippingGroup, model, config?.models || [], erpCodes).names,
+    } : {}) }));
+  }
+  const accessoryMissing = selectedShippingGroup ? resolveShippingAccessories(selectedShippingGroup, formData.model || "", config?.models || [], erpCodes).missing : [];
+  const shippingModelMatches = selectedShippingGroup ? resolveShippingModels(selectedShippingGroup, config?.models || []).candidates : [];
+  const selectShippingGroup = (line: ShippingOrderGroup) => {
+    setSelectedShippingGroup(line);
+    setFormData(prev => ({ ...prev, ...prefill(line) }));
+  };
 
   const validateForm = () => {
     const newErrors: Record<string, string> = {};
@@ -217,10 +242,14 @@ export default function AddOrderDialog({ open, onOpenChange, onSuccess, defaultD
       return;
     }
     
+    duplicateRequestRef.current?.abort();
+    const controller = new AbortController();
+    duplicateRequestRef.current = controller;
     setCheckingDuplicate(true);
     try {
-      const res = await fetch(`/api/after-sales?search=${encodeURIComponent(orderNo.trim())}`);
+      const res = await fetch(`/api/after-sales?exactOrderNo=${encodeURIComponent(orderNo.trim())}`, { signal: controller.signal, cache: 'no-store' });
       const data = await res.json();
+      if (controller.signal.aborted) return;
       if (data.success && data.data && data.data.length > 0) {
         // 检查是否有完全匹配的订单编号
         const exactMatch = data.data.find((order: { order_no: string }) => order.order_no === orderNo.trim());
@@ -233,15 +262,17 @@ export default function AddOrderDialog({ open, onOpenChange, onSuccess, defaultD
         setDuplicateOrderNo(null);
       }
     } catch (error) {
+      if (controller.signal.aborted) return;
       console.error("检查订单编号失败:", error);
       setDuplicateOrderNo(null);
     }
-    setCheckingDuplicate(false);
+    if (!controller.signal.aborted) setCheckingDuplicate(false);
   };
 
   // 订单编号变化时实时检查（防抖）
   useEffect(() => {
-    if (!formData.orderNo) {
+    if (!formData.orderNo || !open) {
+      setCheckingDuplicate(false);
       setDuplicateOrderNo(null);
       return;
     }
@@ -250,8 +281,8 @@ export default function AddOrderDialog({ open, onOpenChange, onSuccess, defaultD
       checkDuplicateOrderNo(formData.orderNo);
     }, 500);
     
-    return () => clearTimeout(timer);
-  }, [formData.orderNo]);
+    return () => { clearTimeout(timer); duplicateRequestRef.current?.abort(); };
+  }, [formData.orderNo, open]);
 
   // 智能识别处理
   const handleSmartInput = async () => {
@@ -322,11 +353,18 @@ export default function AddOrderDialog({ open, onOpenChange, onSuccess, defaultD
 
     // 将驼峰格式转换为下划线格式
     const formatKey = (key: string) => key.replace(/([A-Z])/g, "_$1").toLowerCase();
-    const submitData: Record<string, string> = {};
+    const submitData: Record<string, unknown> = {};
     Object.keys(formData).forEach((key) => {
       submitData[formatKey(key)] = formData[key];
     });
 
+    if (selectedShippingGroup) {
+      if (formData.orderNo !== selectedShippingGroup.orderNo) {
+        alert("原始订单号与选择的旺店通订单不一致，请重新选择来源订单。");
+        return;
+      }
+      submitData.shipping_source = { shop: selectedShippingGroup.shop, orderNo: selectedShippingGroup.orderNo };
+    }
     setLoading(true);
     try {
       const res = await fetch("/api/after-sales", {
@@ -382,6 +420,16 @@ export default function AddOrderDialog({ open, onOpenChange, onSuccess, defaultD
         </DialogHeader>
 
         <form onSubmit={handleSubmit} className="space-y-4">
+          {open && <ShippingOrderLookup
+            currentOrderNo={formData.orderNo || ""}
+            selected={selectedShippingGroup}
+            modelMatches={shippingModelMatches}
+            platformMatched={Boolean(formData.platform)}
+            onSelect={selectShippingGroup}
+            onModelSelect={updateModel}
+            accessoryMissing={accessoryMissing}
+            configLoading={configLoading || erpLoading}
+          />}
           {/* 智能识别区域 */}
           <div className="border rounded-lg p-3 bg-gray-50">
             <button
@@ -484,7 +532,7 @@ export default function AddOrderDialog({ open, onOpenChange, onSuccess, defaultD
                 ) : field.key === "model" ? (
                   <ModelSelect
                     value={formData[field.key] || ""}
-                    onChange={(val) => setFormData((prev) => ({ ...prev, [field.key!]: val }))}
+                    onChange={updateModel}
                     options={modelOptions}
                     placeholder="选择型号"
                   />

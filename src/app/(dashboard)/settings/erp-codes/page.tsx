@@ -21,6 +21,7 @@ import {
 import { Label } from "@/components/ui/label";
 import { Pencil, Trash2, Plus, Copy, Check, Upload, Download } from "lucide-react";
 import { useRef } from "react";
+import { useErpCodes } from "@/contexts/erp-code-context";
 
 interface ErpCode {
   id: string;
@@ -31,7 +32,16 @@ interface ErpCode {
 }
 
 export default function ErpCodesPage() {
+  const { refresh: refreshGlobalErpCodes } = useErpCodes();
   const [erpCodes, setErpCodes] = useState<ErpCode[]>([]);
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [keyword, setKeyword] = useState("");
+  const [typeFilter, setTypeFilter] = useState("all");
+  const [batchType, setBatchType] = useState("副品");
+  const [batchSaving, setBatchSaving] = useState(false);
+  const filteredCodes = erpCodes.filter(code => (typeFilter === "all" || (code.product_type || "") === typeFilter) && [code.erp_code, code.name, code.short_name].some(value => (value || "").toLowerCase().includes(keyword.trim().toLowerCase())));
+  const allSelected = filteredCodes.length > 0 && filteredCodes.every(code => selected.has(code.id));
+  const toggleSelection = (ids: string[], checked: boolean) => setSelected(previous => { const next = new Set(previous); for (const id of ids) { if (checked) next.add(id); else next.delete(id); } return next; });
   const [loading, setLoading] = useState(true);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingCode, setEditingCode] = useState<ErpCode | null>(null);
@@ -56,11 +66,35 @@ export default function ErpCodesPage() {
       const data = await res.json();
       if (data.data) {
         setErpCodes(data.data);
+        void refreshGlobalErpCodes();
       }
     } catch (error) {
       console.error("获取ERP编码失败:", error);
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleBatchType = async () => {
+    if (!selected.size || batchSaving || !window.confirm(`将选中的 ${selected.size} 个 ERP 编码设置为「${batchType || "未分类"}」？`)) return;
+    setBatchSaving(true);
+    const ids = [...selected];
+    let updated = 0;
+    try {
+      for (let i = 0; i < ids.length; i += 100) {
+        const chunk = ids.slice(i, i + 100);
+        const res = await fetch("/api/erp-codes/batch-type", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ids: chunk, product_type: batchType }) });
+        const result = await res.json();
+        if (!res.ok || !result.success) throw new Error(result.error || "批量设置失败");
+        updated += result.updated;
+        setSelected(prev => new Set([...prev].filter(id => !chunk.includes(id))));
+      }
+      alert(`成功设置 ${updated} 个编码的类型`);
+    } catch (error) {
+      alert(`已设置 ${updated} 个编码。${error instanceof Error ? error.message : "操作失败"}，剩余编码可重试。`);
+    } finally {
+      await fetchErpCodes();
+      setBatchSaving(false);
     }
   };
 
@@ -237,10 +271,23 @@ export default function ErpCodesPage() {
         onChange={handleImport}
       />
 
+      <div className="flex flex-wrap items-center gap-2 rounded-lg border bg-white p-3">
+        <Input className="w-64" placeholder="搜索编码、名称、简称" value={keyword} onChange={event => { setKeyword(event.target.value); setSelected(new Set()); }} />
+        <select aria-label="筛选类型" className="h-9 rounded-md border px-2 text-sm" value={typeFilter} onChange={event => { setTypeFilter(event.target.value); setSelected(new Set()); }}>
+          <option value="all">全部类型</option><option value="主品">主品</option><option value="副品">副品</option><option value="">未分类</option>
+        </select>
+        <span className="text-sm text-gray-500">共 {filteredCodes.length} 项，已选 {selected.size} 项</span>
+        <div className="ml-auto flex items-center gap-2">
+          <select aria-label="批量设置类型" value={batchType} onChange={event => setBatchType(event.target.value)} disabled={batchSaving} className="h-9 rounded-md border px-2 text-sm"><option value="副品">副品</option><option value="主品">主品</option><option value="">未分类</option></select>
+          <Button type="button" disabled={!selected.size || batchSaving || loading} onClick={() => void handleBatchType()}>{batchSaving ? "设置中…" : "批量设置类型"}</Button>
+          {selected.size > 0 && <Button variant="ghost" disabled={batchSaving} onClick={() => setSelected(new Set())}>取消选择</Button>}
+        </div>
+      </div>
       <div className="border rounded-lg">
         <Table>
           <TableHeader>
             <TableRow>
+              <TableHead className="w-10"><input type="checkbox" aria-label="全选筛选结果" checked={allSelected} disabled={batchSaving || loading || !filteredCodes.length} onChange={event => toggleSelection(filteredCodes.map(code => code.id), event.target.checked)} /></TableHead>
               <TableHead className="w-[200px]">ERP编码</TableHead>
               <TableHead>名称</TableHead>
               <TableHead>简称</TableHead>
@@ -251,19 +298,20 @@ export default function ErpCodesPage() {
           <TableBody>
             {loading ? (
               <TableRow>
-                <TableCell colSpan={5} className="text-center py-8">
+                <TableCell colSpan={6} className="text-center py-8">
                   加载中...
                 </TableCell>
               </TableRow>
-            ) : erpCodes.length === 0 ? (
+            ) : filteredCodes.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={5} className="text-center py-8 text-gray-500">
+                <TableCell colSpan={6} className="text-center py-8 text-gray-500">
                   暂无数据
                 </TableCell>
               </TableRow>
             ) : (
-              erpCodes.map((code) => (
+              filteredCodes.map((code) => (
                 <TableRow key={code.id}>
+                  <TableCell><input type="checkbox" aria-label={`选择 ${code.erp_code}`} checked={selected.has(code.id)} disabled={batchSaving} onChange={event => toggleSelection([code.id], event.target.checked)} /></TableCell>
                   <TableCell>
                     <div className="flex items-center gap-2">
                       <span className="font-mono">{code.erp_code}</span>

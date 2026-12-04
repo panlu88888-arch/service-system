@@ -1,6 +1,10 @@
 'use client';
 
 import Link from 'next/link';
+import { useConfig } from '@/contexts/config-context';
+import { useErpCodes } from '@/contexts/erp-code-context';
+import AddOrderDialog from '@/app/components/AddOrderDialog';
+import type { ShippingOrderGroup } from '@/lib/after-sales-shipping';
 import { useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -20,6 +24,8 @@ const base = '/api/wangdiantong-orders';
 const size = 50;
 
 export default function WangdiantongOrders() {
+  const { loading: configLoading } = useConfig();
+  const { loading: erpLoading } = useErpCodes();
   const [applied, setApplied] = useSessionFilters('wangdiantong-orders', initial);
   const [filters, setFilters] = useState(() => ({ ...applied }));
   const [page, setPage] = useState(1);
@@ -33,6 +39,8 @@ export default function WangdiantongOrders() {
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [deleting, setDeleting] = useState(false);
   const [showHistory, setShowHistory] = useState(false);
+  const [afterSalesSource, setAfterSalesSource] = useState<ShippingOrderGroup | undefined>();
+  const [openingAfterSales, setOpeningAfterSales] = useState(false);
   const [history, setHistory] = useState<Row[]>([]);
   const [historyError, setHistoryError] = useState('');
   const [historyLoading, setHistoryLoading] = useState(false);
@@ -40,6 +48,21 @@ export default function WangdiantongOrders() {
   const pages = Math.max(1, Math.ceil(total / size));
   const pageKeys = rows.map(row => String(row.source_key));
   const allSelected = pageKeys.length > 0 && pageKeys.every(key => selected.has(key));
+
+  async function openAfterSales(row: Row) {
+    if (!row.order_no || openingAfterSales) return;
+    setOpeningAfterSales(true);
+    try {
+      const query = new URLSearchParams({ keyword: String(row.order_no), field: 'order_no' });
+      const response = await fetch(`/api/after-sales/wangdiantong-lookup?${query}`, { cache: 'no-store' });
+      const result = await response.json();
+      if (!response.ok || !result.success) throw new Error(result.error || '查询来源订单失败');
+      const group = (result.data as ShippingOrderGroup[]).find(item => item.shop === row.shop && item.orderNo === row.order_no);
+      if (!group) throw new Error('找不到完整的原始订单，请刷新');
+      setAfterSalesSource(group);
+    } catch (error) { toast.error(error instanceof Error ? error.message : '查询失败'); }
+    finally { setOpeningAfterSales(false); }
+  }
 
   function toggleSelected(keys: string[], checked: boolean) {
     const next = new Set(selected);
@@ -143,9 +166,10 @@ export default function WangdiantongOrders() {
       </form>
       <section className="rounded-lg border bg-white overflow-hidden">
         <div className="p-3 border-b text-sm flex flex-wrap items-center justify-between gap-2"><div className="flex items-center gap-3"><span>商品明细 <strong>{total.toLocaleString()}</strong> 条</span>{selected.size > 0 && <span>已选 {selected.size} 条 <button className="ml-1 text-blue-600" onClick={() => setSelected(new Set())} disabled={deleting}>清空选择</button></span>}{loading && <span className="text-gray-500">加载中…</span>}</div><Button variant="destructive" size="sm" disabled={!selected.size || deleting || loading || importing} onClick={deleteSelected}><Trash2/>批量删除</Button></div>
-        {error ? <div className="p-6 text-red-600">{error} <Button variant="outline" onClick={() => setRefresh(value => value + 1)}>重试</Button></div> : <div className="overflow-auto"><table className="text-sm w-full text-left"><thead className="bg-gray-50 text-gray-600"><tr><th className="p-3"><input type="checkbox" aria-label="全选当前页" checked={allSelected} disabled={loading || deleting || !pageKeys.length} onChange={event => toggleSelected(pageKeys, event.target.checked)}/></th>{fields.map(([key,label]) => <th key={key} className="p-3 whitespace-nowrap font-medium">{label}</th>)}</tr></thead><tbody>{rows.map(row => <tr key={row.source_key} className="border-t hover:bg-gray-50"><td className="p-3"><input type="checkbox" aria-label={`选择订单 ${row.order_no}`} checked={selected.has(String(row.source_key))} disabled={loading || deleting} onChange={event => toggleSelected([String(row.source_key)], event.target.checked)}/></td>{fields.map(([key]) => <td key={key} className={`p-3 ${key === 'product_name' || key === 'customer_note' ? 'min-w-48 max-w-72 break-words' : 'whitespace-nowrap'}`}>{row[key] === '' || row[key] == null ? '—' : row[key]}</td>)}</tr>)}</tbody></table>{!rows.length && !loading && <div className="p-12 text-center text-gray-500">暂无订单，请批量导入旺店通文件。</div>}</div>}
+        {error ? <div className="p-6 text-red-600">{error} <Button variant="outline" onClick={() => setRefresh(value => value + 1)}>重试</Button></div> : <div className="overflow-auto"><table className="text-sm w-full text-left"><thead className="bg-gray-50 text-gray-600"><tr><th className="p-3"><input type="checkbox" aria-label="全选当前页" checked={allSelected} disabled={loading || deleting || !pageKeys.length} onChange={event => toggleSelected(pageKeys, event.target.checked)}/></th><th className="p-3 whitespace-nowrap font-medium">操作</th>{fields.map(([key,label]) => <th key={key} className="p-3 whitespace-nowrap font-medium">{label}</th>)}</tr></thead><tbody>{rows.map(row => <tr key={row.source_key} className="border-t hover:bg-gray-50"><td className="p-3"><input type="checkbox" aria-label={`选择订单 ${row.order_no}`} checked={selected.has(String(row.source_key))} disabled={loading || deleting} onChange={event => toggleSelected([String(row.source_key)], event.target.checked)}/></td><td className="p-3 whitespace-nowrap"><Button type="button" size="sm" variant="outline" disabled={openingAfterSales || loading || configLoading || erpLoading || !row.order_no} onClick={() => void openAfterSales(row)}>创建售后</Button></td>{fields.map(([key]) => <td key={key} className={`p-3 ${key === 'product_name' || key === 'customer_note' ? 'min-w-48 max-w-72 break-words' : 'whitespace-nowrap'}`}>{row[key] === '' || row[key] == null ? '—' : row[key]}</td>)}</tr>)}</tbody></table>{!rows.length && !loading && <div className="p-12 text-center text-gray-500">暂无订单，请批量导入旺店通文件。</div>}</div>}
         <footer className="flex justify-end items-center gap-3 border-t p-3 text-sm"><Button variant="outline" size="sm" disabled={page <= 1 || loading} onClick={() => setPage(value => value - 1)}>上一页</Button><span>第 {page} / {pages} 页</span><Button variant="outline" size="sm" disabled={page >= pages || loading} onClick={() => setPage(value => value + 1)}>下一页</Button></footer>
       </section>
+      {afterSalesSource && <AddOrderDialog open sourceOrder={afterSalesSource} onOpenChange={open => { if (!open) setAfterSalesSource(undefined); }} onSuccess={() => { toast.success('售后订单已创建'); setAfterSalesSource(undefined); }} />}
     </div>
   );
 }

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseClient } from "@/storage/database/supabase-client";
 import { v4 as uuidv4 } from "uuid";
+import { findShippingOrderGroups } from "@/lib/after-sales-shipping-db";
 
 interface AfterSalesOrder {
   id: string;
@@ -37,6 +38,14 @@ export async function GET(request: NextRequest) {
 
   if (!supabase) {
     return NextResponse.json({ success: false, error: "Database not initialized" }, { status: 500 });
+  }
+
+  const exactOrderNo = searchParams.get("exactOrderNo")?.trim();
+  if (exactOrderNo) {
+    if (exactOrderNo.length > 200) return NextResponse.json({ success: false, error: "订单号过长" }, { status: 400 });
+    const { data, error } = await supabase.from("after_sales_orders").select("order_no").eq("order_no", exactOrderNo).limit(1);
+    if (error) return NextResponse.json({ success: false, error: "订单查询失败" }, { status: 500 });
+    return NextResponse.json({ success: true, data: data || [] }, { headers: { "Cache-Control": "private, no-store" } });
   }
 
   // 列表页只传输当前页；未指定分页的内部调用继续使用原有返回格式。
@@ -206,11 +215,25 @@ export async function POST(request: NextRequest) {
     updated_at: new Date().toISOString()
   };
 
-  const { error } = await supabase
-    .from("after_sales_orders")
-    .insert(newOrder);
+  if (body.shipping_source) {
+    const { shop, orderNo } = body.shipping_source;
+    if (typeof shop !== 'string' || typeof orderNo !== 'string' || !shop.trim() || !orderNo.trim() || shop.length > 200 || orderNo.length > 200 || body.order_no !== orderNo) {
+      return NextResponse.json({ success: false, error: '旺店通来源订单信息无效，请重新查询' }, { status: 400 });
+    }
+    try {
+      const groups = await findShippingOrderGroups(orderNo, shop);
+      if (groups.length !== 1) return NextResponse.json({ success: false, error: '来源订单已不存在，请重新查询' }, { status: 409 });
+      newOrder.shipping_source_shop = shop;
+      newOrder.shipping_source_order_no = orderNo;
+      newOrder.shipping_items = groups[0].items;
+    } catch {
+      return NextResponse.json({ success: false, error: '读取来源订单失败，请稍后重试' }, { status: 503 });
+    }
+  }
+  const { error } = await supabase.from("after_sales_orders").insert(newOrder);
 
   if (error) {
+    if (body.shipping_source && error.code === "23505") return NextResponse.json({ success: false, error: "该店铺的旺店通订单已建立售后记录，请编辑原记录。" }, { status: 409 });
     console.error("Insert error:", error);
     return NextResponse.json({ success: false, error: error.message }, { status: 500 });
   }

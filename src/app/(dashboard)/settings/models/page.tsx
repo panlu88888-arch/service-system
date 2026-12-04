@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import { useConfig } from "@/contexts/config-context";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -64,6 +65,7 @@ function ErpBinding({ value, codes, disabled, onChange }: { value: string[]; cod
 export default function ModelsPage() {
   const router = useRouter();
   const [models, setModels] = useState<ModelItem[]>([]);
+  const { refresh: refreshConfig } = useConfig();
   const [erpCodes, setErpCodes] = useState<ErpCode[]>([]);
   const [loadFailed, setLoadFailed] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -133,6 +135,7 @@ export default function ModelsPage() {
       const data = await res.json();
       if (res.ok && data.success) {
         setMessage({ type: "success", text: "配置保存成功！" });
+        refreshConfig();
 
       } else {
         setMessage({ type: "error", text: data.error || "保存失败" });

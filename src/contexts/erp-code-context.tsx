@@ -7,11 +7,13 @@ interface ErpCode {
   erp_code: string;
   name: string;
   short_name: string;
+  product_type?: string;
 }
 
 interface ErpCodeContextType {
   erpCodes: ErpCode[];
   loading: boolean;
+  refresh: () => Promise<void>;
   // 根据简称或名称获取ERP编码
   getErpCode: (name: string) => string | null;
 }
@@ -19,6 +21,7 @@ interface ErpCodeContextType {
 const ErpCodeContext = createContext<ErpCodeContextType>({
   erpCodes: [],
   loading: true,
+  refresh: async () => {},
   getErpCode: () => null,
 });
 
@@ -53,7 +56,7 @@ export function ErpCodeProvider({ children }: { children: ReactNode }) {
   };
 
   return (
-    <ErpCodeContext.Provider value={{ erpCodes, loading, getErpCode }}>
+    <ErpCodeContext.Provider value={{ erpCodes, loading, getErpCode, refresh: fetchErpCodes }}>
       {children}
     </ErpCodeContext.Provider>
   );

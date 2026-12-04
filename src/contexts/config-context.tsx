@@ -5,6 +5,8 @@ import { createContext, useContext, useState, useEffect, ReactNode } from "react
 interface ModelItem {
   name: string;
   children: string[];
+  erpCode?: string | string[];
+  childErpCodes?: (string | string[])[];
 }
 
 // 三级分类项
