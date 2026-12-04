@@ -84,10 +84,10 @@ export function parseOrders(bytes: Buffer, filename: string) {
       row.unit_price = decimal(row.unit_price, '货品成交价');
       row.ordered_at = dateValue(cells[headers.indexOf('下单时间')]);
       row.shipped_at = dateValue(cells[headers.indexOf('发货时间')]);
-      row.source_key = row.order_no ? digest([row.shop, row.order_no, row.sku]) : digest(columns.map(([, key]) => row[key]));
+      row.source_key = row.order_no ? digest([row.shop, row.order_no, row.ordered_at, row.sku]) : digest(columns.map(([, key]) => row[key]));
       const prior = orders.get(row.source_key);
       if (prior) {
-        if (JSON.stringify(prior) !== JSON.stringify(row)) throw new Error('同一店铺、原始单号和货品编号存在不同明细，请核对源文件');
+        if (JSON.stringify(prior) !== JSON.stringify(row)) throw new Error('同一店铺、原始单号、下单时间和货品编号存在不同明细，请核对源文件');
         duplicateRows++;
       } else orders.set(row.source_key, row);
     } catch (err) { throw new Error(`第 ${index + 2} 行：${err instanceof Error ? err.message : '数据错误'}`); }

@@ -35,7 +35,7 @@ export default function WangdiantongOrders() {
   const [error, setError] = useState('');
   const [refresh, setRefresh] = useState(0);
   const [importing, setImporting] = useState(false);
-  const [importSummary, setImportSummary] = useState<{ inserted: number; unchanged: number; duplicateRows: number; summaryRows: number } | null>(null);
+  const [importSummary, setImportSummary] = useState<{ inserted: number; unchanged: number; skippedOrders: number; duplicateRows: number; summaryRows: number } | null>(null);
   const [exporting, setExporting] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [deleting, setDeleting] = useState(false);
@@ -123,7 +123,7 @@ export default function WangdiantongOrders() {
       const d = result.data;
       setImportSummary(d);
       const skipped = Number(d.unchanged) + Number(d.duplicateRows);
-      const message = `本次新增 ${d.inserted} 条，已自动跳过 ${skipped} 条重复明细`;
+      const message = `本次新增 ${d.inserted} 条明细，跳过 ${d.skippedOrders || 0} 笔已存在订单（共 ${skipped} 条重复明细）`;
       if (skipped) toast.info(message, { duration: 8000 });
       else toast.success(message);
       setSelected(new Set()); setPage(1); setRefresh(value => value + 1);
@@ -147,7 +147,7 @@ export default function WangdiantongOrders() {
   return (
     <div className="p-5 space-y-4">
       <header className="flex flex-wrap items-center justify-between gap-3">
-        <div><h1 className="text-xl font-semibold text-gray-900">旺店通订单</h1><p className="text-sm text-gray-500 mt-1">每日导入旺店通商品明细，自动跳过已存在的店铺、原始单号及ERP编码相同的明细。</p></div>
+        <div><h1 className="text-xl font-semibold text-gray-900">旺店通订单</h1><p className="text-sm text-gray-500 mt-1">每日导入旺店通商品明细，按店铺、原始单号、下单时间自动跳过已存在的订单。</p></div>
         <div className="flex flex-wrap gap-2">
           <Button asChild variant="outline"><Link href="/wangdiantong-orders/daily-shipping">发货报表</Link></Button>
           <Button asChild variant="outline"><Link href="/wangdiantong-orders/returns">退换管理</Link></Button>
@@ -160,7 +160,7 @@ export default function WangdiantongOrders() {
       {importSummary && <div role="status" className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-900">
         <strong>本次导入完成</strong>
         <span>新增 {importSummary.inserted} 条</span>
-        <span>已存在并跳过 {importSummary.unchanged} 条</span>
+        <span>重复订单 {importSummary.skippedOrders || 0} 笔</span><span>已存在并跳过 {importSummary.unchanged} 条明细</span>
         <span>文件内重复 {importSummary.duplicateRows} 条</span>
         <span>跳过汇总 {importSummary.summaryRows} 行</span>
         <button type="button" onClick={() => setImportSummary(null)} className="ml-auto text-blue-700 hover:underline">关闭</button>
