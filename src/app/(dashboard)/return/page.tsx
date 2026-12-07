@@ -1601,7 +1601,6 @@ function ReturnOrderDialog({ open, onOpenChange, order, onSuccess, initialData }
                 value={formData.customerName || ""}
                 onChange={(e) => setFormData({ ...formData, customerName: e.target.value })}
                 placeholder="姓名"
-                required
               />
             </div>
             <div>
@@ -1984,7 +1983,7 @@ function AddReturnDialog({ open, onOpenChange, onSuccess, initialData }: {
           <div className="grid grid-cols-2 gap-4">
             <div>
               <label className="text-sm font-medium text-gray-700">姓名</label>
-              <Input value={formData.customerName || ""} onChange={(e) => setFormData({ ...formData, customerName: e.target.value })} placeholder="姓名" required />
+              <Input value={formData.customerName || ""} onChange={(e) => setFormData({ ...formData, customerName: e.target.value })} placeholder="姓名" />
             </div>
             <div>
               <label className="text-sm font-medium text-gray-700">电话</label>
