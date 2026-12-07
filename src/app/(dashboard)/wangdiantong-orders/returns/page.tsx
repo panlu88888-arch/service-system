@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { unshippedReviewLabel, unshippedReviewMessage } from '@/lib/wangdiantong-return-review';
 import { Input } from '@/components/ui/input';
+import { StickyTableScroll } from '@/components/ui/sticky-table-scroll';
 import { Download, Upload, History, Search, Loader2, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useSessionFilters, monthRange, chinaDate } from '@/hooks/use-session-filters';
@@ -299,12 +300,12 @@ export default function WangdiantongReturns() {
         <label className="text-xs text-gray-600 flex items-center gap-1"><input type="checkbox" checked={filters.notice==='1'} onChange={e=>filter('notice',e.target.checked?'1':'')}/>仅新申请</label><label className="text-xs text-gray-600 flex items-center gap-1"><input type="checkbox" checked={filters.syncFilter==='review'} onChange={e=>filter('syncFilter',e.target.checked?'review':'')}/>仅待同步/核对</label>
         <Button type="submit"><Search/>查询</Button><Button type="button" variant="outline" onClick={() => { setSelected(new Set()); setFilters(initial()); setApplied(initial()); setPage(1); }}>重置</Button>
       </form>
-      <section className="rounded-lg border bg-white overflow-hidden">
+      <section className="rounded-lg border bg-white overflow-clip">
         <div className="p-3 border-b text-sm flex flex-wrap items-center justify-between gap-2"><div className="flex items-center gap-3"><span>退换记录 <strong>{total.toLocaleString()}</strong> 条</span>{selected.size > 0 && <span>已选 {selected.size} 条 <button className="ml-1 text-blue-600" onClick={() => setSelected(new Set())} disabled={deleting}>清空选择</button></span>}{loading && <span className="text-gray-500">加载中…</span>}</div><Button variant="destructive" size="sm" disabled={!selected.size || deleting || loading || importing} onClick={deleteSelected}><Trash2/>批量删除</Button></div>
         {error ? (
           <div className="p-6 text-red-600">{error} <Button variant="outline" onClick={() => setRefresh(value => value + 1)}>重试</Button></div>
         ) : (
-          <div className="overflow-auto">
+          <StickyTableScroll label="左右滚动退换管理表格">
             <table className="w-full text-left text-sm">
               <thead className="bg-gray-50 text-gray-600">
                 <tr>
@@ -354,7 +355,7 @@ export default function WangdiantongReturns() {
               </tbody>
             </table>
             {!rows.length && !loading && <div className="p-12 text-center text-gray-500">暂无退换记录，请批量导入旺店通退换管理文件。</div>}
-          </div>
+          </StickyTableScroll>
         )}
         <footer className="flex justify-end items-center gap-3 border-t p-3 text-sm"><Button variant="outline" size="sm" disabled={page <= 1 || loading} onClick={() => setPage(value => value - 1)}>上一页</Button><span>第 {page} / {pages} 页</span><Button variant="outline" size="sm" disabled={page >= pages || loading} onClick={() => setPage(value => value + 1)}>下一页</Button></footer>
       </section>
