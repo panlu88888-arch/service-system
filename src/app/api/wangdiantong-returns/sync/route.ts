@@ -23,7 +23,7 @@ export async function POST(request: NextRequest) {
         : { manual_sync: true, sync_status: 'pending', sync_message: '' })
         .eq('source_key', body.sourceKey);
       update = decision === undefined
-        ? update.neq('sync_status', 'declined').neq('sync_message', unshippedReviewMessage)
+        ? update.not('sync_status', 'in', '(declined,reviewed)').neq('sync_message', unshippedReviewMessage)
         : update.eq('sync_status', 'review').eq('sync_message', unshippedReviewMessage);
       const { data, error } = await update.select('source_key');
       if (error) throw new Error('保存确认结果失败，请重试');

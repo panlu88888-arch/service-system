@@ -1,10 +1,11 @@
 import { getSupabaseClient } from '@/storage/database/supabase-client';
 import { columns } from '@/lib/wangdiantong-returns-import';
+import { manualReviewFilter, manualReviewStatuses } from '@/lib/wangdiantong-return-review';
 
 export function orderQuery(params: URLSearchParams) {
   const db = getSupabaseClient();
   if (!db) throw new Error('数据库未配置');
-  let query = db.from('wangdiantong_returns').select(['source_key', 'notice_pending', 'sync_status', 'sync_message', 'after_sales_id', 'manual_sync', ...columns.map(([,key]) => key)].join(','), { count: 'exact' });
+  let query = db.from('wangdiantong_returns').select(['source_key', 'notice_pending', 'sync_status', 'sync_message', 'after_sales_id', 'manual_sync', 'updated_at', ...columns.map(([,key]) => key)].join(','), { count: 'exact' });
   const search = params.get('search')?.trim().slice(0, 200);
   const shop = params.get('shop')?.trim().slice(0, 200);
   const type = params.get('type')?.trim().slice(0, 200);
@@ -16,7 +17,9 @@ export function orderQuery(params: URLSearchParams) {
   const end = params.get('end');
   const pattern = (value: string) => `%${value.replace(/[\\%_]/g, '\\$&')}%`;
   if (params.get('notice') === '1') query = query.eq('notice_pending', true);
-  if (params.get('syncFilter') === 'review') query = query.in('sync_status', ['review','needs_details','pending']);
+  const syncFilter = params.get('syncFilter');
+  if (syncFilter === manualReviewFilter) query = query.in('sync_status', manualReviewStatuses);
+  else if (syncFilter === 'review') query = query.in('sync_status', [...manualReviewStatuses, 'pending']);
   if (search) query = query.ilike('search_text', pattern(search));
   if (shop) query = query.ilike('shop', pattern(shop));
   if (type) query = query.eq('return_type', type);

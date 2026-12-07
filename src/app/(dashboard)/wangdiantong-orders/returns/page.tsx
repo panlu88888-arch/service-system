@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { unshippedReviewLabel, unshippedReviewMessage } from '@/lib/wangdiantong-return-review';
+import { manualReviewFilter, manualReviewStatuses, unshippedReviewLabel, unshippedReviewMessage } from '@/lib/wangdiantong-return-review';
 import { Input } from '@/components/ui/input';
 import { StickyTableScroll } from '@/components/ui/sticky-table-scroll';
 import { Download, Upload, History, Search, Loader2, Trash2 } from 'lucide-react';
@@ -80,7 +80,7 @@ type Overview = { awaitingReceipt: number; anomalies: number; manualReview: numb
 const overviewCards = [
   { key: 'awaitingReceipt', label: '待收货', hint: '处理状态为待收货', tone: 'border-sky-200 bg-sky-50 text-sky-900' },
   { key: 'anomalies', label: '异常', hint: '退回物流单号关联多个店铺或原始订单', tone: 'border-red-200 bg-red-50 text-red-900' },
-  { key: 'manualReview', label: '手工核对', hint: '待核对或已建单待补充', tone: 'border-amber-200 bg-amber-50 text-amber-900' },
+  { key: 'manualReview', label: '手工核对', hint: '点击查看待核对或待补充的订单', tone: 'border-amber-200 bg-amber-50 text-amber-900' },
 ] as const;
 const initial = () => ({ search: '', shop: '', type: '', status: '', platformStatus: '', stage: '', notice: '', syncFilter: '', ...monthRange() });
 const base = '/api/wangdiantong-returns';
@@ -92,6 +92,7 @@ const syncLabels: Record<string, string> = {
   needs_details: '已建单·待补充',
   not_applicable: '不自动同步',
   declined: '已确认不同步',
+  reviewed: '已核对',
 };
 
 function requiresManualDecision(row: Row) {
@@ -102,6 +103,10 @@ export default function WangdiantongReturns() {
   const [applied, setApplied] = useSessionFilters('wangdiantong-returns', initial);
   const [filters, setFilters] = usePageState("wangdiantong-orders/returns/page.tsx:filters", () => ({ ...applied }));
   const [page, setPage] = usePageState("wangdiantong-orders/returns/page.tsx:page", 1);
+  const [reviewOnly, setReviewOnly] = usePageState('wangdiantong-orders/returns:reviewOnly', false);
+  const [reviewPage, setReviewPage] = usePageState('wangdiantong-orders/returns:reviewPage', 1);
+  const currentPage = reviewOnly ? reviewPage : page;
+  const setCurrentPage = reviewOnly ? setReviewPage : setPage;
   const [rows, setRows] = useState<Row[]>([]);
   const [total, setTotal] = useState(0);
   const [overview, setOverview] = useState<Overview | null>(null);
@@ -116,6 +121,8 @@ export default function WangdiantongReturns() {
   const [notices,setNotices]=useState({unread:0,pending:0,review:0});
   const [syncing,setSyncing]=useState(false);
   const [decisionRow, setDecisionRow] = useState<Row | null>(null);
+  const [reviewRow, setReviewRow] = useState<Row | null>(null);
+  const [completingReview, setCompletingReview] = useState(false);
   const [acknowledging,setAcknowledging]=useState(false);
   useEffect(()=>{const controller=new AbortController();fetch(base+'/notices',{cache:'no-store',signal:controller.signal}).then(r=>r.json()).then(r=>{if(!controller.signal.aborted&&r.success)setNotices(r.data);}).catch(()=>{});return ()=>controller.abort();},[refresh]);
   const changed=()=>{setRefresh(v=>v+1);window.dispatchEvent(new Event('wdt-returns-changed'));};
@@ -149,6 +156,38 @@ export default function WangdiantongReturns() {
     }
   }
   async function acknowledge(){setAcknowledging(true);try{const response=await fetch(base+'/notices',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({acknowledge:true})});const result=await response.json();if(!response.ok||!result.success)throw new Error(result.error||'标记已读失败');toast.success('已标记所有申请为已读');}catch(error){toast.error(error instanceof Error?error.message:'标记已读失败');}finally{setAcknowledging(false);changed();}}
+  async function completeReview() {
+    if (!reviewRow || completingReview) return;
+    setCompletingReview(true);
+    try {
+      const response = await fetch(base + '/review', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ sourceKey: reviewRow.source_key, status: reviewRow.sync_status, message: reviewRow.sync_message, updatedAt: reviewRow.updated_at }),
+      });
+      const result = await response.json();
+      if (response.status === 409) setReviewRow(null);
+      if (!response.ok || !result.success) throw new Error(result.error || '保存核对结果失败');
+      setReviewRow(null);
+      setSelected(previous => { const next = new Set(previous); next.delete(String(reviewRow.source_key)); return next; });
+      toast.success('已完成核对');
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : '保存核对结果失败');
+    } finally {
+      setCompletingReview(false);
+      changed();
+    }
+  }
+
+  function toggleReviewOnly() {
+    setSelected(new Set());
+    setRows([]);
+    setTotal(0);
+    setLoading(true);
+    setReviewPage(1);
+    setReviewOnly(value => !value);
+  }
+
   const [showHistory, setShowHistory] = useState(false);
   const [history, setHistory] = useState<Row[]>([]);
   const [historyError, setHistoryError] = useState('');
@@ -176,7 +215,7 @@ export default function WangdiantongReturns() {
       if (!response.ok || !result.success) throw new Error(result.error || '删除失败');
       toast.success(`成功删除 ${result.deleted} 条退换记录`);
       setSelected(new Set());
-      setPage(1);
+      setCurrentPage(1);
       changed();
     } catch (err) { toast.error(err instanceof Error ? err.message : '删除失败'); }
     finally { setDeleting(false); }
@@ -185,14 +224,22 @@ export default function WangdiantongReturns() {
   useEffect(() => {
     const controller = new AbortController();
     setLoading(true); setError('');
-    const query = new URLSearchParams({ ...applied, page: String(page), size: String(size) });
+    const query = new URLSearchParams(reviewOnly ? { syncFilter: manualReviewFilter } : applied);
+    query.set('page', String(currentPage));
+    query.set('size', String(size));
     fetch(`${base}?${query}`, { signal: controller.signal, cache: 'no-store' })
       .then(async response => { const result = await response.json(); if (!response.ok || !result.success) throw new Error(result.error); return result; })
-      .then(result => { if (!controller.signal.aborted) { setRows(result.data); setTotal(result.total); } })
+      .then(result => {
+        if (controller.signal.aborted) return;
+        const lastPage = Math.max(1, Math.ceil(result.total / size));
+        if (reviewOnly && currentPage > lastPage) setReviewPage(lastPage);
+        setRows(result.data);
+        setTotal(result.total);
+      })
       .catch(err => { if (!controller.signal.aborted) setError(err.message || '加载失败'); })
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
-  }, [applied, page, refresh]);
+  }, [applied, currentPage, refresh, reviewOnly, setReviewPage]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -234,7 +281,7 @@ export default function WangdiantongReturns() {
       toast.success(`导入成功：新增 ${d.inserted} 条，更新 ${d.updated} 条，已存在 ${d.unchanged} 条，跳过汇总 ${d.summaryRows} 行，文件重复 ${d.duplicateRows} 行`);
       if(d.sync) toast.success(syncMessage(d.sync));
       if(d.syncError) toast.warning(d.syncError);
-      setSelected(new Set()); setPage(1); changed();
+      setSelected(new Set()); setCurrentPage(1); changed();
     } catch (err) { toast.error(err instanceof Error ? err.message : '导入失败'); }
     finally { setImporting(false); if (input.current) input.current.value = ''; }
   }
@@ -242,7 +289,7 @@ export default function WangdiantongReturns() {
   async function exportFile() {
     setExporting(true);
     try {
-      const response = await fetch(`${base}/export?${new URLSearchParams(applied)}`);
+      const response = await fetch(`${base}/export?${new URLSearchParams(reviewOnly ? { syncFilter: manualReviewFilter } : applied)}`);
       if (!response.ok) throw new Error((await response.json()).error || '导出失败');
       const url = URL.createObjectURL(await response.blob());
       const link = document.createElement('a'); link.href = url; link.download = '退换管理.xlsx'; link.click();
@@ -274,19 +321,32 @@ export default function WangdiantongReturns() {
           <span className={overviewError ? 'text-red-700' : 'text-gray-500'}>{overviewError ? '统计暂时无法加载' : '全部退换记录'}</span>
         </div>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-          {overviewCards.map(({ key, label, hint, tone }) => (
-            <div key={key} className={`rounded-lg border px-4 py-3 ${tone}`}>
-              <h3 className="text-sm font-medium">{label}</h3>
-              <p className="my-1 text-2xl font-semibold tabular-nums">{!overviewError && overview ? overview[key].toLocaleString() : '—'}</p>
-              <p className="text-xs">{hint}</p>
-            </div>
-          ))}
+          {overviewCards.map(({ key, label, hint, tone }) => {
+            const classes = `rounded-lg border px-4 py-3 ${tone}`;
+            const count = !overviewError && overview ? overview[key].toLocaleString() : '—';
+            if (key === 'manualReview') return (
+              <button key={key} type="button" aria-pressed={reviewOnly} aria-controls="wdt-return-list"
+                className={`${classes} cursor-pointer text-left hover:border-amber-500 focus-visible:ring-2 focus-visible:ring-amber-500 ${reviewOnly ? 'ring-2 ring-amber-500' : ''}`}
+                onClick={toggleReviewOnly}>
+                <span className="block text-sm font-medium">{label}</span>
+                <span className="my-1 block text-2xl font-semibold tabular-nums" aria-live="polite">{count}</span>
+                <span className="block text-xs">{reviewOnly ? '正显示待核对订单 · 再点击退出' : hint}</span>
+              </button>
+            );
+            return (
+              <div key={key} className={classes}>
+                <h3 className="text-sm font-medium">{label}</h3>
+                <p className="my-1 text-2xl font-semibold tabular-nums">{count}</p>
+                <p className="text-xs">{hint}</p>
+              </div>
+            );
+          })}
         </div>
       </section>
       {showHistory && <section className="rounded-lg border bg-white p-4"><h2 className="font-medium mb-3">最近 100 次导入</h2>
         {historyLoading ? <p>加载中…</p> : historyError ? <p className="text-red-600">{historyError}</p> : <div className="overflow-auto max-h-64"><table className="w-full text-sm text-left"><thead><tr>{['导入时间','文件','操作人','新增','更新','已存在','汇总行','重复行'].map(label => <th key={label} className="p-2 bg-gray-50">{label}</th>)}</tr></thead><tbody>{history.map(item => <tr key={String(item.id)} className="border-t">{['created_at','filename','uploaded_by','inserted','updated','unchanged','summary_rows','duplicate_rows'].map(key => <td key={key} className="p-2 whitespace-nowrap">{key === 'created_at' ? new Date(String(item[key])).toLocaleString('zh-CN', { timeZone: 'Asia/Shanghai' }) : item[key]}</td>)}</tr>)}</tbody></table>{!history.length && <p className="text-gray-500 p-4">暂无导入记录</p>}</div>}
       </section>}
-      <form className="flex flex-wrap items-end gap-3 bg-white border rounded-lg p-4" onSubmit={event => { event.preventDefault(); setSelected(new Set()); setApplied({ ...filters }); setPage(1); }}>
+      {!reviewOnly && <form className="flex flex-wrap items-end gap-3 bg-white border rounded-lg p-4" onSubmit={event => { event.preventDefault(); setSelected(new Set()); setApplied({ ...filters }); setPage(1); }}>
         <label className="text-xs text-gray-600 flex-1 min-w-48">搜索<Input className="mt-1" placeholder="退换单号 / 原始订单 / 物流单号" value={filters.search} onChange={event => filter('search',event.target.value)}/></label>
         <label className="text-xs text-gray-600 w-36">店铺<Input className="mt-1" value={filters.shop} onChange={event => filter('shop',event.target.value)}/></label>
         <label className="text-xs text-gray-600">退换类型<select className="block h-9 rounded-md border px-2 mt-1 bg-white" value={filters.type} onChange={event => filter('type',event.target.value)}>{['','退货','换货','维修','退款','退款不退货'].map(type => <option key={type} value={type}>{type || '全部'}</option>)}</select></label>
@@ -299,9 +359,15 @@ export default function WangdiantongReturns() {
         {[['今天',0],['昨天',-1]].map(([label,offset]) => <Button key={label} type="button" variant={applied.start === chinaDate(Number(offset)) && applied.end === chinaDate(Number(offset)) ? 'default' : 'outline'} onClick={() => { const date = chinaDate(Number(offset)); const next={...filters,start:date,end:date};setFilters(next);setApplied(next);setSelected(new Set());setPage(1); }}>{label}</Button>)}
         <label className="text-xs text-gray-600 flex items-center gap-1"><input type="checkbox" checked={filters.notice==='1'} onChange={e=>filter('notice',e.target.checked?'1':'')}/>仅新申请</label><label className="text-xs text-gray-600 flex items-center gap-1"><input type="checkbox" checked={filters.syncFilter==='review'} onChange={e=>filter('syncFilter',e.target.checked?'review':'')}/>仅待同步/核对</label>
         <Button type="submit"><Search/>查询</Button><Button type="button" variant="outline" onClick={() => { setSelected(new Set()); setFilters(initial()); setApplied(initial()); setPage(1); }}>重置</Button>
-      </form>
-      <section className="rounded-lg border bg-white overflow-clip">
-        <div className="p-3 border-b text-sm flex flex-wrap items-center justify-between gap-2"><div className="flex items-center gap-3"><span>退换记录 <strong>{total.toLocaleString()}</strong> 条</span>{selected.size > 0 && <span>已选 {selected.size} 条 <button className="ml-1 text-blue-600" onClick={() => setSelected(new Set())} disabled={deleting}>清空选择</button></span>}{loading && <span className="text-gray-500">加载中…</span>}</div><Button variant="destructive" size="sm" disabled={!selected.size || deleting || loading || importing} onClick={deleteSelected}><Trash2/>批量删除</Button></div>
+      </form>}
+      {reviewOnly && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+          <span><strong>仅显示手工核对订单</strong> · 不限日期或店铺</span>
+          <Button type="button" size="sm" variant="outline" onClick={toggleReviewOnly}>返回原筛选</Button>
+        </div>
+      )}
+      <section id="wdt-return-list" aria-busy={loading} className="rounded-lg border bg-white overflow-clip">
+        <div className="p-3 border-b text-sm flex flex-wrap items-center justify-between gap-2"><div className="flex items-center gap-3"><span>{reviewOnly ? '待核对' : '退换记录'} <strong>{total.toLocaleString()}</strong> 条</span>{selected.size > 0 && <span>已选 {selected.size} 条 <button className="ml-1 text-blue-600" onClick={() => setSelected(new Set())} disabled={deleting}>清空选择</button></span>}{loading && <span className="text-gray-500">加载中…</span>}</div><Button variant="destructive" size="sm" disabled={!selected.size || deleting || loading || importing} onClick={deleteSelected}><Trash2/>批量删除</Button></div>
         {error ? (
           <div className="p-6 text-red-600">{error} <Button variant="outline" onClick={() => setRefresh(value => value + 1)}>重试</Button></div>
         ) : (
@@ -319,6 +385,7 @@ export default function WangdiantongReturns() {
                   const needsDecision = requiresManualDecision(row);
                   const trackingAnomaly = row.tracking_anomaly === true;
                   const status = String(row.sync_status);
+                  const canCompleteReview = !needsDecision && manualReviewStatuses.some(value => value === status);
                   const statusColor = status === 'linked' ? 'text-green-700'
                     : status === 'review' || status === 'needs_details' ? 'text-amber-700' : 'text-gray-500';
                   return (
@@ -329,14 +396,18 @@ export default function WangdiantongReturns() {
                           {row.notice_pending && <span className="rounded bg-red-100 px-1 text-xs text-red-700">新申请</span>}
                           <span className={statusColor}>{needsDecision ? unshippedReviewLabel : syncLabels[status] || '—'}</span>
                         </div>
-                        {row.sync_message && !needsDecision && <p className="mt-1 break-words text-xs text-gray-500">{row.sync_message}</p>}
+                        {row.sync_message && !needsDecision && status !== 'reviewed' && <p className="mt-1 break-words text-xs text-gray-500">{row.sync_message}</p>}
                         {row.manual_sync && <span className="block text-xs text-violet-700">手动同步</span>}
                         <div className="flex flex-wrap gap-x-2 gap-y-1">
-                          {(needsDecision || (!row.after_sales_id && status !== 'declined')) && (
-                            <button type="button" className="text-xs text-blue-600 hover:underline disabled:text-gray-400" disabled={syncing || importing}
+                          {(needsDecision || (!row.after_sales_id && status !== 'declined' && status !== 'reviewed')) && (
+                            <button type="button" className="text-xs text-blue-600 hover:underline disabled:text-gray-400" disabled={syncing || importing || loading || completingReview}
                               onClick={() => needsDecision ? setDecisionRow(row) : void manualSync(row)}>
                               {needsDecision ? '手动确认' : '手动同步'}
                             </button>
+                          )}
+                          {canCompleteReview && (
+                            <button type="button" className="text-xs text-blue-600 hover:underline disabled:text-gray-400"
+                              disabled={loading || syncing || importing || completingReview} onClick={() => setReviewRow(row)}>核对完成</button>
                           )}
                           {row.after_sales_id && <Link className="text-xs text-blue-600" href={`/after-sales?focusId=${encodeURIComponent(String(row.after_sales_id))}`}>查看售后订单</Link>}
                         </div>
@@ -354,11 +425,23 @@ export default function WangdiantongReturns() {
                 })}
               </tbody>
             </table>
-            {!rows.length && !loading && <div className="p-12 text-center text-gray-500">暂无退换记录，请批量导入旺店通退换管理文件。</div>}
+            {!rows.length && !loading && <div className="p-12 text-center text-gray-500">{reviewOnly ? '没有需要手工核对的订单。' : '暂无退换记录，请批量导入旺店通退换管理文件。'}</div>}
           </StickyTableScroll>
         )}
-        <footer className="flex justify-end items-center gap-3 border-t p-3 text-sm"><Button variant="outline" size="sm" disabled={page <= 1 || loading} onClick={() => setPage(value => value - 1)}>上一页</Button><span>第 {page} / {pages} 页</span><Button variant="outline" size="sm" disabled={page >= pages || loading} onClick={() => setPage(value => value + 1)}>下一页</Button></footer>
+        <footer className="flex justify-end items-center gap-3 border-t p-3 text-sm"><Button variant="outline" size="sm" disabled={currentPage <= 1 || loading} onClick={() => setCurrentPage(value => value - 1)}>上一页</Button><span>第 {currentPage} / {pages} 页</span><Button variant="outline" size="sm" disabled={currentPage >= pages || loading} onClick={() => setCurrentPage(value => value + 1)}>下一页</Button></footer>
       </section>
+      <Dialog open={reviewRow !== null} onOpenChange={open => { if (!open && !completingReview) setReviewRow(null); }}>
+        <DialogContent className="bg-white" showCloseButton={!completingReview}>
+          <DialogHeader>
+            <DialogTitle>确认已完成核对？</DialogTitle>
+            <DialogDescription>退换单 {reviewRow?.return_no} · {reviewRow?.sync_message || '请确认该订单无需继续核对。'} 核对完成后将移出待核对列表，不会修改或新建售后订单。</DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="outline" disabled={completingReview} onClick={() => setReviewRow(null)}>取消</Button>
+            <Button disabled={completingReview} onClick={() => void completeReview()}>{completingReview ? '保存中…' : '确认完成'}</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
       <Dialog open={decisionRow !== null} onOpenChange={open => { if (!open && !syncing) setDecisionRow(null); }}>
         <DialogContent className="bg-white" showCloseButton={!syncing}>
           <DialogHeader>
