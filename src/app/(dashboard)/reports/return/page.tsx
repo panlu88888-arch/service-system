@@ -4,6 +4,7 @@ import { usePageState } from '@/hooks/use-page-state';
 import { useState, useEffect, useCallback, useRef } from "react";
 import { ReturnRateScopeSettings } from "@/components/return-rate-scope-settings";
 import type { ReturnRateScope } from "@/lib/return-rate-scope";
+import { useErpCodes } from "@/contexts/erp-code-context";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { BarChart3, Loader2, Download } from "lucide-react";
@@ -19,6 +20,9 @@ export default function ReturnReportPage() {
   const [analysisEndDate, setAnalysisEndDate] = usePageState("reports/return/page.tsx:analysisEndDate", "");
   const [analysisData, setAnalysisData] = useState<{ total: number; reasons: Array<{ reason: string; count: number; percentage: string }> } | null>(null);
   const [analysisLoading, setAnalysisLoading] = useState(false);
+  const [analysisError, setAnalysisError] = useState(false);
+  const analysisRequest = useRef(0);
+  const { erpCodes } = useErpCodes();
   const [reasonsExpanded, setReasonsExpanded] = usePageState("reports/return/page.tsx:reasonsExpanded", false);
 
   // 退货率汇总状态
@@ -62,22 +66,28 @@ export default function ReturnReportPage() {
 
   // 获取退货原因分析数据
   const fetchAnalysis = useCallback(async () => {
+    const requestId = ++analysisRequest.current;
     setAnalysisLoading(true);
+    setAnalysisError(false);
     try {
       const range = getAnalysisDateRange(analysisTimeType);
       const params = new URLSearchParams();
       if (range.start) params.append("startDate", range.start);
       if (range.end) params.append("endDate", range.end);
 
-      const res = await fetch(`/api/return/analytics?${params.toString()}`);
+      params.set("scope", "report");
+      const res = await fetch(`/api/return/analytics?${params.toString()}`, { cache: "no-store" });
       const data = await res.json();
-      if (data.success) {
+      if (!res.ok || !data.success) throw new Error(data.error || "获取退货原因分析失败");
+      if (requestId === analysisRequest.current) {
         setAnalysisData(data.data);
+        setReturnRateScope(data.scope);
       }
     } catch (error) {
+      if (requestId === analysisRequest.current) setAnalysisError(true);
       console.error("获取分析数据失败:", error);
     } finally {
-      setAnalysisLoading(false);
+      if (requestId === analysisRequest.current) setAnalysisLoading(false);
     }
   }, [analysisTimeType, analysisStartDate, analysisEndDate]);
 
@@ -128,7 +138,7 @@ export default function ReturnReportPage() {
 
   // 导出退货原因分析Excel
   const exportAnalysisExcel = async () => {
-    if (!analysisData) return;
+    if (!analysisData || analysisLoading || analysisError) return;
     
     setExportingExcel(true);
     try {
@@ -203,7 +213,21 @@ export default function ReturnReportPage() {
 
   return (
     <div className="bg-gray-50 min-h-full p-4">
-      <h1 className="text-2xl font-bold text-gray-800 mb-6">退货报告</h1>
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-bold text-gray-800">退货报告</h1>
+          {returnRateScope && (
+            <p className="mt-1 text-sm text-gray-600 break-words">
+              {returnRateScope.erpCodes?.length
+                ? `统计范围（${returnRateScope.erpCodes.length} 个）：${returnRateScope.erpCodes.map(code => erpCodes.find(row => row.erp_code === code)?.short_name || code).join("、")}`
+                : "请先设置要统计的 ERP 编码"}
+            </p>
+          )}
+        </div>
+        {canEditReturnRateScope && (
+          <ReturnRateScopeSettings scope={returnRateScope} onSaved={() => { void fetchAnalysis(); void fetchReturnRate(); }} />
+        )}
+      </div>
       
       {/* 左右两栏布局 */}
       <div className="flex gap-6">
@@ -211,12 +235,12 @@ export default function ReturnReportPage() {
         <div className="flex-1 bg-white p-6 rounded-lg shadow-sm">
           <div className="flex flex-wrap items-center justify-between gap-4 mb-4">
             <div className="flex items-center gap-4">
-              <h2 className="text-lg font-semibold text-gray-800">退货原因分析（双键盘/双键盘+音箱/礼盒款/61.0000.10/61.0000.11）</h2>
+              <h2 className="text-lg font-semibold text-gray-800">退货原因分析</h2>
               <Button
                 size="sm"
                 variant="outline"
                 onClick={exportAnalysisExcel}
-                disabled={exportingExcel || !analysisData || analysisData.total === 0}
+                disabled={exportingExcel || analysisLoading || analysisError || !analysisData || analysisData.total === 0}
                 className="text-blue-600 border-blue-300 hover:bg-blue-50"
               >
                 {exportingExcel ? (
@@ -278,6 +302,11 @@ export default function ReturnReportPage() {
               <Loader2 className="w-8 h-8 animate-spin text-blue-500" />
               <span className="ml-2 text-gray-500">加载中...</span>
             </div>
+          ) : analysisError ? (
+            <div role="alert" className="flex items-center justify-center gap-3 py-12">
+              <span className="text-sm text-red-600">加载退货原因失败</span>
+              <Button size="sm" variant="outline" onClick={fetchAnalysis}>重试</Button>
+            </div>
           ) : analysisData && analysisData.total > 0 ? (
             <div className="space-y-3">
               <div className="text-sm text-gray-500 mb-4">
@@ -318,7 +347,7 @@ export default function ReturnReportPage() {
           ) : (
             <div className="text-center py-12 text-gray-500">
               <BarChart3 className="w-12 h-12 mx-auto mb-3 text-gray-300" />
-              <p>暂无数据</p>
+              <p>{returnRateScope && !returnRateScope.erpCodes?.length ? "请先设置统计编码" : "暂无数据"}</p>
             </div>
           )}
         </div>
@@ -327,7 +356,7 @@ export default function ReturnReportPage() {
         <div className="flex-1 bg-white p-6 rounded-lg shadow-sm">
           <div className="flex flex-wrap items-center gap-4 mb-4">
             <h2 className="text-lg font-semibold text-gray-800">退货率汇总</h2>
-            {canEditReturnRateScope && <ReturnRateScopeSettings scope={returnRateScope} onSaved={fetchReturnRate} />}
+
             <div className="flex items-center gap-4">
               <span className="text-sm text-gray-600">时间范围:</span>
               <div className="flex gap-2">
@@ -369,11 +398,6 @@ export default function ReturnReportPage() {
             </div>
           </div>
 
-          {returnRateScope && (
-            <p className="mb-4 break-all text-sm text-gray-600">
-              {returnRateScope.erpCodes ? `统计编码（${returnRateScope.erpCodes.length} 个）：${returnRateScope.erpCodes.join("、")}` : "默认统计范围：双键盘、双键盘+音箱、礼盒款、61.0000.10、61.0000.11"}
-            </p>
-          )}
 
           {returnRateLoading ? (
             <div className="flex items-center justify-center py-12">
@@ -425,7 +449,7 @@ export default function ReturnReportPage() {
           ) : (
             <div className="text-center py-12 text-gray-500">
               <BarChart3 className="w-12 h-12 mx-auto mb-3 text-gray-300" />
-              <p>暂无数据</p>
+              <p>{returnRateScope && !returnRateScope.erpCodes?.length ? "请先设置统计编码" : "暂无数据"}</p>
             </div>
           )}
         </div>

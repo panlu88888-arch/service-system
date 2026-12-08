@@ -51,7 +51,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ success: false, error: "Use startDate and endDate (YYYY-MM-DD), or year and month" }, { status: 400, headers });
   }
 
-  const query = new URLSearchParams(dateRange).toString();
+  const query = new URLSearchParams({ ...dateRange, scope: "report" }).toString();
   const origin = request.nextUrl.origin;
   try {
     const [reasonsResponse, ratesResponse] = await Promise.all([

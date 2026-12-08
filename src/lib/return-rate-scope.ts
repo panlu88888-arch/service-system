@@ -66,7 +66,7 @@ export async function getConfiguredReturnRateMatcher(db: SupabaseClient) {
   const stored = data.find(row => row.config_key === returnRateScopeKey);
   const scope = stored ? parseReturnRateScope(stored.config_value) : { erpCodes: null };
   if (!scope) throw new Error("Invalid saved return rate scope");
-  if (scope.erpCodes === null) return { scope, matcher: null };
+  if (scope.erpCodes === null) return { scope, matcher: () => false };
 
   const { data: erpRows, error: erpError } = await db.from("erp_codes")
     .select("erp_code,name,short_name").in("erp_code", scope.erpCodes);

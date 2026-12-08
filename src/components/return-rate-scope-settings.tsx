@@ -74,7 +74,7 @@ export function ReturnRateScopeSettings({ scope, onSaved, report = "return" }: {
           <DialogTitle>{title}</DialogTitle>
           <DialogDescription>{isQuality
             ? "选择质量报告要统计的 ERP 编码。报表按编码分别统计，并显示 ERP 编码库中的简称。"
-            : "请选择要纳入退货率的全部 ERP 编码。保存后，销售数量和退货数量都按此范围统计。"}</DialogDescription>
+            : "请选择退货报告要统计的 ERP 编码。退货原因分析与退货率汇总共用此设置，保存后立即刷新。"}</DialogDescription>
         </DialogHeader>
         <Input aria-label="搜索 ERP 编码" placeholder="搜索 ERP 编码、简称或名称" value={search} onChange={event => setSearch(event.target.value)} />
         <div className="max-h-[36vh] min-h-28 overflow-y-auto rounded-md border p-1" role="group" aria-label="ERP 编码选项">
@@ -99,7 +99,7 @@ export function ReturnRateScopeSettings({ scope, onSaved, report = "return" }: {
         <p className="text-sm text-muted-foreground" aria-live="polite">已选 {selected.length} 个{selected.length === maxReturnRateCodes && "（已达上限）"}</p>
         {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
         <DialogFooter className="flex-wrap">
-          {scope?.erpCodes && <Button type="button" variant="outline" disabled={saving} onClick={() => save(null)}>恢复默认范围</Button>}
+          {isQuality && scope?.erpCodes && <Button type="button" variant="outline" disabled={saving} onClick={() => save(null)}>恢复默认范围</Button>}
           <Button type="button" variant="outline" disabled={saving} onClick={() => changeOpen(false)}>取消</Button>
           <Button type="button" disabled={saving || !selected.length} onClick={() => save(selected)}>{saving ? "正在保存…" : "保存设置"}</Button>
         </DialogFooter>

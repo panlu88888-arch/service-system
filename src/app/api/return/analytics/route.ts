@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { getConfiguredReturnRateMatcher } from "@/lib/return-rate-scope";
 import { getReturnReportModelMatcher } from "@/lib/return-report-models";
 import { getSupabaseClient } from "@/storage/database/supabase-client";
 
@@ -9,7 +10,13 @@ export async function GET(request: NextRequest) {
     const supabase = getSupabaseClient();
     if (!supabase) throw new Error("Database not initialized");
 
-    const matchesModel = await getReturnReportModelMatcher(supabase);
+    const configured = request.nextUrl.searchParams.get("scope") === "report"
+      ? await getConfiguredReturnRateMatcher(supabase)
+      : null;
+    if (configured && !configured.scope.erpCodes) {
+      return NextResponse.json({ success: true, data: { total: 0, reasons: [] }, scope: configured.scope });
+    }
+    const matchesModel = configured ? configured.matcher : await getReturnReportModelMatcher(supabase);
     const pageSize = 1000;
     const counts = new Map<string, number>();
     let total = 0;
@@ -22,6 +29,7 @@ export async function GET(request: NextRequest) {
       if (error) throw error;
       for (const order of data ?? []) {
         if (!order.return_reason || !matchesModel(order.model)) continue;
+        if (configured && (startDate || endDate) && !order.arrival_date) continue;
         if (startDate && order.arrival_date && order.arrival_date < startDate) continue;
         if (endDate && order.arrival_date && order.arrival_date > endDate) continue;
         const reason = String(order.return_reason);
@@ -33,7 +41,7 @@ export async function GET(request: NextRequest) {
     const reasons = [...counts]
       .map(([reason, count]) => ({ reason, count, percentage: Math.round((count / total) * 10000) / 100 }))
       .sort((a, b) => b.count - a.count || a.reason.localeCompare(b.reason, "zh-CN"));
-    return NextResponse.json({ success: true, data: { total, reasons } });
+    return NextResponse.json({ success: true, data: { total, reasons }, ...(configured ? { scope: configured.scope } : {}) });
   } catch (error) {
     console.error("[Return Analytics]", error);
     return NextResponse.json({ success: false, error: "Internal error" }, { status: 500 });

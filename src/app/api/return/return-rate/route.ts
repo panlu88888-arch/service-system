@@ -63,7 +63,16 @@ export async function GET(request: NextRequest) {
   try {
     // The report page opts into its saved scope. Existing callers keep their established scope.
     const configured = searchParams.get("scope") === "report" ? await getConfiguredReturnRateMatcher(supabase) : null;
-    const matchesModel = configured?.matcher ?? await getReturnReportModelMatcher(supabase);
+    if (configured && !configured.scope.erpCodes) {
+      return NextResponse.json({
+        success: true,
+        data: [],
+        totals: { salesCount: 0, returnCount: 0, returnRate: '0.00%' },
+        dateRange: { startDate, endDate },
+        scope: configured.scope,
+      });
+    }
+    const matchesModel = configured ? configured.matcher : await getReturnReportModelMatcher(supabase);
 
     // 1. 从退货订单获取各平台退货数量（按到仓日期筛选，然后在代码中过滤型号）
     // 注：退货订单表的订单天然就是退货类型，无需验证after_sales_type
@@ -78,6 +87,7 @@ export async function GET(request: NextRequest) {
         .select("platform, model, arrival_date, date")
         .gte('arrival_date', startDate)
         .lte('arrival_date', endDate)
+        .order("id")
         .range(from, from + pageSize - 1);
 
       if (returnError) {
@@ -108,7 +118,7 @@ export async function GET(request: NextRequest) {
     }
     console.error("return-orders model distribution:", modelCount);
 
-    // 2. 从销售订单管理获取各平台销售数量（只统计双键盘、礼盒款型号，按日期范围筛选）
+    // 2. 从销售订单管理获取各平台在当前统计范围内的销量
     // 使用分页查询获取所有数据，避免 Supabase 1000 条上限
     const allSalesOrders: any[] = [];
     from = 0;
@@ -119,6 +129,7 @@ export async function GET(request: NextRequest) {
         .select("platform, model, quantity, date")
         .gte('date', startDate)
         .lte('date', endDate)
+        .order("id")
         .range(from, from + pageSize - 1);
 
       if (salesError) {
@@ -144,7 +155,7 @@ export async function GET(request: NextRequest) {
     // 3. 统计退货数量（按合并后的平台）- 仅从退货订单表获取
     const returnCountMap: Record<string, number> = {};
     
-    // 退货订单表的数据（售后类型为"退货"且型号包含"双键盘"或"礼盒款"）
+    // 已按当前统计范围筛选的退货记录
     for (const order of returnOrders || []) {
       const mergedPlatform = getMergedPlatform(order.platform);
       returnCountMap[mergedPlatform] = (returnCountMap[mergedPlatform] || 0) + 1;
