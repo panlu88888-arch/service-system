@@ -4,6 +4,8 @@ import { useEffect, useRef, useState, type RefObject } from 'react';
 
 type Alignment = { left: number; top: number; width: number; scrollWidth: number };
 
+const SCROLLBAR_TARGET = 'data-dashboard-scrollbar-target';
+
 // The dashboard owns vertical scrolling. Locate the visible table's horizontal
 // scroll container and mirror its scroll position in a bottom-of-viewport bar.
 export function DashboardTableScrollbar({ viewport }: { viewport: RefObject<HTMLDivElement | null> }) {
@@ -16,6 +18,15 @@ export function DashboardTableScrollbar({ viewport }: { viewport: RefObject<HTML
     const root = viewport.current;
     if (!root) return;
     const observed = new Set<Element>();
+    const canHideHorizontalScrollbar = CSS.supports('selector(::-webkit-scrollbar)');
+    function setActive(container: HTMLElement | null) {
+      if (active.current === container) return;
+      active.current?.removeAttribute(SCROLLBAR_TARGET);
+      active.current = container;
+      if (container && canHideHorizontalScrollbar) {
+        container.setAttribute(SCROLLBAR_TARGET, '');
+      }
+    }
     const resize = new ResizeObserver(schedule);
     resize.observe(root);
     function scrollContainer(table: HTMLTableElement) {
@@ -48,9 +59,20 @@ export function DashboardTableScrollbar({ viewport }: { viewport: RefObject<HTML
       }
       for (const element of observed) if (!current.has(element)) { resize.unobserve(element); observed.delete(element); }
       for (const element of current) if (element !== root && !observed.has(element)) { resize.observe(element); observed.add(element); }
-      active.current = best?.container ?? null;
-      if (!best) { setAlignment(null); return; }
+      if (!best) {
+        setActive(null);
+        setAlignment(null);
+        return;
+      }
       const container = best.container;
+      // Engines without horizontal-only scrollbar styling keep their native bar
+      // when it is already visible, so the two controls never overlap.
+      if (!canHideHorizontalScrollbar && container.getBoundingClientRect().bottom <= Math.min(bounds.bottom, window.innerHeight)) {
+        setActive(null);
+        setAlignment(null);
+        return;
+      }
+      setActive(container);
       const rect = container.getBoundingClientRect();
       const left = Math.max(rect.left, bounds.left);
       const width = Math.min(rect.right, bounds.right) - left;
@@ -70,7 +92,7 @@ export function DashboardTableScrollbar({ viewport }: { viewport: RefObject<HTML
       mutation.disconnect(); resize.disconnect();
       root.removeEventListener('scroll', schedule, true);
       window.removeEventListener('resize', schedule);
-      cancelAnimationFrame(scheduled.current); scheduled.current = 0; active.current = null;
+      cancelAnimationFrame(scheduled.current); scheduled.current = 0; setActive(null);
     };
   }, [viewport]);
 

@@ -138,3 +138,9 @@
 body {
   @apply font-sans;
 }
+
+/* The dashboard mirrors the active table's horizontal bar at the viewport bottom.
+   Keep its vertical scrollbar and normal horizontal scrolling behavior. */
+[data-dashboard-scrollbar-target]::-webkit-scrollbar {
+  height: 0;
+}
