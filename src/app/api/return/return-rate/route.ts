@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getReturnReportModelMatcher } from "@/lib/return-report-models";
+import { getConfiguredReturnRateMatcher } from "@/lib/return-rate-scope";
 import { getSupabaseClient } from "@/storage/database/supabase-client";
 
 // 平台合并映射
@@ -60,7 +61,9 @@ export async function GET(request: NextRequest) {
   }
 
   try {
-    const matchesModel = await getReturnReportModelMatcher(supabase);
+    // The report page opts into its saved scope. Existing callers keep their established scope.
+    const configured = searchParams.get("scope") === "report" ? await getConfiguredReturnRateMatcher(supabase) : null;
+    const matchesModel = configured?.matcher ?? await getReturnReportModelMatcher(supabase);
 
     // 1. 从退货订单获取各平台退货数量（按到仓日期筛选，然后在代码中过滤型号）
     // 注：退货订单表的订单天然就是退货类型，无需验证after_sales_type
@@ -202,6 +205,7 @@ export async function GET(request: NextRequest) {
       data: sortedData,
       totals,
       dateRange: { startDate, endDate },
+      ...(configured ? { scope: configured.scope } : {}),
     });
   } catch (error) {
     console.error("Return rate summary error:", error);

@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { maxReturnRateCodes, parseReturnRateScope, returnRateScopeKey } from "@/lib/return-rate-scope";
 import { getSupabaseClient } from "@/storage/database/supabase-client";
 import { startScheduledBackup, stopScheduledBackup } from "@/lib/backup-scheduler";
 import { readPlatformMappings, type PlatformMapping } from "@/lib/platform-mappings";
@@ -128,6 +129,23 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    if (config[returnRateScopeKey] !== undefined) {
+      const scope = parseReturnRateScope(config[returnRateScopeKey]);
+      if (!scope) {
+        return NextResponse.json({ success: false, error: `请选择 1 至 ${maxReturnRateCodes} 个 ERP 编码` }, { status: 400 });
+      }
+      if (scope.erpCodes) {
+        const { data: codes, error } = await supabase.from("erp_codes").select("erp_code").in("erp_code", scope.erpCodes);
+        if (error) throw error;
+        const existingCodes = new Set(codes.map(row => row.erp_code));
+        const missingCodes = scope.erpCodes.filter(code => !existingCodes.has(code));
+        if (missingCodes.length) {
+          return NextResponse.json({ success: false, error: `以下编码不在 ERP 编码库中：${missingCodes.join("、")}` }, { status: 400 });
+        }
+      }
+      config[returnRateScopeKey] = scope;
+    }
+
     if (config.platformMappings !== undefined) {
       if (!Array.isArray(config.platformMappings)) return NextResponse.json({ success: false, error: "平台配置格式错误" }, { status: 400 });
       const mappings = readPlatformMappings(config.platformMappings, []).map(row => ({ shopName: row.shopName.trim(), shortName: row.shortName.trim() }));
@@ -146,11 +164,21 @@ export async function POST(request: NextRequest) {
       "afterSalesReasons",
       "models",
       "defectives",
-      "backupConfig"
+      "backupConfig",
+      returnRateScopeKey
     ];
 
     for (const key of configKeys) {
       if (config[key] !== undefined) {
+        if (key === returnRateScopeKey) {
+          const { error } = await supabase.from("system_config").upsert({
+            config_key: key,
+            config_value: config[key],
+            updated_at: new Date().toISOString(),
+          }, { onConflict: "config_key" });
+          if (error) throw error;
+          continue;
+        }
         if (key === "models" || key === "platformMappings" || key === "platforms") {
           const { data: updated, error: updateError } = await supabase.from("system_config").update({ config_value: config[key] }).eq("config_key", key).select("config_key");
           if (updateError) throw updateError;

@@ -1,7 +1,9 @@
 "use client";
 
 import { usePageState } from '@/hooks/use-page-state';
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
+import { ReturnRateScopeSettings } from "@/components/return-rate-scope-settings";
+import type { ReturnRateScope } from "@/lib/return-rate-scope";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { BarChart3, Loader2, Download } from "lucide-react";
@@ -22,6 +24,20 @@ export default function ReturnReportPage() {
   // 退货率汇总状态
   const [returnRateData, setReturnRateData] = useState<{ data: Array<{ platform: string; salesCount: number; returnCount: number; returnRate: string }>; totals: { salesCount: number; returnCount: number; returnRate: string } } | null>(null);
   const [returnRateLoading, setReturnRateLoading] = useState(false);
+  const [returnRateScope, setReturnRateScope] = useState<ReturnRateScope>();
+  const [returnRateError, setReturnRateError] = useState(false);
+  const [canEditReturnRateScope, setCanEditReturnRateScope] = useState(false);
+  const returnRateRequest = useRef(0);
+
+  useEffect(() => {
+    fetch("/api/auth/session", { cache: "no-store" })
+      .then(response => response.json())
+      .then(result => {
+        const role = result.data?.role;
+        setCanEditReturnRateScope(role?.name === "admin" || role?.permissions?.includes("all") === true);
+      })
+      .catch(error => console.error("获取用户权限失败:", error));
+  }, []);
   const [returnRateTimeType, setReturnRateTimeType] = usePageState("reports/return/page.tsx:returnRateTimeType", "thisMonth");
   const [returnRateStartDate, setReturnRateStartDate] = usePageState("reports/return/page.tsx:returnRateStartDate", "");
   const [returnRateEndDate, setReturnRateEndDate] = usePageState("reports/return/page.tsx:returnRateEndDate", "");
@@ -67,7 +83,9 @@ export default function ReturnReportPage() {
 
   // 获取退货率汇总数据
   const fetchReturnRate = useCallback(async () => {
+    const requestId = ++returnRateRequest.current;
     setReturnRateLoading(true);
+    setReturnRateError(false);
     try {
       const today = new Date();
       const formatDate = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -83,25 +101,30 @@ export default function ReturnReportPage() {
       const params = new URLSearchParams();
       if (startDate) params.append("startDate", startDate);
       if (endDate) params.append("endDate", endDate);
-      // 只统计双键盘/双键盘+音箱型号
-      params.append("models", "双键盘,双键盘+音箱,礼盒款,61.0000.10,61.0000.11");
+      params.set("scope", "report");
 
-      const res = await fetch(`/api/return/return-rate?${params.toString()}`);
+      const res = await fetch(`/api/return/return-rate?${params.toString()}`, { cache: "no-store" });
       const data = await res.json();
-      if (data.success) {
+      if (!res.ok || !data.success) throw new Error(data.error || "获取退货率数据失败");
+      if (requestId === returnRateRequest.current) {
         setReturnRateData(data);
+        setReturnRateScope(data.scope);
       }
     } catch (error) {
+      if (requestId === returnRateRequest.current) setReturnRateError(true);
       console.error("获取退货率数据失败:", error);
     } finally {
-      setReturnRateLoading(false);
+      if (requestId === returnRateRequest.current) setReturnRateLoading(false);
     }
   }, [returnRateTimeType, returnRateStartDate, returnRateEndDate]);
 
   useEffect(() => {
     fetchAnalysis();
+  }, [fetchAnalysis]);
+
+  useEffect(() => {
     fetchReturnRate();
-  }, [fetchAnalysis, fetchReturnRate]);
+  }, [fetchReturnRate]);
 
   // 导出退货原因分析Excel
   const exportAnalysisExcel = async () => {
@@ -303,7 +326,8 @@ export default function ReturnReportPage() {
         {/* 右侧：退货率汇总 */}
         <div className="flex-1 bg-white p-6 rounded-lg shadow-sm">
           <div className="flex flex-wrap items-center gap-4 mb-4">
-            <h2 className="text-lg font-semibold text-gray-800">退货率汇总（双键盘/双键盘+音箱/礼盒款/61.0000.10/61.0000.11）</h2>
+            <h2 className="text-lg font-semibold text-gray-800">退货率汇总</h2>
+            {canEditReturnRateScope && <ReturnRateScopeSettings scope={returnRateScope} onSaved={fetchReturnRate} />}
             <div className="flex items-center gap-4">
               <span className="text-sm text-gray-600">时间范围:</span>
               <div className="flex gap-2">
@@ -345,10 +369,21 @@ export default function ReturnReportPage() {
             </div>
           </div>
 
+          {returnRateScope && (
+            <p className="mb-4 break-all text-sm text-gray-600">
+              {returnRateScope.erpCodes ? `统计编码（${returnRateScope.erpCodes.length} 个）：${returnRateScope.erpCodes.join("、")}` : "默认统计范围：双键盘、双键盘+音箱、礼盒款、61.0000.10、61.0000.11"}
+            </p>
+          )}
+
           {returnRateLoading ? (
             <div className="flex items-center justify-center py-12">
               <Loader2 className="w-8 h-8 animate-spin text-green-500" />
               <span className="ml-2 text-gray-500">加载中...</span>
+            </div>
+          ) : returnRateError ? (
+            <div className="flex items-center justify-center gap-3 py-12" role="alert">
+              <span className="text-sm text-red-600">加载退货率失败</span>
+              <Button size="sm" variant="outline" onClick={fetchReturnRate}>重试</Button>
             </div>
           ) : returnRateData && returnRateData.data.length > 0 ? (
             <div>
