@@ -6,12 +6,15 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { useErpCodes } from "@/contexts/erp-code-context";
-import { maxReturnRateCodes, returnRateScopeKey, type ReturnRateScope } from "@/lib/return-rate-scope";
+import { maxReturnRateCodes, qualityReportScopeKey, returnRateScopeKey, type ReturnRateScope } from "@/lib/return-rate-scope";
 
-export function ReturnRateScopeSettings({ scope, onSaved }: {
+export function ReturnRateScopeSettings({ scope, onSaved, report = "return" }: {
   scope: ReturnRateScope | undefined;
   onSaved: () => void;
+  report?: "return" | "quality";
 }) {
+  const isQuality = report === "quality";
+  const title = isQuality ? "ERP 编码设置" : "统计编码设置";
   const { erpCodes, loading } = useErpCodes();
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState("");
@@ -20,14 +23,14 @@ export function ReturnRateScopeSettings({ scope, onSaved }: {
   const [error, setError] = useState("");
 
   const choices = useMemo(() => {
-    const options = new Map(erpCodes.map(row => [row.erp_code, row.short_name || row.name || ""]));
+    const options = new Map(erpCodes.map(row => [row.erp_code, row.short_name?.trim() || (isQuality ? "未设置简称" : row.name || "")]));
     for (const code of selected) {
       if (!options.has(code)) options.set(code, "ERP 编码库中未找到");
     }
     const term = search.trim().toLowerCase();
     const names = new Map(erpCodes.map(row => [row.erp_code, row.name]));
     return [...options].filter(([code, label]) => `${code} ${label} ${names.get(code) ?? ""}`.toLowerCase().includes(term));
-  }, [erpCodes, search, selected]);
+  }, [erpCodes, isQuality, search, selected]);
 
   const changeOpen = (next: boolean) => {
     if (saving) return;
@@ -46,7 +49,7 @@ export function ReturnRateScopeSettings({ scope, onSaved }: {
       const response = await fetch("/api/config", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ config: { [returnRateScopeKey]: { erpCodes: codes } } }),
+        body: JSON.stringify({ config: { [isQuality ? qualityReportScopeKey : returnRateScopeKey]: { erpCodes: codes } } }),
       });
       const result = await response.json();
       if (!response.ok || !result.success) throw new Error(result.error || "保存失败，请重试");
@@ -63,13 +66,15 @@ export function ReturnRateScopeSettings({ scope, onSaved }: {
     <Dialog open={open} onOpenChange={changeOpen}>
       <DialogTrigger asChild>
         <Button type="button" variant="outline" size="sm" disabled={!scope}>
-          <Settings2 aria-hidden="true" /> 统计编码设置
+          <Settings2 aria-hidden="true" /> {title}
         </Button>
       </DialogTrigger>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>统计编码设置</DialogTitle>
-          <DialogDescription>请选择要纳入退货率的全部 ERP 编码。保存后，销售数量和退货数量都按此范围统计。</DialogDescription>
+          <DialogTitle>{title}</DialogTitle>
+          <DialogDescription>{isQuality
+            ? "选择质量报告要统计的 ERP 编码。报表按编码分别统计，并显示 ERP 编码库中的简称。"
+            : "请选择要纳入退货率的全部 ERP 编码。保存后，销售数量和退货数量都按此范围统计。"}</DialogDescription>
         </DialogHeader>
         <Input aria-label="搜索 ERP 编码" placeholder="搜索 ERP 编码、简称或名称" value={search} onChange={event => setSearch(event.target.value)} />
         <div className="max-h-[36vh] min-h-28 overflow-y-auto rounded-md border p-1" role="group" aria-label="ERP 编码选项">
@@ -82,7 +87,11 @@ export function ReturnRateScopeSettings({ scope, onSaved }: {
                 <input className="mt-0.5 size-4 shrink-0" type="checkbox" checked={checked}
                   disabled={saving || (!checked && selected.length >= maxReturnRateCodes)}
                   onChange={() => setSelected(values => checked ? values.filter(value => value !== code) : [...values, code])} />
-                <span className="break-all"><span className="font-medium">{code}</span>{name && <span className="ml-2 text-muted-foreground">{name}</span>}</span>
+                <span className="break-all" title={code}>
+                  {isQuality ? <span className="font-medium">{name || "未设置简称"}</span> : (
+                    <><span className="font-medium">{code}</span>{name && <span className="ml-2 text-muted-foreground">{name}</span>}</>
+                  )}
+                </span>
               </label>
             );
           })}

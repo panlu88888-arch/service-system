@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { maxReturnRateCodes, parseReturnRateScope, returnRateScopeKey } from "@/lib/return-rate-scope";
+import { maxReturnRateCodes, parseReturnRateScope, qualityReportScopeKey, returnRateScopeKey } from "@/lib/return-rate-scope";
 import { getSupabaseClient } from "@/storage/database/supabase-client";
 import { startScheduledBackup, stopScheduledBackup } from "@/lib/backup-scheduler";
 import { readPlatformMappings, type PlatformMapping } from "@/lib/platform-mappings";
@@ -129,8 +129,9 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    if (config[returnRateScopeKey] !== undefined) {
-      const scope = parseReturnRateScope(config[returnRateScopeKey]);
+    for (const scopeKey of [returnRateScopeKey, qualityReportScopeKey]) {
+      if (config[scopeKey] === undefined) continue;
+      const scope = parseReturnRateScope(config[scopeKey]);
       if (!scope) {
         return NextResponse.json({ success: false, error: `请选择 1 至 ${maxReturnRateCodes} 个 ERP 编码` }, { status: 400 });
       }
@@ -143,7 +144,7 @@ export async function POST(request: NextRequest) {
           return NextResponse.json({ success: false, error: `以下编码不在 ERP 编码库中：${missingCodes.join("、")}` }, { status: 400 });
         }
       }
-      config[returnRateScopeKey] = scope;
+      config[scopeKey] = scope;
     }
 
     if (config.platformMappings !== undefined) {
@@ -165,12 +166,13 @@ export async function POST(request: NextRequest) {
       "models",
       "defectives",
       "backupConfig",
-      returnRateScopeKey
+      returnRateScopeKey,
+      qualityReportScopeKey
     ];
 
     for (const key of configKeys) {
       if (config[key] !== undefined) {
-        if (key === returnRateScopeKey) {
+        if (key === returnRateScopeKey || key === qualityReportScopeKey) {
           const { error } = await supabase.from("system_config").upsert({
             config_key: key,
             config_value: config[key],

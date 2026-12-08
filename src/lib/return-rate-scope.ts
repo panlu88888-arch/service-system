@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 export const returnRateScopeKey = "returnRateScope";
+export const qualityReportScopeKey = "qualityReportScope";
 export const maxReturnRateCodes = 100;
 
 type ErpCode = { erp_code: string; name: string | null; short_name: string | null };

@@ -4,6 +4,8 @@ import { usePageState } from '@/hooks/use-page-state';
 import { useState, useEffect, useRef } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
+import { ReturnRateScopeSettings } from '@/components/return-rate-scope-settings';
+import type { ReturnRateScope } from '@/lib/return-rate-scope';
 import { FileText, Package, RotateCcw, RefreshCw, TrendingUp, Calendar, AlertTriangle } from 'lucide-react';
 
 interface QualityReportItem {
@@ -27,15 +29,16 @@ interface ReasonStat {
   type: string;
 }
 
+const localDate = (date: Date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+
 export default function QualityReportPage() {
   const [startDate, setStartDate] = usePageState("reports/quality/page.tsx:startDate", () => {
     const today = new Date();
-    const firstDay = new Date(today.getFullYear(), today.getMonth(), 1);
-    return firstDay.toISOString().split('T')[0];
+    return localDate(today).slice(0, 7) + '-01';
   });
   const [endDate, setEndDate] = usePageState("reports/quality/page.tsx:endDate", () => {
     const today = new Date();
-    return today.toISOString().split('T')[0];
+    return localDate(today);
   });
   const [data, setData] = useState<QualityReportItem[]>([]);
   const [summary, setSummary] = useState<Summary | null>(null);
@@ -43,7 +46,11 @@ export default function QualityReportPage() {
   const [loading, setLoading] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const printRef = useRef<HTMLDivElement>(null);
+  const [scope, setScope] = useState<ReturnRateScope>();
+  const [canEditScope, setCanEditScope] = useState(false);
+  const [reportDates, setReportDates] = useState({ start: startDate, end: endDate });
+  const latestRequest = useRef(0);
+  const isErpReport = !!scope?.erpCodes;
 
   // 获取数据
   const fetchData = async () => {
@@ -52,37 +59,41 @@ export default function QualityReportPage() {
 
   // 获取数据（支持自定义日期参数）
   const fetchQualityData = async (start: string, end: string) => {
+    const requestId = ++latestRequest.current;
     setLoading(true);
     setError(null);
     try {
-      console.log('[质量报告] 请求API:', `/api/reports/quality?startDate=${start}&endDate=${end}`);
-      const response = await fetch(`/api/reports/quality?startDate=${start}&endDate=${end}`);
-      console.log('[质量报告] 响应状态:', response.status);
+      const params = new URLSearchParams({ startDate: start, endDate: end });
+      const response = await fetch(`/api/reports/quality?${params}`, { cache: 'no-store' });
       const result = await response.json();
-      console.log('[质量报告] 响应数据:', result);
-      
-      if (result.data) {
-        setData(result.data);
-        setSummary(result.summary);
-        setReasonStats(result.reasonStats || []);
-      } else {
-        throw new Error(result.error || '获取数据失败');
-      }
+      if (!response.ok || !result.data) throw new Error(result.error || '获取数据失败');
+      if (requestId !== latestRequest.current) return;
+      setData(result.data);
+      setSummary(result.summary);
+      setReasonStats(result.reasonStats ?? []);
+      setScope(result.scope);
+      setReportDates({ start, end });
     } catch (err) {
-      console.error('获取数据失败:', err);
-      setError(err instanceof Error ? err.message : '获取数据失败');
+      if (requestId === latestRequest.current) setError(err instanceof Error ? err.message : '获取数据失败');
     } finally {
-      setLoading(false);
+      if (requestId === latestRequest.current) setLoading(false);
     }
   };
 
   useEffect(() => {
     fetchData();
+    fetch('/api/auth/session', { cache: 'no-store' })
+      .then(response => response.json())
+      .then(result => {
+        const role = result.data?.role;
+        setCanEditScope(role?.name === 'admin' || role?.permissions?.includes('all') === true);
+      })
+      .catch(error => console.error('获取用户权限失败:', error));
   }, []);
 
   // 导出PDF
   const handleExportPDF = async () => {
-    if (!summary || data.length === 0) return;
+    if (!summary || data.length === 0 || loading || error) return;
     
     setExporting(true);
     try {
@@ -110,7 +121,7 @@ export default function QualityReportPage() {
       
       // 统计时间
       const timeRange = document.createElement('p');
-      timeRange.textContent = `统计时间：${startDate} 至 ${endDate}`;
+      timeRange.textContent = `统计时间：${reportDates.start || "不限"} 至 ${reportDates.end || "不限"}`;
       timeRange.style.cssText = 'font-size: 14px; color: #6b7280; margin-bottom: 8px; text-align: center;';
       tempDiv.appendChild(timeRange);
       
@@ -163,7 +174,7 @@ export default function QualityReportPage() {
       // 表头
       const thead = document.createElement('thead');
       const headerRow = document.createElement('tr');
-      ['序号', '型号', '销售数量', '退货-不良', '换货-不良', '良品率'].forEach(text => {
+      ['序号', isErpReport ? '产品简称' : '型号', '销售数量', '退货-不良', '换货-不良', '良品率'].forEach(text => {
         const th = document.createElement('th');
         th.textContent = text;
         th.style.cssText = 'background: #e5e7eb; color: #1f2937; padding: 12px 8px; text-align: center; font-weight: bold; border: 1px solid #d1d5db;';
@@ -327,30 +338,41 @@ export default function QualityReportPage() {
       // 添加到body
       document.body.appendChild(tempDiv);
       
-      // 使用modern-screenshot截图
-      const dataUrl = await domToPng(tempDiv, {
-        scale: 2,
-        backgroundColor: '#ffffff',
-      });
-      
-      // 移除临时元素
-      document.body.removeChild(tempDiv);
-      
-      // 创建PDF
-      const img = new Image();
-      img.src = dataUrl;
-      await new Promise((resolve) => {
-        img.onload = resolve;
-      });
-      
-      const imgWidth = 210; // A4宽度(mm)
-      const imgHeight = (img.height * imgWidth) / img.width;
-      
+      let dataUrl: string;
+      const top = tempDiv.getBoundingClientRect().top;
+      const pageBreaks = Array.from(tempDiv.querySelectorAll('tr, h2')).map(element => element.getBoundingClientRect().top - top);
+      const contentHeight = tempDiv.getBoundingClientRect().height;
+      try {
+        dataUrl = await domToPng(tempDiv, { scale: 2, backgroundColor: '#ffffff' });
+      } finally {
+        tempDiv.remove();
+      }
+
+      const image = new Image();
+      image.src = dataUrl;
+      await image.decode();
       const doc = new jsPDF('p', 'mm', 'a4');
-      doc.addImage(dataUrl, 'PNG', 0, 0, imgWidth, imgHeight);
-      
+      const margin = 8;
+      const imageWidth = doc.internal.pageSize.getWidth() - 2 * margin;
+      const pagePixels = Math.floor((doc.internal.pageSize.getHeight() - 2 * margin) * image.width / imageWidth);
+      const breaks = pageBreaks.map(offset => Math.round(offset * image.height / contentHeight));
+      const canvas = document.createElement('canvas');
+      canvas.width = image.width;
+      for (let start = 0; start < image.height;) {
+        const limit = Math.min(start + pagePixels, image.height);
+        const rowBreak = breaks.filter(offset => offset > start && offset <= limit).at(-1);
+        const end = limit < image.height && rowBreak && rowBreak >= limit - pagePixels * 0.15 ? rowBreak : limit;
+        canvas.height = end - start;
+        const context = canvas.getContext('2d');
+        if (!context) throw new Error('无法创建 PDF 页面');
+        context.drawImage(image, 0, start, canvas.width, canvas.height, 0, 0, canvas.width, canvas.height);
+        if (start) doc.addPage();
+        doc.addImage(canvas, 'PNG', margin, margin, imageWidth, canvas.height * imageWidth / image.width);
+        start = end;
+      }
+
       // 下载PDF
-      doc.save(`质量报告_${startDate}_${endDate}.pdf`);
+      doc.save(`质量报告_${reportDates.start}_${reportDates.end}.pdf`);
       
     } catch (error) {
       console.error('Export PDF failed:', error);
@@ -371,16 +393,22 @@ export default function QualityReportPage() {
   return (
     <div className="bg-gray-50 min-h-full p-4 space-y-6">
       {/* 页面标题 */}
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold text-gray-900">质量报告</h1>
-          <p className="text-gray-500 mt-1">统计分析各型号的产品质量情况</p>
+          <p className="text-gray-500 mt-1">
+            {isErpReport ? `统计范围 · ${scope?.erpCodes?.length ?? 0} 个 ERP 编码` : '统计范围 · 默认基础型号'}
+          </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          {canEditScope && (
+            <ReturnRateScopeSettings report="quality" scope={scope}
+              onSaved={() => fetchQualityData(reportDates.start, reportDates.end)} />
+          )}
           <Button 
             onClick={handleExportPDF} 
             className="flex items-center gap-2"
-            disabled={loading || data.length === 0 || exporting}
+            disabled={loading || !!error || data.length === 0 || exporting}
           >
             <FileText className="h-4 w-4" />
             {exporting ? '导出中...' : '导出PDF'}
@@ -543,7 +571,7 @@ export default function QualityReportPage() {
                 <thead>
                   <tr className="border-b border-gray-200">
                     <th className="px-4 py-3 text-left text-sm font-medium text-gray-600">序号</th>
-                    <th className="px-4 py-3 text-left text-sm font-medium text-gray-600">型号</th>
+                    <th className="px-4 py-3 text-left text-sm font-medium text-gray-600">{isErpReport ? '产品简称' : '型号'}</th>
                     <th className="px-4 py-3 text-right text-sm font-medium text-gray-600">销售数量</th>
                     <th className="px-4 py-3 text-right text-sm font-medium text-gray-600">退货-不良</th>
                     <th className="px-4 py-3 text-right text-sm font-medium text-gray-600">换货-不良</th>
@@ -681,6 +709,13 @@ export default function QualityReportPage() {
             <FileText className="w-5 h-5 text-blue-600" />
             质量报告统计规则
           </h3>
+          {isErpReport ? (
+            <ul className="space-y-2 text-sm text-gray-700">
+              <li>按所选 ERP 编码分别统计。组合型号按已绑定或可识别的编码计入销量。</li>
+              <li>退货按到仓日期、换货按出库日期统计。不良须通过原产品型号和原因确认到一个编码。</li>
+              <li>良品率 = (销售数量 - 退货不良 - 换货不良) ÷ 销售数量 × 100%</li>
+            </ul>
+          ) : (
           <div className="space-y-4 text-sm text-gray-700">
             <div>
               <h4 className="font-semibold text-gray-800 mb-2">一、基础型号分类</h4>
@@ -738,11 +773,10 @@ export default function QualityReportPage() {
               </p>
             </div>
           </div>
+          )}
         </CardContent>
       </Card>
 
-      {/* 隐藏的打印区域 */}
-      <div ref={printRef} style={{ position: 'absolute', left: '-9999px' }} />
     </div>
   );
 }
