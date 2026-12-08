@@ -899,10 +899,10 @@ export default function ReturnPage() {
           {/* 表格 - 固定高度支持滚动 */}
           <div className="bg-white mx-4 mt-2 rounded shadow-sm">
             <div className="overflow-auto" style={{ maxHeight: 'calc(100vh - 320px)' }}>
-              <table className="w-full">
+              <table className="w-max min-w-full">
                 <thead className="bg-gray-100 border-b border-gray-200 sticky top-0 z-10">
                   <tr>
-                    <th className="px-2 py-2 text-left text-sm font-medium text-gray-600 w-10 whitespace-nowrap">
+                    <th className="px-3 py-2 text-left text-sm font-medium text-gray-600 w-10 whitespace-nowrap">
                       <input
                         type="checkbox"
                         checked={paginatedOrders.length > 0 && selectedRows.size === paginatedOrders.length}
@@ -910,24 +910,24 @@ export default function ReturnPage() {
                         className="rounded"
                       />
                     </th>
-                    {visibleColumns.has("refundDate") && <th className="px-2 py-2 text-left text-sm font-medium text-gray-600 whitespace-nowrap">退款日期</th>}
-                    {visibleColumns.has("platform") && <th className="px-2 py-2 text-left text-sm font-medium text-gray-600 whitespace-nowrap">平台</th>}
-                    {visibleColumns.has("orderNo") && <th className="px-2 py-2 text-left text-sm font-medium text-gray-600 whitespace-nowrap">订单编号</th>}
-                    {visibleColumns.has("customerName") && <th className="px-2 py-2 text-left text-sm font-medium text-gray-600 whitespace-nowrap">客户姓名</th>}
-                    {visibleColumns.has("phone") && <th className="px-2 py-2 text-left text-sm font-medium text-gray-600 whitespace-nowrap">电话</th>}
-                    {visibleColumns.has("address") && <th className="px-2 py-2 text-left text-sm font-medium text-gray-600">地址</th>}
-                    {visibleColumns.has("refundAmount") && <th className="px-2 py-2 text-left text-sm font-medium text-gray-600 whitespace-nowrap">退款金额</th>}
-                    {visibleColumns.has("afterSalesType") && <th className="px-2 py-2 text-left text-sm font-medium text-gray-600 whitespace-nowrap">售后类型</th>}
-                    {visibleColumns.has("returnReason") && <th className="px-2 py-2 text-left text-sm font-medium text-gray-600 whitespace-nowrap">售后原因</th>}
-                    {visibleColumns.has("remark") && <th className="px-2 py-2 text-left text-sm font-medium text-gray-600 whitespace-nowrap">备注</th>}
-                    {visibleColumns.has("returnLogisticsNo") && <th className="px-2 py-2 text-left text-sm font-medium text-gray-600 whitespace-nowrap">退回物流单号</th>}
-                    {visibleColumns.has("arrivalDate") && <th className="px-2 py-2 text-left text-sm font-medium text-gray-600 whitespace-nowrap">到仓日期</th>}
-                    {visibleColumns.has("model") && <th className="px-2 py-2 text-left text-sm font-medium text-gray-600 whitespace-nowrap">型号</th>}
-                    {visibleColumns.has("defective") && <th className="px-2 py-2 text-left text-sm font-medium text-gray-600 whitespace-nowrap">副品</th>}
-                    {visibleColumns.has("customerServiceNote") && <th className="px-2 py-2 text-left text-sm font-medium text-gray-600 whitespace-nowrap">客服备注</th>}
-                    {visibleColumns.has("snCode") && <th className="px-2 py-2 text-left text-sm font-medium text-gray-600 whitespace-nowrap">SN码</th>}
-                    {visibleColumns.has("refundStatus") && <th className="px-2 py-2 text-left text-sm font-medium text-gray-600 whitespace-nowrap">退款状态</th>}
-                    <th className="px-4 py-3 text-left text-sm font-medium text-gray-600 w-20 whitespace-nowrap">操作</th>
+                    {visibleColumns.has("refundDate") && <th className="px-3 py-2 text-left text-sm font-medium text-gray-600 whitespace-nowrap">退款日期</th>}
+                    {visibleColumns.has("platform") && <th className="px-3 py-2 text-left text-sm font-medium text-gray-600 whitespace-nowrap">平台</th>}
+                    {visibleColumns.has("orderNo") && <th className="px-3 py-2 text-left text-sm font-medium text-gray-600 whitespace-nowrap">订单编号</th>}
+                    {visibleColumns.has("customerName") && <th className="px-3 py-2 text-left text-sm font-medium text-gray-600 whitespace-nowrap">客户姓名</th>}
+                    {visibleColumns.has("phone") && <th className="px-3 py-2 text-left text-sm font-medium text-gray-600 whitespace-nowrap">电话</th>}
+                    {visibleColumns.has("address") && <th className="px-3 py-2 text-left text-sm font-medium text-gray-600">地址</th>}
+                    {visibleColumns.has("refundAmount") && <th className="px-3 py-2 text-left text-sm font-medium text-gray-600 whitespace-nowrap">退款金额</th>}
+                    {visibleColumns.has("afterSalesType") && <th className="px-3 py-2 text-left text-sm font-medium text-gray-600 whitespace-nowrap">售后类型</th>}
+                    {visibleColumns.has("returnReason") && <th className="px-3 py-2 text-left text-sm font-medium text-gray-600 whitespace-nowrap">售后原因</th>}
+                    {visibleColumns.has("remark") && <th className="px-3 py-2 text-left text-sm font-medium text-gray-600 whitespace-nowrap">备注</th>}
+                    {visibleColumns.has("returnLogisticsNo") && <th className="px-3 py-2 text-left text-sm font-medium text-gray-600 whitespace-nowrap">退回物流单号</th>}
+                    {visibleColumns.has("arrivalDate") && <th className="px-3 py-2 text-left text-sm font-medium text-gray-600 whitespace-nowrap">到仓日期</th>}
+                    {visibleColumns.has("model") && <th className="px-3 py-2 text-left text-sm font-medium text-gray-600 whitespace-nowrap">型号</th>}
+                    {visibleColumns.has("defective") && <th className="px-3 py-2 text-left text-sm font-medium text-gray-600 whitespace-nowrap">副品</th>}
+                    {visibleColumns.has("customerServiceNote") && <th className="px-3 py-2 text-left text-sm font-medium text-gray-600 whitespace-nowrap">客服备注</th>}
+                    {visibleColumns.has("snCode") && <th className="px-3 py-2 text-left text-sm font-medium text-gray-600 whitespace-nowrap">SN码</th>}
+                    {visibleColumns.has("refundStatus") && <th className="px-3 py-2 text-left text-sm font-medium text-gray-600 whitespace-nowrap">退款状态</th>}
+                    <th className="px-3 py-2 text-left text-sm font-medium text-gray-600 w-20 whitespace-nowrap">操作</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-100">
@@ -946,8 +946,8 @@ export default function ReturnPage() {
                     </tr>
                   ) : (
                     paginatedOrders.map((order) => (
-                      <tr key={order.id} className="hover:bg-gray-50">
-                        <td className="px-4 py-3 w-10 whitespace-nowrap">
+                      <tr key={order.id} className="h-11 whitespace-nowrap hover:bg-gray-50">
+                        <td className="px-3 py-1.5 w-10 whitespace-nowrap">
                           <input
                             type="checkbox"
                             checked={selectedRows.has(order.id)}
@@ -955,16 +955,16 @@ export default function ReturnPage() {
                             className="rounded"
                           />
                         </td>
-                        {visibleColumns.has("refundDate") && <td className="px-4 py-3 text-sm text-gray-700 whitespace-nowrap">{order.refundDate || order.date}</td>}
-                        {visibleColumns.has("platform") && <td className="px-4 py-3 text-sm text-gray-700 whitespace-nowrap">{order.platform}</td>}
-                        {visibleColumns.has("orderNo") && <td className="px-4 py-3 text-sm whitespace-nowrap"><CopyableCell value={order.orderNo} maxLength={999} /></td>}
-                        {visibleColumns.has("customerName") && <td className="px-4 py-3 text-sm text-gray-700 whitespace-nowrap">{order.customerName}</td>}
-                        {visibleColumns.has("phone") && <td className="px-4 py-3 text-sm whitespace-nowrap"><CopyableCell value={order.phone} /></td>}
+                        {visibleColumns.has("refundDate") && <td className="px-3 py-1.5 text-sm text-gray-700 whitespace-nowrap">{order.refundDate || order.date}</td>}
+                        {visibleColumns.has("platform") && <td className="px-3 py-1.5 text-sm text-gray-700 whitespace-nowrap">{order.platform}</td>}
+                        {visibleColumns.has("orderNo") && <td className="px-3 py-1.5 text-sm whitespace-nowrap"><CopyableCell value={order.orderNo} maxLength={999} /></td>}
+                        {visibleColumns.has("customerName") && <td className="px-3 py-1.5 text-sm text-gray-700 whitespace-nowrap">{order.customerName}</td>}
+                        {visibleColumns.has("phone") && <td className="px-3 py-1.5 text-sm whitespace-nowrap"><CopyableCell value={order.phone} /></td>}
                         {visibleColumns.has("address") && (
-                          <td className="px-4 py-3 text-sm text-gray-500 truncate max-w-[100px]">
+                          <td className="px-3 py-1.5 text-sm text-gray-500">
                             <Tooltip>
                               <TooltipTrigger asChild>
-                                <span>{order.address}</span>
+                                <span className="block max-w-[120px] truncate">{order.address}</span>
                               </TooltipTrigger>
                               <TooltipContent side="top" className="max-w-sm whitespace-pre-wrap break-all">
                                 {order.address}
@@ -972,17 +972,17 @@ export default function ReturnPage() {
                             </Tooltip>
                           </td>
                         )}
-                        {visibleColumns.has("refundAmount") && <td className="px-4 py-3 text-sm text-red-600 font-medium whitespace-nowrap">{order.refundAmount ? `¥${order.refundAmount}` : "-"}</td>}
-                        {visibleColumns.has("afterSalesType") && <td className="px-4 py-3 text-sm text-gray-700 whitespace-nowrap">{order.afterSalesType || order.returnReason}</td>}
-                        {visibleColumns.has("returnReason") && <td className="px-4 py-3 text-sm text-gray-700 whitespace-nowrap">{order.returnReason}</td>}
-                        {visibleColumns.has("remark") && <td className="px-4 py-3 text-sm text-gray-500 whitespace-normal" title={order.special_note}>{order.special_note || "-"}</td>}
-                        {visibleColumns.has("returnLogisticsNo") && <td className="px-4 py-3 text-sm whitespace-nowrap"><CopyableCell value={order.returnLogisticsNo || "-"} /></td>}
-                        {visibleColumns.has("arrivalDate") && <td className="px-4 py-3 text-sm text-gray-700 whitespace-nowrap">{order.arrivalDate || "-"}</td>}
-                        {visibleColumns.has("model") && <td className="px-4 py-3 text-sm text-gray-700 whitespace-nowrap">{order.model || "-"}</td>}
-                        {visibleColumns.has("defective") && <td className="px-4 py-3 text-sm text-gray-700 whitespace-nowrap">{order.defective || "-"}</td>}
-                        {visibleColumns.has("customerServiceNote") && <td className="px-4 py-3 text-sm text-gray-500 whitespace-normal" title={order.customerServiceNote}>{order.customerServiceNote || "-"}</td>}
-                        {visibleColumns.has("snCode") && <td className="px-4 py-3 text-sm whitespace-nowrap"><CopyableCell value={order.snCode || "-"} /></td>}
-                        {visibleColumns.has("refundStatus") && <td className="px-4 py-3 text-sm whitespace-nowrap">
+                        {visibleColumns.has("refundAmount") && <td className="px-3 py-1.5 text-sm text-red-600 font-medium whitespace-nowrap">{order.refundAmount ? `¥${order.refundAmount}` : "-"}</td>}
+                        {visibleColumns.has("afterSalesType") && <td className="px-3 py-1.5 text-sm text-gray-700 whitespace-nowrap">{order.afterSalesType || order.returnReason}</td>}
+                        {visibleColumns.has("returnReason") && <td className="px-3 py-1.5 text-sm text-gray-700 whitespace-nowrap">{order.returnReason}</td>}
+                        {visibleColumns.has("remark") && <td className="px-3 py-1.5 text-sm text-gray-500"><span className="block max-w-[240px] truncate" title={order.special_note}>{order.special_note || "-"}</span></td>}
+                        {visibleColumns.has("returnLogisticsNo") && <td className="px-3 py-1.5 text-sm whitespace-nowrap"><CopyableCell value={order.returnLogisticsNo || "-"} /></td>}
+                        {visibleColumns.has("arrivalDate") && <td className="px-3 py-1.5 text-sm text-gray-700 whitespace-nowrap">{order.arrivalDate || "-"}</td>}
+                        {visibleColumns.has("model") && <td className="px-3 py-1.5 text-sm text-gray-700 whitespace-nowrap">{order.model || "-"}</td>}
+                        {visibleColumns.has("defective") && <td className="px-3 py-1.5 text-sm text-gray-700 whitespace-nowrap">{order.defective || "-"}</td>}
+                        {visibleColumns.has("customerServiceNote") && <td className="px-3 py-1.5 text-sm text-gray-500"><span className="block max-w-[240px] truncate" title={order.customerServiceNote}>{order.customerServiceNote || "-"}</span></td>}
+                        {visibleColumns.has("snCode") && <td className="px-3 py-1.5 text-sm whitespace-nowrap"><CopyableCell value={order.snCode || "-"} /></td>}
+                        {visibleColumns.has("refundStatus") && <td className="px-3 py-1.5 text-sm whitespace-nowrap">
                           <span className={`px-2 py-1 rounded-full text-xs font-medium ${
                             order.refundStatus === "已完成" ? "bg-green-100 text-green-700" :
                             order.refundStatus === "处理中" ? "bg-blue-100 text-blue-700" :
@@ -992,7 +992,7 @@ export default function ReturnPage() {
                             {order.refundStatus}
                           </span>
                         </td>}
-                        <td className="px-4 py-3 w-20 whitespace-nowrap">
+                        <td className="px-3 py-1.5 w-20 whitespace-nowrap">
                           <div className="flex items-center gap-2">
                             <Button
                               variant="ghost"
