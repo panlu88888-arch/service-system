@@ -67,6 +67,7 @@ export async function GET(request: NextRequest) {
     const { data: configs, error } = await supabase
       .from("system_config")
       .select("config_key, config_value")
+      .in("config_key", ["platforms", "platformMappings", "afterSalesTypes", "afterSalesReasons", "models", "defectives", "backupConfig"])
       .abortSignal(AbortSignal.timeout(5000)); // 5秒超时
     
     console.log("[Config GET] query result - data:", configs?.length, "error:", error);

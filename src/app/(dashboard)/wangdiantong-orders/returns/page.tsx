@@ -79,7 +79,7 @@ type Overview = { awaitingReceipt: number; anomalies: number; manualReview: numb
 
 const overviewCards = [
   { key: 'awaitingReceipt', label: '待收货', hint: '处理状态为待收货', tone: 'border-sky-200 bg-sky-50 text-sky-900' },
-  { key: 'anomalies', label: '异常', hint: '退回物流单号关联多个店铺或原始订单', tone: 'border-red-200 bg-red-50 text-red-900' },
+  { key: 'anomalies', label: '异常', hint: '点击核对共享物流单号的订单', tone: 'border-red-200 bg-red-50 text-red-900' },
   { key: 'manualReview', label: '手工核对', hint: '点击查看待核对或待补充的订单', tone: 'border-amber-200 bg-amber-50 text-amber-900' },
 ] as const;
 const initial = () => ({ search: '', shop: '', type: '', status: '', platformStatus: '', stage: '', notice: '', syncFilter: '', ...monthRange() });
@@ -105,8 +105,10 @@ export default function WangdiantongReturns() {
   const [page, setPage] = usePageState("wangdiantong-orders/returns/page.tsx:page", 1);
   const [reviewOnly, setReviewOnly] = usePageState('wangdiantong-orders/returns:reviewOnly', false);
   const [reviewPage, setReviewPage] = usePageState('wangdiantong-orders/returns:reviewPage', 1);
-  const currentPage = reviewOnly ? reviewPage : page;
-  const setCurrentPage = reviewOnly ? setReviewPage : setPage;
+  const [anomalyOnly, setAnomalyOnly] = usePageState('wangdiantong-orders/returns:anomalyOnly', false);
+  const [anomalyPage, setAnomalyPage] = usePageState('wangdiantong-orders/returns:anomalyPage', 1);
+  const currentPage = anomalyOnly ? anomalyPage : reviewOnly ? reviewPage : page;
+  const setCurrentPage = anomalyOnly ? setAnomalyPage : reviewOnly ? setReviewPage : setPage;
   const [rows, setRows] = useState<Row[]>([]);
   const [total, setTotal] = useState(0);
   const [overview, setOverview] = useState<Overview | null>(null);
@@ -123,6 +125,9 @@ export default function WangdiantongReturns() {
   const [decisionRow, setDecisionRow] = useState<Row | null>(null);
   const [reviewRow, setReviewRow] = useState<Row | null>(null);
   const [completingReview, setCompletingReview] = useState(false);
+  const [trackingGroup, setTrackingGroup] = useState<{ fingerprint: string; trackingNo: string; decision: string | null; reviewedBy?: string; rows: Row[] } | null>(null);
+  const [trackingLoading, setTrackingLoading] = useState(false);
+  const [trackingSaving, setTrackingSaving] = useState(false);
   const [acknowledging,setAcknowledging]=useState(false);
   useEffect(()=>{const controller=new AbortController();fetch(base+'/notices',{cache:'no-store',signal:controller.signal}).then(r=>r.json()).then(r=>{if(!controller.signal.aborted&&r.success)setNotices(r.data);}).catch(()=>{});return ()=>controller.abort();},[refresh]);
   const changed=()=>{setRefresh(v=>v+1);window.dispatchEvent(new Event('wdt-returns-changed'));};
@@ -179,7 +184,47 @@ export default function WangdiantongReturns() {
     }
   }
 
+  function toggleAnomalyOnly() {
+    setSelected(new Set());
+    setRows([]); setTotal(0); setLoading(true);
+    setAnomalyPage(1); setReviewOnly(false); setAnomalyOnly(value => !value);
+    if (!anomalyOnly) requestAnimationFrame(() => document.getElementById('wdt-tracking-view')?.scrollIntoView({ block: 'start' }));
+  }
+  async function openTrackingReview(row: Row) {
+    if (trackingLoading) return;
+    setTrackingLoading(true);
+    try {
+      const response = await fetch(`${base}/tracking-review?${new URLSearchParams({ fingerprint: String(row.tracking_fingerprint) })}`, { cache: 'no-store' });
+      const result = await response.json();
+      if (!response.ok || !result.success) throw new Error(result.error || '加载关联订单失败');
+      setTrackingGroup(result.data);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : '加载关联订单失败');
+      changed();
+    } finally { setTrackingLoading(false); }
+  }
+  async function submitTrackingReview(decision: 'normal' | 'abnormal') {
+    if (!trackingGroup || trackingSaving) return;
+    setTrackingSaving(true);
+    try {
+      const response = await fetch(`${base}/tracking-review`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ fingerprint: trackingGroup.fingerprint, decision }),
+      });
+      const result = await response.json();
+      if (response.status === 409) setTrackingGroup(null);
+      if (!response.ok || !result.success) throw new Error(result.error || '核对失败');
+      setTrackingGroup(null);
+      if (decision === 'normal') {
+        const reviewedKeys = new Set(trackingGroup.rows.map(row => String(row.source_key)));
+        setSelected(previous => new Set([...previous].filter(key => !reviewedKeys.has(key))));
+      }
+      toast.success(decision === 'normal' ? '已确认正常合并退回' : '已确认异常');
+    } catch (error) { toast.error(error instanceof Error ? error.message : '核对失败'); }
+    finally { setTrackingSaving(false); changed(); }
+  }
   function toggleReviewOnly() {
+    setAnomalyOnly(false);
     setSelected(new Set());
     setRows([]);
     setTotal(0);
@@ -224,7 +269,7 @@ export default function WangdiantongReturns() {
   useEffect(() => {
     const controller = new AbortController();
     setLoading(true); setError('');
-    const query = new URLSearchParams(reviewOnly ? { syncFilter: manualReviewFilter } : applied);
+    const query = new URLSearchParams(anomalyOnly ? { anomaly: "1" } : reviewOnly ? { syncFilter: manualReviewFilter } : applied);
     query.set('page', String(currentPage));
     query.set('size', String(size));
     fetch(`${base}?${query}`, { signal: controller.signal, cache: 'no-store' })
@@ -232,14 +277,15 @@ export default function WangdiantongReturns() {
       .then(result => {
         if (controller.signal.aborted) return;
         const lastPage = Math.max(1, Math.ceil(result.total / size));
-        if (reviewOnly && currentPage > lastPage) setReviewPage(lastPage);
+        if (anomalyOnly && currentPage > lastPage) setAnomalyPage(lastPage);
+        else if (reviewOnly && currentPage > lastPage) setReviewPage(lastPage);
         setRows(result.data);
         setTotal(result.total);
       })
       .catch(err => { if (!controller.signal.aborted) setError(err.message || '加载失败'); })
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
-  }, [applied, currentPage, refresh, reviewOnly, setReviewPage]);
+  }, [applied, currentPage, refresh, reviewOnly, anomalyOnly, setReviewPage, setAnomalyPage]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -289,7 +335,7 @@ export default function WangdiantongReturns() {
   async function exportFile() {
     setExporting(true);
     try {
-      const response = await fetch(`${base}/export?${new URLSearchParams(reviewOnly ? { syncFilter: manualReviewFilter } : applied)}`);
+      const response = await fetch(`${base}/export?${new URLSearchParams(anomalyOnly ? { anomaly: "1" } : reviewOnly ? { syncFilter: manualReviewFilter } : applied)}`);
       if (!response.ok) throw new Error((await response.json()).error || '导出失败');
       const url = URL.createObjectURL(await response.blob());
       const link = document.createElement('a'); link.href = url; link.download = '退换管理.xlsx'; link.click();
@@ -324,6 +370,15 @@ export default function WangdiantongReturns() {
           {overviewCards.map(({ key, label, hint, tone }) => {
             const classes = `rounded-lg border px-4 py-3 ${tone}`;
             const count = !overviewError && overview ? overview[key].toLocaleString() : '—';
+            if (key === 'anomalies') return (
+              <button key={key} type="button" aria-pressed={anomalyOnly} aria-controls="wdt-return-list"
+                className={`${classes} cursor-pointer text-left hover:border-red-500 focus-visible:ring-2 focus-visible:ring-red-500 ${anomalyOnly ? 'ring-2 ring-red-500' : ''}`}
+                onClick={toggleAnomalyOnly}>
+                <span className="block text-sm font-medium">{label}</span>
+                <span className="my-1 block text-2xl font-semibold tabular-nums" aria-live="polite">{count}</span>
+                <span className="block text-xs">{anomalyOnly ? '正显示异常订单 · 再点击退出' : hint}</span>
+              </button>
+            );
             if (key === 'manualReview') return (
               <button key={key} type="button" aria-pressed={reviewOnly} aria-controls="wdt-return-list"
                 className={`${classes} cursor-pointer text-left hover:border-amber-500 focus-visible:ring-2 focus-visible:ring-amber-500 ${reviewOnly ? 'ring-2 ring-amber-500' : ''}`}
@@ -346,7 +401,7 @@ export default function WangdiantongReturns() {
       {showHistory && <section className="rounded-lg border bg-white p-4"><h2 className="font-medium mb-3">最近 100 次导入</h2>
         {historyLoading ? <p>加载中…</p> : historyError ? <p className="text-red-600">{historyError}</p> : <div className="overflow-auto max-h-64"><table className="w-full text-sm text-left"><thead><tr>{['导入时间','文件','操作人','新增','更新','已存在','汇总行','重复行'].map(label => <th key={label} className="p-2 bg-gray-50">{label}</th>)}</tr></thead><tbody>{history.map(item => <tr key={String(item.id)} className="border-t">{['created_at','filename','uploaded_by','inserted','updated','unchanged','summary_rows','duplicate_rows'].map(key => <td key={key} className="p-2 whitespace-nowrap">{key === 'created_at' ? new Date(String(item[key])).toLocaleString('zh-CN', { timeZone: 'Asia/Shanghai' }) : item[key]}</td>)}</tr>)}</tbody></table>{!history.length && <p className="text-gray-500 p-4">暂无导入记录</p>}</div>}
       </section>}
-      {!reviewOnly && <form className="flex flex-wrap items-end gap-3 bg-white border rounded-lg p-4" onSubmit={event => { event.preventDefault(); setSelected(new Set()); setApplied({ ...filters }); setPage(1); }}>
+      {!reviewOnly && !anomalyOnly && <form className="flex flex-wrap items-end gap-3 bg-white border rounded-lg p-4" onSubmit={event => { event.preventDefault(); setSelected(new Set()); setApplied({ ...filters }); setPage(1); }}>
         <label className="text-xs text-gray-600 flex-1 min-w-48">搜索<Input className="mt-1" placeholder="退换单号 / 原始订单 / 物流单号" value={filters.search} onChange={event => filter('search',event.target.value)}/></label>
         <label className="text-xs text-gray-600 w-36">店铺<Input className="mt-1" value={filters.shop} onChange={event => filter('shop',event.target.value)}/></label>
         <label className="text-xs text-gray-600">退换类型<select className="block h-9 rounded-md border px-2 mt-1 bg-white" value={filters.type} onChange={event => filter('type',event.target.value)}>{['','退货','换货','维修','退款','退款不退货'].map(type => <option key={type} value={type}>{type || '全部'}</option>)}</select></label>
@@ -360,6 +415,12 @@ export default function WangdiantongReturns() {
         <label className="text-xs text-gray-600 flex items-center gap-1"><input type="checkbox" checked={filters.notice==='1'} onChange={e=>filter('notice',e.target.checked?'1':'')}/>仅新申请</label><label className="text-xs text-gray-600 flex items-center gap-1"><input type="checkbox" checked={filters.syncFilter==='review'} onChange={e=>filter('syncFilter',e.target.checked?'review':'')}/>仅待同步/核对</label>
         <Button type="submit"><Search/>查询</Button><Button type="button" variant="outline" onClick={() => { setSelected(new Set()); setFilters(initial()); setApplied(initial()); setPage(1); }}>重置</Button>
       </form>}
+      {anomalyOnly && (
+        <div id="wdt-tracking-view" className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-900">
+          <span><strong>仅显示物流异常订单</strong> · 同单号关联订单集中核对，正常合并退回确认后移出列表</span>
+          <Button type="button" size="sm" variant="outline" onClick={toggleAnomalyOnly}>返回原筛选</Button>
+        </div>
+      )}
       {reviewOnly && (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
           <span><strong>仅显示手工核对订单</strong> · 不限日期或店铺</span>
@@ -367,7 +428,7 @@ export default function WangdiantongReturns() {
         </div>
       )}
       <section id="wdt-return-list" aria-busy={loading} className="rounded-lg border bg-white overflow-clip">
-        <div className="p-3 border-b text-sm flex flex-wrap items-center justify-between gap-2"><div className="flex items-center gap-3"><span>{reviewOnly ? '待核对' : '退换记录'} <strong>{total.toLocaleString()}</strong> 条</span>{selected.size > 0 && <span>已选 {selected.size} 条 <button className="ml-1 text-blue-600" onClick={() => setSelected(new Set())} disabled={deleting}>清空选择</button></span>}{loading && <span className="text-gray-500">加载中…</span>}</div><Button variant="destructive" size="sm" disabled={!selected.size || deleting || loading || importing} onClick={deleteSelected}><Trash2/>批量删除</Button></div>
+        <div className="p-3 border-b text-sm flex flex-wrap items-center justify-between gap-2"><div className="flex items-center gap-3"><span>{anomalyOnly ? '异常订单' : reviewOnly ? '待核对' : '退换记录'} <strong>{total.toLocaleString()}</strong> 条</span>{selected.size > 0 && <span>已选 {selected.size} 条 <button className="ml-1 text-blue-600" onClick={() => setSelected(new Set())} disabled={deleting}>清空选择</button></span>}{loading && <span className="text-gray-500">加载中…</span>}</div><Button variant="destructive" size="sm" disabled={!selected.size || deleting || loading || importing} onClick={deleteSelected}><Trash2/>批量删除</Button></div>
         {error ? (
           <div className="p-6 text-red-600">{error} <Button variant="outline" onClick={() => setRefresh(value => value + 1)}>重试</Button></div>
         ) : (
@@ -389,7 +450,7 @@ export default function WangdiantongReturns() {
                   const statusColor = status === 'linked' ? 'text-green-700'
                     : status === 'review' || status === 'needs_details' ? 'text-amber-700' : 'text-gray-500';
                   return (
-                    <tr key={String(row.source_key)} className="border-t hover:bg-gray-50">
+                    <tr key={String(row.source_key)} className={`border-t ${trackingAnomaly ? "bg-red-50/50 hover:bg-red-50" : "hover:bg-gray-50"}`}>
                       <td className="p-3"><input type="checkbox" aria-label={`选择退换单 ${row.return_no}`} checked={selected.has(String(row.source_key))} disabled={loading || deleting} onChange={event => toggleSelected([String(row.source_key)], event.target.checked)} /></td>
                       <td className="min-w-36 max-w-56 p-3">
                         <div className="flex flex-wrap items-center gap-1">
@@ -409,14 +470,15 @@ export default function WangdiantongReturns() {
                             <button type="button" className="text-xs text-blue-600 hover:underline disabled:text-gray-400"
                               disabled={loading || syncing || importing || completingReview} onClick={() => setReviewRow(row)}>核对完成</button>
                           )}
+                          {row.tracking_fingerprint && <button type="button" className={`text-xs hover:underline ${row.tracking_review === 'normal' ? 'text-green-700' : 'text-red-700'}`} disabled={trackingLoading || loading} onClick={() => void openTrackingReview(row)}>{row.tracking_review === 'normal' ? '已确认合并退回' : row.tracking_review === 'abnormal' ? '已确认异常 · 查看' : '物流异常 · 人工确认'}</button>}
                           {row.after_sales_id && <Link className="text-xs text-blue-600" href={`/after-sales?focusId=${encodeURIComponent(String(row.after_sales_id))}`}>查看售后订单</Link>}
                         </div>
                       </td>
                       {fields.map(([key]) => (
                         <td key={key} className={`p-3 ${key === 'refund_reason' || key === 'note' ? 'min-w-48 max-w-72 break-words' : 'whitespace-nowrap'}`}>
                           {row[key] === '' || row[key] == null ? '—' : row[key]}
-                          {key === 'tracking_no' && trackingAnomaly && (
-                            <span title="同一退回物流单号出现在其他店铺或原始订单" className="ml-2 inline-flex rounded-md border border-red-200 bg-red-100 px-2 py-0.5 text-xs font-semibold text-red-800">异常</span>
+                          {key === 'tracking_no' && row.tracking_fingerprint && (
+                            <button type="button" disabled={trackingLoading || loading} onClick={() => void openTrackingReview(row)} className={`ml-2 inline-flex rounded-md border px-2 py-0.5 text-xs font-semibold ${row.tracking_review === "normal" ? "border-green-200 bg-green-100 text-green-800" : "border-red-200 bg-red-100 text-red-800"}`}>{row.tracking_review === "normal" ? "合并退回" : row.tracking_review === "abnormal" ? "确认异常" : "待确认异常"}</button>
                           )}
                         </td>
                       ))}
@@ -425,11 +487,31 @@ export default function WangdiantongReturns() {
                 })}
               </tbody>
             </table>
-            {!rows.length && !loading && <div className="p-12 text-center text-gray-500">{reviewOnly ? '没有需要手工核对的订单。' : '暂无退换记录，请批量导入旺店通退换管理文件。'}</div>}
+            {!rows.length && !loading && <div className="p-12 text-center text-gray-500">{anomalyOnly ? '没有异常订单。' : reviewOnly ? '没有需要手工核对的订单。' : '暂无退换记录，请批量导入旺店通退换管理文件。'}</div>}
           </StickyTableScroll>
         )}
         <footer className="flex justify-end items-center gap-3 border-t p-3 text-sm"><Button variant="outline" size="sm" disabled={currentPage <= 1 || loading} onClick={() => setCurrentPage(value => value - 1)}>上一页</Button><span>第 {currentPage} / {pages} 页</span><Button variant="outline" size="sm" disabled={currentPage >= pages || loading} onClick={() => setCurrentPage(value => value + 1)}>下一页</Button></footer>
       </section>
+      <Dialog open={trackingGroup !== null} onOpenChange={open => { if (!open && !trackingSaving) setTrackingGroup(null); }}>
+        <DialogContent className="bg-white sm:max-w-3xl" showCloseButton={!trackingSaving}>
+          <DialogHeader>
+            <DialogTitle>核对退回物流异常</DialogTitle>
+            <DialogDescription>物流单号 {trackingGroup?.trackingNo} · 共 {trackingGroup?.rows.length} 条关联记录。请确认这些订单是否为客户合并退回。</DialogDescription>
+          </DialogHeader>
+          {trackingGroup?.decision && <p className="text-sm text-gray-600">上次核对：{trackingGroup.decision === 'normal' ? '正常合并退回' : '确认异常'} · {trackingGroup.reviewedBy}</p>}
+          <div className="max-h-[45vh] overflow-auto rounded-md border">
+            <table className="w-full text-left text-sm">
+              <thead className="bg-gray-50"><tr>{['退换单号','原始订单号','店铺','类型'].map(label => <th key={label} className="p-2 whitespace-nowrap">{label}</th>)}</tr></thead>
+              <tbody>{trackingGroup?.rows.map(row => <tr key={String(row.source_key)} className="border-t"><td className="p-2 whitespace-nowrap">{row.return_no}</td><td className="p-2 whitespace-nowrap">{row.order_no}</td><td className="p-2">{row.shop}</td><td className="p-2 whitespace-nowrap">{row.return_type}</td></tr>)}</tbody>
+            </table>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" disabled={trackingSaving} onClick={() => setTrackingGroup(null)}>取消</Button>
+            <Button variant="destructive" disabled={trackingSaving} onClick={() => void submitTrackingReview('abnormal')}>确认异常</Button>
+            <Button disabled={trackingSaving} onClick={() => void submitTrackingReview('normal')}>正常合并退回</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
       <Dialog open={reviewRow !== null} onOpenChange={open => { if (!open && !completingReview) setReviewRow(null); }}>
         <DialogContent className="bg-white" showCloseButton={!completingReview}>
           <DialogHeader>

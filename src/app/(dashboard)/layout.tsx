@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { DashboardTableScrollbar } from '@/components/ui/dashboard-table-scrollbar';
 import { useRouter, usePathname } from "next/navigation";
 import Link, { useLinkStatus } from "next/link";
 import { Loader2, LogOut, User, ChevronDown, ChevronRight, X } from "lucide-react";
@@ -164,7 +165,8 @@ function PageScroll({ pageKey, children }: { pageKey: string; children: React.Re
     <div ref={viewport} className="flex-1 overflow-auto" style={{ minHeight: 0 }} onScroll={event => {
       if (!restoring.current) scrollPositions.set(pageKey, event.currentTarget.scrollTop);
     }}>
-      <div ref={content} className="min-h-full flow-root">{children}</div>
+      <div ref={content} className="min-h-full flow-root pb-4">{children}</div>
+      <DashboardTableScrollbar viewport={viewport} />
     </div>
   );
 }
