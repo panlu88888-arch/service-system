@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import type { BoundModel } from '@/lib/after-sales-shipping';
 import { buildQualityErpMatcher } from '@/lib/quality-report-erp';
 import { parseReturnRateScope, qualityReportScopeKey } from '@/lib/return-rate-scope';
+import { readShippingReport } from '@/lib/shipping-report';
+import { shippingDateRange } from '@/lib/wangdiantong-shipping';
 import { getSupabaseClient } from '@/storage/database/supabase-client';
 
 // 默认排序顺序（合成器显示在二代音箱下面）
@@ -154,6 +156,14 @@ export async function GET(request: NextRequest) {
     const { searchParams } = request.nextUrl;
     const startDate = searchParams.get('startDate');
     const endDate = searchParams.get('endDate');
+    const startDay = startDate ? shippingDateRange('day', startDate) : null;
+    const endDay = endDate ? shippingDateRange('day', endDate) : null;
+    if ((startDate && !startDay) || (endDate && !endDay) || (startDate && endDate && startDate > endDate)) {
+      return NextResponse.json({ error: '请选择有效的统计日期范围' }, { status: 400 });
+    }
+
+    // 发货报表使用不含结束日的区间，把所选结束日期推到次日。
+    const shippingRange = { start: startDay?.start ?? '', end: endDay?.end ?? '9999-12-31' };
     const db = getSupabaseClient();
 
     const loadScope = async () => {
@@ -176,14 +186,9 @@ export async function GET(request: NextRequest) {
       };
     };
 
-    const [{ scope, matcher, labels }, sales, returns, replacements] = await Promise.all([
+    const [{ scope, matcher, labels }, shipments, returns, replacements] = await Promise.all([
       loadScope(),
-      readAll((from, to) => {
-        let query = db.from('sales_stats').select('model,quantity');
-        if (startDate) query = query.gte('date', startDate);
-        if (endDate) query = query.lte('date', endDate);
-        return query.order('id').range(from, to);
-      }),
+      readShippingReport(db, shippingRange),
       readAll((from, to) => {
         let query = db.from('return_orders').select('model,return_reason');
         if (startDate) query = query.gte('arrival_date', startDate);
@@ -206,11 +211,11 @@ export async function GET(request: NextRequest) {
     }]));
     const reasons = new Map<string, { reason: string; count: number; type: ReasonType }>();
 
-    for (const item of sales) {
-      const keys = matcher ? matcher.salesCodes(item.model) : expandModel(item.model || '');
+    for (const line of shipments) {
+      const keys = scope.erpCodes ? [line.sku] : expandModel(line.product_name || '');
       for (const key of keys) {
         const stats = modelStats.get(key);
-        if (stats) stats.salesQuantity += Number(item.quantity) || 0;
+        if (stats) stats.salesQuantity += Number(line.quantity) || 0;
       }
     }
 

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getSupabaseClient } from '@/storage/database/supabase-client';
-import { shippingDateRange, type ShippingLine } from '@/lib/wangdiantong-shipping';
+import { readShippingReport } from '@/lib/shipping-report';
+import { shippingDateRange } from '@/lib/wangdiantong-shipping';
 
 export async function GET(request: NextRequest) {
   const params = request.nextUrl.searchParams;
@@ -9,9 +10,7 @@ export async function GET(request: NextRequest) {
   try {
     const db = getSupabaseClient();
     if (!db) throw new Error('数据库未配置');
-    const { data, error } = await db.rpc('summarize_wangdiantong_shipping', { p_start: range.start, p_end: range.end });
-    if (error) throw error;
-    const lines = (data || []) as ShippingLine[];
+    const lines = await readShippingReport(db, range);
     for (const line of lines) {
       line.warehouse = line.warehouse.split('、').filter(Boolean).sort((a, b) => a.localeCompare(b, 'zh-CN')).join('、');
     }

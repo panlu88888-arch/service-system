@@ -399,6 +399,7 @@ export default function QualityReportPage() {
           <p className="text-gray-500 mt-1">
             {isErpReport ? `统计范围 · ${scope?.erpCodes?.length ?? 0} 个 ERP 编码` : '统计范围 · 默认基础型号'}
           </p>
+          <p className="mt-1 text-sm text-gray-500">销售数量来源于发货报表，按发货日期统计网店销售。</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {canEditScope && (
@@ -711,7 +712,7 @@ export default function QualityReportPage() {
           </h3>
           {isErpReport ? (
             <ul className="space-y-2 text-sm text-gray-700">
-              <li>按所选 ERP 编码分别统计。组合型号按已绑定或可识别的编码计入销量。</li>
+              <li>按所选 ERP 编码汇总各店铺在发货报表中的发货数量。</li>
               <li>退货按到仓日期、换货按出库日期统计。不良须通过原产品型号和原因确认到一个编码。</li>
               <li>良品率 = (销售数量 - 退货不良 - 换货不良) ÷ 销售数量 × 100%</li>
             </ul>
