@@ -36,7 +36,10 @@ const navItems: NavItem[] = [
     { href: "/wangdiantong-orders/daily-shipping", label: "发货报表", icon: "📊" },
     { href: "/wangdiantong-orders/returns", label: "退换管理", icon: "🔄" },
   ] },
-  { href: "/cashback", label: "返现订单", icon: "💰" },
+  { href: "/cashback", label: "返现订单", icon: "💰", children: [
+    { href: "/cashback", label: "返现订单", icon: "💰" },
+    { href: "/cashback/summary", label: "汇总", icon: "📊" },
+  ] },
   { href: "/invoice", label: "发票订单", icon: "🧾" },
   { 
     href: "/reports", 
