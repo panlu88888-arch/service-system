@@ -1,6 +1,8 @@
 import { NextRequest } from "next/server";
 import { aiClient } from "@/lib/ai-client";
 import { supabase } from "@/storage/database/supabase-client";
+import { extractDirectOrderNo, directOrderLookup } from '@/lib/ai-order-lookup';
+import { readAppSession, sessionCookie } from '@/lib/app-session';
 
 // 数据查询函数
 async function executeQuery(functionName: string, params: Record<string, any>) {
@@ -568,6 +570,17 @@ export async function POST(req: NextRequest) {
       });
     }
     
+    const lastMessage = messages[messages.length - 1];
+    const directOrderNo = lastMessage?.role === 'user' ? extractDirectOrderNo(lastMessage.content) : null;
+    if (directOrderNo) {
+      const user = await readAppSession(req.cookies.get(sessionCookie)?.value);
+      if (!user) return new Response('请先登录后再查询订单。', { status: 401 });
+      const content = await directOrderLookup(supabase, directOrderNo, user.role);
+      return new Response(content, { headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' } });
+    }
+    if (!process.env.AI_BASE_URL || !process.env.AI_API_KEY || !process.env.AI_CHAT_MODEL) {
+      return new Response('智能对话模型暂未配置。您仍然可以直接输入完整订单号查询订单，或在知识库中搜索常见问题。', { headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
+    }
     // 构建对话历史
     const conversationHistory = [
       { role: "system", content: SYSTEM_PROMPT },
@@ -668,6 +681,9 @@ export async function POST(req: NextRequest) {
     }
   } catch (error) {
     console.error("AI聊天错误:", error);
+    if (error instanceof Error && error.message.startsWith('AI 服务')) {
+      return new Response('外部智能对话服务暂时不可用。您可以直接输入完整订单号查询订单，或在知识库内搜索常见问答。', { headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
+    }
     return new Response(JSON.stringify({ error: "服务器错误" }), {
       status: 500,
       headers: { "Content-Type": "application/json" }

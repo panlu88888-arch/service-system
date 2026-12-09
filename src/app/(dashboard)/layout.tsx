@@ -41,6 +41,7 @@ const navItems: NavItem[] = [
     { href: "/cashback/summary", label: "汇总", icon: "📊" },
   ] },
   { href: "/invoice", label: "发票订单", icon: "🧾" },
+  { href: "/knowledge-base", label: "知识库", icon: "📚" },
   { 
     href: "/reports", 
     label: "报表数据", 

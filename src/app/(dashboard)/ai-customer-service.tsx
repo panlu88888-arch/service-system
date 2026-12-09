@@ -135,9 +135,13 @@ export function AICustomerService() {
 
       while (true) {
         const { done, value } = await reader.read();
-        if (done) break;
+        if (done) {
+          fullContent += decoder.decode();
+          setMessages(prev => prev.map(m => m.id === assistantMessageId ? { ...m, content: fullContent } : m));
+          break;
+        }
 
-        const chunk = decoder.decode(value);
+        const chunk = decoder.decode(value, { stream: true });
         fullContent += chunk;
         
         // 实时更新消息内容（打字机效果）
