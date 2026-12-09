@@ -51,7 +51,7 @@ export function AICustomerService() {
     {
       id: "welcome",
       role: "assistant",
-      content: "您好！我是视感科技智能客服助手。\n\n我可以帮您：\n• 查询订单信息（输入订单号）\n• 查询客户订单（输入客户姓名或电话）\n• 查询今日订单统计\n• 解答售后相关问题\n\n请问有什么可以帮您的？",
+      content: "您好！我是视感科技智能客服助手。\n\n我可以帮您：\n• 查询订单信息（输入订单号）\n• 查询客户订单（输入客户姓名或电话）\n• 查询今日订单统计\n• 查询售前、售后知识库\n• 整理文字和归纳要点\n\n请问有什么可以帮您的？",
       timestamp: new Date(),
     },
   ]);
@@ -260,7 +260,7 @@ export function AICustomerService() {
                 ref={inputRef}
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
-                placeholder="输入消息或订单号..."
+                placeholder="输入问题、订单号或需要整理的文字..."
                 onKeyDown={(e) => {
                   if (e.key === "Enter" && !e.shiftKey) {
                     e.preventDefault();

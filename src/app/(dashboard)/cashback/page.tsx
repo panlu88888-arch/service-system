@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { usePageState } from '@/hooks/use-page-state';
 import { useState, useEffect, useCallback, useRef } from "react";
 import { useConfig } from "@/contexts/config-context";
@@ -581,7 +580,6 @@ export default function CashbackPage() {
           <span className="text-lg">💰</span>
           <h1 className="text-lg font-medium">返现订单</h1>
         </div>
-        <Button asChild variant="outline" className="border-white/40 bg-white/15 text-white hover:bg-white/25 hover:text-white"><Link href="/cashback/summary">汇总</Link></Button>
       </div>
 
       {/* Content */}
