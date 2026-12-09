@@ -6,7 +6,6 @@ import { useRouter, usePathname } from "next/navigation";
 import Link, { useLinkStatus } from "next/link";
 import { Loader2, LogOut, User, ChevronDown, ChevronRight, X } from "lucide-react";
 import { UserWithRole } from "@/types";
-import { AICustomerService } from "./ai-customer-service";
 import { Toaster } from "@/components/ui/sonner";
 
 interface DashboardLayoutProps {
@@ -418,9 +417,6 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
         </PageScroll>
       </main>
 
-      {/* AI Customer Service Window */}
-      <AICustomerService />
-      
       {/* Toast notifications */}
       <Toaster />
     </div>
