@@ -18,23 +18,29 @@ foreach ($name in @('kefu-180', 'kefu-192', 'kefu-512', 'kefu-maskable-512')) {
     $shape.AddArc(0,282,230,230,90,90)
     $shape.CloseFigure()
   }
-  $bg = [Drawing.Drawing2D.LinearGradientBrush]::new([Drawing.RectangleF]::new(-1,-1,514,514),[Drawing.Color]::FromArgb(255,47,122,250),[Drawing.Color]::FromArgb(255,23,57,179),[single]55)
-  $g.FillPath($bg,$shape)
-  $g.SetClip($shape)
-  $highlight = [Drawing.Drawing2D.GraphicsPath]::new()
-  $highlight.AddLines([Drawing.Point[]]@([Drawing.Point]::new(-1,-1),[Drawing.Point]::new(513,-1),[Drawing.Point]::new(513,240)))
-  $highlight.AddBezier(513,240,380,298,130,298,-1,222)
-  $highlight.CloseFigure()
-  $glow = [Drawing.Drawing2D.LinearGradientBrush]::new([Drawing.Point]::new(0,0),[Drawing.Point]::new(0,287),[Drawing.Color]::FromArgb(63,255,255,255),[Drawing.Color]::FromArgb(0,255,255,255))
-  $g.FillPath($glow,$highlight)
+  $g.FillPath([Drawing.Brushes]::White, $shape)
+  $ink = [Drawing.Drawing2D.LinearGradientBrush]::new(
+    [Drawing.PointF]::new(104, 375), [Drawing.PointF]::new(410, 137),
+    [Drawing.Color]::Orange, [Drawing.Color]::DeepSkyBlue
+  )
+  $brand = [Drawing.Drawing2D.ColorBlend]::new(5)
+  $brand.Positions = [single[]]@(0.0, 0.25, 0.43, 0.60, 1.0)
+  $brand.Colors = [Drawing.Color[]]@(
+    [Drawing.ColorTranslator]::FromHtml('#FFB13C'),
+    [Drawing.ColorTranslator]::FromHtml('#FF6C73'),
+    [Drawing.ColorTranslator]::FromHtml('#F13F99'),
+    [Drawing.ColorTranslator]::FromHtml('#BC50E8'),
+    [Drawing.ColorTranslator]::FromHtml('#3FBAF5')
+  )
+  $ink.InterpolationColors = $brand
   $scale = if ($maskable) { 0.84 } else { 1.0 }
   $font = [Drawing.Font]::new('Microsoft YaHei',(142*$scale),[Drawing.FontStyle]::Bold,[Drawing.GraphicsUnit]::Pixel)
   $fmt = [Drawing.StringFormat]::new()
   $fmt.Alignment = [Drawing.StringAlignment]::Center
   $fmt.LineAlignment = [Drawing.StringAlignment]::Center
   $row = 151 * $scale
-  $g.DrawString('视感',$font,[Drawing.Brushes]::White,[Drawing.RectangleF]::new(0,256-$row,512,$row),$fmt)
-  $g.DrawString('客服',$font,[Drawing.Brushes]::White,[Drawing.RectangleF]::new(0,256,512,$row),$fmt)
+  $g.DrawString('视感',$font,$ink,[Drawing.RectangleF]::new(0,256-$row,512,$row),$fmt)
+  $g.DrawString('客服',$font,$ink,[Drawing.RectangleF]::new(0,256,512,$row),$fmt)
   $bmp.Save((Join-Path $dest "$name.png"),[Drawing.Imaging.ImageFormat]::Png)
-  $fmt.Dispose(); $font.Dispose(); $glow.Dispose(); $highlight.Dispose(); $bg.Dispose(); $shape.Dispose(); $g.Dispose(); $bmp.Dispose()
+  $fmt.Dispose(); $font.Dispose(); $ink.Dispose(); $shape.Dispose(); $g.Dispose(); $bmp.Dispose()
 }

@@ -1,7 +1,7 @@
 "use client";
 
 import { usePageState } from '@/hooks/use-page-state';
-import { useState, useEffect, useMemo, useCallback, useRef } from "react";
+import { useState, useEffect, useMemo, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -93,10 +93,49 @@ interface ReplaceOrder {
   createdAt: string;
 }
 
+// 数据库字段映射到前端字段
+const mapDbToFrontend = (record: Record<string, unknown>): ReplaceOrder => ({
+  id: String(record.id || ""),
+  date: String(record.date || ""),
+  platform: String(record.platform || ""),
+  orderNo: String(record.order_no || ""),
+  customerName: String(record.customer_name || ""),
+  phone: String(record.phone || ""),
+  address: String(record.address || ""),
+  price: String(record.price || ""),
+  refundAmount: "",
+  model: String(record.model || ""),
+  defective: String(record.defective || ""),
+  afterSalesType: String(record.after_sales_type || ""),
+  afterSalesReason: String(record.replace_reason || ""),
+  deliveryNo: String(record.new_logistics_no || ""),
+  deliveryDate: String(record.delivery_date || ""),
+  specialNote: String(record.special_note || ""),
+  snCode: String(record.sn_code || ""),
+  returnLogisticsNo: String(record.old_logistics_no || ""),
+  createdAt: String(record.created_at || ""),
+});
+
+function getOrderParams(filters: Record<string, string>) {
+  const params = new URLSearchParams();
+  if (filters.search) params.set("search", filters.search);
+  if (filters.platform) params.set("platform", filters.platform);
+  if (filters.afterSalesType) params.set("afterSalesType", filters.afterSalesType);
+  if (filters.startDate) params.set("startDeliveryDate", filters.startDate);
+  if (filters.endDate) params.set("endDeliveryDate", filters.endDate);
+  return params;
+}
+
 export default function ReplacePage() {
   const { config } = useConfig();
   const [orders, setOrders] = useState<ReplaceOrder[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
+  const [total, setTotal] = useState(0);
+  const [countsByType, setCountsByType] = useState<Record<string, number>>({});
+  const [refreshVersion, setRefreshVersion] = useState(0);
+  const [exporting, setExporting] = useState(false);
+  const refreshOrders = () => setRefreshVersion((version) => version + 1);
   const [searchInput, setSearchInput] = usePageState("replace/page.tsx:searchInput", "");
   const [filters, setFilters] = usePageState<Record<string, string>>("replace/page.tsx:filters", {});
   const [currentPage, setCurrentPage] = usePageState("replace/page.tsx:currentPage", 1);
@@ -184,6 +223,7 @@ export default function ReplacePage() {
       if (data.success) {
         // 导入成功后清除时间筛选，显示全部数据
         setFilters({});
+        setCurrentPage(1);
         setTimeRange("");
         // 显示调试信息
         if (data.debug) {
@@ -193,7 +233,7 @@ export default function ReplacePage() {
         } else {
           alert(data.message || `成功导入 ${data.imported} 条订单`);
         }
-        fetchOrders();
+        refreshOrders();
       } else {
         alert(data.error || "导入失败");
       }
@@ -231,7 +271,7 @@ export default function ReplacePage() {
       const data = await res.json();
       if (data.success) {
         setSupplementResult(data.data);
-        fetchOrders();
+        refreshOrders();
       } else {
         alert(data.error || "批量补充失败");
       }
@@ -254,6 +294,7 @@ export default function ReplacePage() {
       setShowDatePickers(false);
       const { startDate, endDate } = getDateRange(range);
       setFilters((prev) => ({ ...prev, startDate, endDate }));
+      setCurrentPage(1);
     }
   };
 
@@ -293,49 +334,39 @@ export default function ReplacePage() {
     setAddDialogOpen(true);
   };
 
-  // 数据库字段映射到前端字段
-  const mapDbToFrontend = (record: Record<string, unknown>): ReplaceOrder => ({
-    id: String(record.id || ""),
-    date: String(record.date || ""),
-    platform: String(record.platform || ""),
-    orderNo: String(record.order_no || ""),
-    customerName: String(record.customer_name || ""),
-    phone: String(record.phone || ""),
-    address: String(record.address || ""),
-    price: String(record.price || ""),
-    refundAmount: "",
-    model: String(record.model || ""),
-    defective: String(record.defective || ""),
-    afterSalesType: String(record.after_sales_type || ""),
-    afterSalesReason: String(record.replace_reason || ""),
-    deliveryNo: String(record.new_logistics_no || ""),
-    deliveryDate: String(record.delivery_date || ""),
-    specialNote: String(record.special_note || ""),
-    snCode: String(record.sn_code || ""),
-    returnLogisticsNo: String(record.old_logistics_no || ""),
-    createdAt: String(record.created_at || ""),
-  });
-
-
-  const fetchOrders = useCallback(async () => {
-    setLoading(true);
-    const params = new URLSearchParams();
-    if (filters.search) params.set("search", filters.search);
-    if (filters.platform) params.set("platform", filters.platform);
-    if (filters.afterSalesType) params.set("afterSalesType", filters.afterSalesType);
-    if (filters.startDate) params.set("startDeliveryDate", filters.startDate);
-    if (filters.endDate) params.set("endDeliveryDate", filters.endDate);
-
-    const res = await fetch(`/api/replace?${params.toString()}`);
-    const data = await res.json();
-    // 将数据库字段名映射到前端字段名
-    setOrders(Array.isArray(data.data) ? data.data.map(mapDbToFrontend) : []);
-    setLoading(false);
-  }, [filters]);
+  const query = getOrderParams(filters).toString();
 
   useEffect(() => {
-    fetchOrders();
-  }, [fetchOrders]);
+    const controller = new AbortController();
+    async function loadOrders() {
+      setLoading(true);
+      setLoadError('');
+      setOrders([]);
+      try {
+        const params = new URLSearchParams(query);
+        params.set('page', String(currentPage));
+        params.set('pageSize', String(pageSize));
+        const response = await fetch('/api/replace?' + params, { signal: controller.signal });
+        const result = await response.json();
+        if (controller.signal.aborted) return;
+        if (!response.ok || !result.success) throw new Error('补发订单加载失败');
+        setOrders(result.data.map(mapDbToFrontend));
+        setTotal(result.total);
+        setCountsByType(result.countsByType);
+        if (result.page !== currentPage) setCurrentPage(result.page);
+      } catch {
+        if (!controller.signal.aborted) setLoadError('加载失败，请重试');
+      } finally {
+        if (!controller.signal.aborted) setLoading(false);
+      }
+    }
+    void loadOrders();
+    return () => controller.abort();
+  }, [query, currentPage, pageSize, refreshVersion, setCurrentPage]);
+
+  useEffect(() => {
+    setSelectedRows(new Set());
+  }, [query]);
 
   const handleSearch = () => {
     setFilters((prev) => ({ ...prev, search: searchInput }));
@@ -373,7 +404,7 @@ export default function ReplacePage() {
   const handleDelete = async (id: string) => {
     if (!confirm("确定要删除这条订单吗？")) return;
     await fetch(`/api/replace/${id}`, { method: "DELETE" });
-    fetchOrders();
+    refreshOrders();
   };
 
   const handleBatchDelete = async () => {
@@ -393,7 +424,7 @@ export default function ReplacePage() {
       if (data.success) {
         setSelectedRows(new Set());
         setOrders([]);
-        await fetchOrders();
+        refreshOrders();
       } else {
         alert(data.error || "删除失败");
       }
@@ -426,7 +457,7 @@ export default function ReplacePage() {
         setBatchSetDialogOpen(false);
         setBatchSetDeliveryDate("");
         alert(data.message || `成功更新 ${ids.length} 条订单的出库日期`);
-        fetchOrders();
+        refreshOrders();
       } else {
         alert(data.error || "批量设置失败");
       }
@@ -437,12 +468,16 @@ export default function ReplacePage() {
     }
   };
 
+  const allOnPageSelected = orders.length > 0 && orders.every((order) => selectedRows.has(order.id));
   const handleSelectAll = () => {
-    if (selectedRows.size === paginatedOrders.length) {
-      setSelectedRows(new Set());
-    } else {
-      setSelectedRows(new Set(paginatedOrders.map((o) => o.id)));
-    }
+    setSelectedRows((previous) => {
+      const next = new Set(previous);
+      for (const order of orders) {
+        if (allOnPageSelected) next.delete(order.id);
+        else next.add(order.id);
+      }
+      return next;
+    });
   };
 
   const handleSelectRow = (id: string) => {
@@ -460,33 +495,44 @@ export default function ReplacePage() {
     return value;
   };
 
-  const handleExport = () => {
-    const headers = ["平台", "订单编号", "姓名", "电话", "地址", "型号", "副品", "售后类型", "售后原因", "寄出快递单号", "出库日期", "特殊备注", "SN码", "退回单号"];
-    const rows = orders.map(order => [
-      order.platform || "",
-      order.orderNo || "",
-      order.customerName || "",
-      order.phone || "",
-      order.address || "",
-      order.model || "",
-      order.defective || "",
-      order.afterSalesType || "",
-      order.afterSalesReason || "",
-      order.deliveryNo || "",
-      order.deliveryDate || "",
-      order.specialNote || "",
-      order.snCode || "",
-      order.returnLogisticsNo || "",
-    ].map(cell => escapeCSV(cell)));
+  const handleExport = async () => {
+    setExporting(true);
+    try {
+      const response = await fetch('/api/replace?' + query);
+      const result = await response.json();
+      if (!response.ok || !result.success) throw new Error('导出失败');
+      const headers = ["平台", "订单编号", "姓名", "电话", "地址", "型号", "副品", "售后类型", "售后原因", "寄出快递单号", "出库日期", "特殊备注", "SN码", "退回单号"];
+      const matchingOrders: ReplaceOrder[] = result.data.map(mapDbToFrontend);
+      const rows = matchingOrders.map((order) => [
+        order.platform || "",
+        order.orderNo || "",
+        order.customerName || "",
+        order.phone || "",
+        order.address || "",
+        order.model || "",
+        order.defective || "",
+        order.afterSalesType || "",
+        order.afterSalesReason || "",
+        order.deliveryNo || "",
+        order.deliveryDate || "",
+        order.specialNote || "",
+        order.snCode || "",
+        order.returnLogisticsNo || "",
+      ].map(cell => escapeCSV(cell)));
 
-    const csvContent = [headers.join(","), ...rows.map(row => row.join(","))].join("\n");
-    const blob = new Blob(["\ufeff" + csvContent], { type: "text/csv;charset=utf-8;" });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = `补发订单_${new Date().toISOString().split("T")[0]}.csv`;
-    link.click();
-    URL.revokeObjectURL(url);
+      const csvContent = [headers.join(","), ...rows.map(row => row.join(","))].join("\n");
+      const blob = new Blob(["\ufeff" + csvContent], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `补发订单_${new Date().toISOString().split("T")[0]}.csv`;
+      link.click();
+      URL.revokeObjectURL(url);
+    } catch {
+      alert('导出失败，请重试');
+    } finally {
+      setExporting(false);
+    }
   };
 
   // 导出选中
@@ -526,18 +572,7 @@ export default function ReplacePage() {
     }
   };
 
-  // 统计数据
-  const stats = {
-    total: orders.length,
-    exchange: orders.filter(o => o.afterSalesType === "补发").length,
-    replace: orders.filter(o => o.afterSalesType === "换货").length,
-    repair: orders.filter(o => o.afterSalesType === "维修").length,
-    gift: orders.filter(o => o.afterSalesType === "赠送").length,
-  };
-
-  // 计算分页
-  const paginatedOrders = orders.slice((currentPage - 1) * pageSize, currentPage * pageSize);
-  const totalPages = Math.ceil(orders.length / pageSize);
+  const totalPages = Math.max(1, Math.ceil(total / pageSize));
 
   // 切换页码时滚动到顶部
   useEffect(() => {
@@ -622,8 +657,9 @@ export default function ReplacePage() {
               variant="outline"
               className="bg-white/20 border-white/30 text-white hover:bg-white/30"
               onClick={handleExport}
+              disabled={exporting}
             >
-              <Download className="w-4 h-4 mr-1" /> 导出汇总
+              <Download className="w-4 h-4 mr-1" /> {exporting ? "导出中..." : "导出汇总"}
             </Button>
             {selectedRows.size > 0 && (
               <Button
@@ -643,23 +679,23 @@ export default function ReplacePage() {
         <div className="flex gap-6">
           <div className="flex items-center gap-2">
             <span className="text-gray-600">总订单:</span>
-            <span className="text-[#1E3A5F] font-semibold">{stats.total}</span>
+            <span className="text-[#1E3A5F] font-semibold">{total}</span>
           </div>
           <div className="flex items-center gap-2">
             <span className="text-gray-600">补发:</span>
-            <span className="text-blue-500 font-semibold">{stats.exchange}</span>
+            <span className="text-blue-500 font-semibold">{countsByType["补发"] ?? 0}</span>
           </div>
           <div className="flex items-center gap-2">
             <span className="text-gray-600">换货:</span>
-            <span className="text-green-500 font-semibold">{stats.replace}</span>
+            <span className="text-green-500 font-semibold">{countsByType["换货"] ?? 0}</span>
           </div>
           <div className="flex items-center gap-2">
             <span className="text-gray-600">维修:</span>
-            <span className="text-orange-500 font-semibold">{stats.repair}</span>
+            <span className="text-orange-500 font-semibold">{countsByType["维修"] ?? 0}</span>
           </div>
           <div className="flex items-center gap-2">
             <span className="text-gray-600">赠送:</span>
-            <span className="text-purple-500 font-semibold">{stats.gift}</span>
+            <span className="text-purple-500 font-semibold">{countsByType["赠送"] ?? 0}</span>
           </div>
         </div>
       </div>
@@ -723,14 +759,14 @@ export default function ReplacePage() {
                 <input
                   type="date"
                   value={filters.startDate || ""}
-                  onChange={(e) => setFilters((p) => ({ ...p, startDate: e.target.value }))}
+                  onChange={(e) => { setFilters((p) => ({ ...p, startDate: e.target.value })); setCurrentPage(1); }}
                   className="border border-gray-300 rounded px-2 py-1 text-sm"
                 />
                 <span className="text-gray-400">至</span>
                 <input
                   type="date"
                   value={filters.endDate || ""}
-                  onChange={(e) => setFilters((p) => ({ ...p, endDate: e.target.value }))}
+                  onChange={(e) => { setFilters((p) => ({ ...p, endDate: e.target.value })); setCurrentPage(1); }}
                   className="border border-gray-300 rounded px-2 py-1 text-sm"
                 />
               </>
@@ -786,7 +822,7 @@ export default function ReplacePage() {
             <TableHeader>
               <TableRow className="bg-gray-50">
                 <TableHead className="w-10">
-                  <input type="checkbox" checked={orders.length > 0 && selectedRows.size === orders.length} onChange={handleSelectAll} className="rounded" />
+                  <input type="checkbox" checked={allOnPageSelected} disabled={orders.length === 0} aria-label="选择当前页全部订单" onChange={handleSelectAll} className="rounded" />
                 </TableHead>
                 <TableHead>平台</TableHead>
                 <TableHead className="w-[320px]">订单编号</TableHead>
@@ -806,14 +842,16 @@ export default function ReplacePage() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {paginatedOrders.length === 0 ? (
+              {orders.length === 0 ? (
                 <TableRow>
                   <TableCell colSpan={16} className="text-center py-8 text-gray-500">
-                    {loading ? "加载中..." : "暂无数据"}
+                    {loading ? "加载中..." : loadError ? (
+                      <Button variant="ghost" onClick={refreshOrders}>{loadError}</Button>
+                    ) : "暂无数据"}
                   </TableCell>
                 </TableRow>
               ) : (
-                paginatedOrders.map((order, index) => (
+                orders.map((order, index) => (
                   <TableRow key={order.id} className={index % 2 === 1 ? "bg-gray-50/50" : ""}>
                     <TableCell>
                       <input type="checkbox" checked={selectedRows.has(order.id)} onChange={() => handleSelectRow(order.id)} className="rounded" />
@@ -909,7 +947,7 @@ export default function ReplacePage() {
         {/* Pagination */}
         <div className="flex items-center justify-between mt-4 flex-wrap gap-3">
           <div className="flex items-center gap-3">
-            <span className="text-sm text-gray-600">共 {orders.length} 条记录 (总 {orders.length} 条)</span>
+            <span className="text-sm text-gray-600">共 {total} 条记录</span>
             <select
               value={pageSize}
               onChange={(e) => { setPageSize(Number(e.target.value)); setCurrentPage(1); }}
@@ -923,11 +961,11 @@ export default function ReplacePage() {
             </select>
           </div>
           <div className="flex gap-2">
-            <Button variant="outline" size="sm" onClick={() => setCurrentPage((p) => Math.max(1, p - 1))} disabled={currentPage === 1}>
+            <Button variant="outline" size="sm" onClick={() => setCurrentPage((p) => Math.max(1, p - 1))} disabled={loading || currentPage <= 1}>
               <ChevronLeft className="w-4 h-4" /> 上一页
             </Button>
             <span className="px-3 py-2 text-sm">第 {currentPage}/{totalPages} 页</span>
-            <Button variant="outline" size="sm" onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))} disabled={currentPage === totalPages}>
+            <Button variant="outline" size="sm" onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))} disabled={loading || currentPage >= totalPages}>
               下一页 <ChevronRight className="w-4 h-4" />
             </Button>
           </div>
@@ -941,8 +979,8 @@ export default function ReplacePage() {
           setAddDialogOpen(open);
           if (!open) setImportData(null);
         }}
-        onSuccess={async () => { 
-          await fetchOrders(); 
+        onSuccess={() => {
+          refreshOrders();
           setAddDialogOpen(false); 
           setImportData(null); 
         }}
@@ -955,8 +993,8 @@ export default function ReplacePage() {
           if (!open) setEditOrder(null);
         }}
         order={editOrder}
-        onSuccess={async () => { 
-          await fetchOrders(); 
+        onSuccess={() => {
+          refreshOrders();
           setEditDialogOpen(false); 
           setEditOrder(null); 
         }}

@@ -2,126 +2,96 @@ import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseClient } from "@/storage/database/supabase-client";
 import { v4 as uuidv4 } from "uuid";
 
-interface ReplaceOrder {
-  id: string;
-  date: string | null;
-  order_no: string | null;
-  customer_name: string | null;
-  phone: string | null;
-  address: string | null;
-  original_model: string | null;
-  replace_model: string | null;
-  replace_quantity: string | null;
-  replace_reason: string | null;
-  special_note: string | null;
-  platform: string | null;
-  sn_code: string | null;
-  customer_service_note: string | null;
-  delivery_date: string | null;
-  new_logistics_no: string | null;
-  after_sales_type: string | null;
-  created_at: string;
-  updated_at: string;
-}
+const orderTypes = ['补发', '换货', '维修', '赠送'];
 
 export async function GET(request: NextRequest) {
-  const supabase = getSupabaseClient();
-  const searchParams = request.nextUrl.searchParams;
-
-  const search = searchParams.get("search") || "";
-  const platform = searchParams.get("platform") || "";
-  const afterSalesType = searchParams.get("afterSalesType") || "";
-  const startDate = searchParams.get("startDate") || "";
-  const endDate = searchParams.get("endDate") || "";
-  const startDeliveryDate = searchParams.get("startDeliveryDate") || "";
-  const endDeliveryDate = searchParams.get("endDeliveryDate") || "";
-
-  if (!supabase) {
-    return NextResponse.json({ success: false, error: "Database not initialized" }, { status: 500 });
+  const db = getSupabaseClient();
+  if (!db) {
+    return NextResponse.json({ success: false, error: 'Database not initialized' }, { status: 500 });
   }
 
-  // 使用分页查询获取所有数据，避免 Supabase 1000 条上限
-  const allOrders: ReplaceOrder[] = [];
-  let from = 0;
-  const pageSize = 1000;
+  const params = request.nextUrl.searchParams;
+  const search = params.get('search');
+  const platform = params.get('platform');
+  const afterSalesType = params.get('afterSalesType');
+  const startDeliveryDate = params.get('startDeliveryDate');
+  const endDeliveryDate = params.get('endDeliveryDate');
+  const start = startDeliveryDate || params.get('startDate');
+  const end = endDeliveryDate || params.get('endDate');
+  const startField = startDeliveryDate ? 'delivery_date' : 'date';
+  const endField = endDeliveryDate ? 'delivery_date' : 'date';
+  const paginated = params.has('page') || params.has('pageSize');
+  const requestedPage = Math.max(1, Number.parseInt(params.get('page') ?? '', 10) || 1);
+  const pageSize = Math.min(100, Math.max(1, Number.parseInt(params.get('pageSize') ?? '', 10) || 20));
+  const hasDeliveryRange = Boolean(startDeliveryDate || endDeliveryDate);
 
-  while (true) {
-    const { data, error } = await supabase
-      .from("replace_orders")
-      .select("*")
-      .order("created_at", { ascending: false })
-      .range(from, from + pageSize - 1);
+  function filtered(head = false) {
+    let query = db!.from('replace_orders').select('*', head ? { count: 'exact', head: true } : undefined);
+    if (search) {
+      // Quote the literal twice, once for the regex and once for PostgREST's OR expression.
+      const pattern = search.replace(/[.*+?^$\{\}()|[\]\\]/g, '\\$&');
+      const value = '"' + pattern.replace(/["\\]/g, '\\$&') + '"';
+      query = query.or(['order_no.imatch.', 'customer_name.imatch.', 'phone.match.'].map((field) => field + value).join(','));
+    }
+    if (platform) query = query.eq('platform', platform);
+    if (afterSalesType) query = query.eq('after_sales_type', afterSalesType);
+    if (start) query = query.gte(startField, start);
+    if (end) query = query.neq(endField, '').lte(endField, end);
+    return query;
+  }
 
-    if (error) {
-      console.error("Query error:", error);
-      return NextResponse.json({ success: false, error: "查询失败" }, { status: 500 });
+  function byDelivery(query: ReturnType<typeof filtered>, undelivered: boolean) {
+    if (undelivered) return query.or('delivery_date.is.null,delivery_date.eq.""');
+    return query.neq('delivery_date', '');
+  }
+
+  async function readRows(undelivered: boolean, offset: number, limit: number) {
+    let query = byDelivery(filtered(), undelivered);
+    if (!undelivered) query = query.order('delivery_date', { ascending: false });
+    const { data, error } = await query.order('created_at', { ascending: false }).order('id', { ascending: false })
+      .range(offset, offset + limit - 1);
+    if (error) throw error;
+    return data || [];
+  }
+
+  async function countRows(query: ReturnType<typeof filtered>) {
+    const { count, error } = await query;
+    if (error) throw error;
+    return count ?? 0;
+  }
+
+  try {
+    if (!paginated) {
+      // The CSV export requests all matching rows only when clicked.
+      const rows = [];
+      for (const undelivered of hasDeliveryRange ? [false] : [true, false]) {
+        const total = await countRows(byDelivery(filtered(true), undelivered));
+        for (let offset = 0; offset < total; offset += 1000) {
+          rows.push(...await readRows(undelivered, offset, 1000));
+        }
+      }
+      return NextResponse.json({ success: true, data: rows, total: rows.length });
     }
 
-    if (!data || data.length === 0) {
-      break;
-    }
-
-    allOrders.push(...data as ReplaceOrder[]);
-
-    if (data.length < pageSize) {
-      break;
-    }
-
-    from += pageSize;
+    const [total, undeliveredCount, ...typeCounts] = await Promise.all([
+      countRows(filtered(true)),
+      hasDeliveryRange ? 0 : countRows(byDelivery(filtered(true), true)),
+      ...orderTypes.map((type) => afterSalesType ? 0 : countRows(filtered(true).eq('after_sales_type', type))),
+    ]);
+    const page = Math.min(requestedPage, Math.max(1, Math.ceil(total / pageSize)));
+    const offset = (page - 1) * pageSize;
+    const undeliveredLimit = Math.max(0, Math.min(pageSize, undeliveredCount - offset));
+    const deliveredLimit = Math.min(pageSize - undeliveredLimit, total - offset - undeliveredLimit);
+    const [undelivered, delivered] = await Promise.all([
+      undeliveredLimit > 0 ? readRows(true, offset, undeliveredLimit) : [],
+      deliveredLimit > 0 ? readRows(false, Math.max(0, offset - undeliveredCount), deliveredLimit) : [],
+    ]);
+    const countsByType = Object.fromEntries(orderTypes.map((type, index) => [type, afterSalesType === type ? total : typeCounts[index]]));
+    return NextResponse.json({ success: true, data: [...undelivered, ...delivered], total, page, countsByType });
+  } catch (error) {
+    console.error('Replace orders query failed:', error);
+    return NextResponse.json({ success: false, error: '查询失败' }, { status: 500 });
   }
-
-  let orderList: ReplaceOrder[] = allOrders;
-
-  // Apply filters
-  if (search) {
-    const lowerSearch = search.toLowerCase();
-    orderList = orderList.filter(
-      (o) =>
-        o.order_no?.toLowerCase().includes(lowerSearch) ||
-        o.customer_name?.toLowerCase().includes(lowerSearch) ||
-        o.phone?.includes(search)
-    );
-  }
-
-  if (platform) {
-    orderList = orderList.filter((o) => o.platform === platform);
-  }
-
-  if (afterSalesType) {
-    orderList = orderList.filter((o) => o.after_sales_type === afterSalesType);
-  }
-
-  // 按出库日期筛选（优先使用）
-  if (startDeliveryDate) {
-    orderList = orderList.filter((o) => o.delivery_date && o.delivery_date >= startDeliveryDate);
-  }
-
-  if (endDeliveryDate) {
-    orderList = orderList.filter((o) => o.delivery_date && o.delivery_date <= endDeliveryDate);
-  }
-
-  // 按日期筛选（备用）
-  if (!startDeliveryDate && startDate) {
-    orderList = orderList.filter((o) => o.date && o.date >= startDate);
-  }
-
-  if (!endDeliveryDate && endDate) {
-    orderList = orderList.filter((o) => o.date && o.date <= endDate);
-  }
-
-  // 按出库日期排序：没有出库日期的在最上面，其他的按出库日期降序（最近的在前）
-  orderList.sort((a, b) => {
-    if (!a.delivery_date && !b.delivery_date) return 0;
-    if (!a.delivery_date) return -1;
-    if (!b.delivery_date) return 1;
-    return b.delivery_date.localeCompare(a.delivery_date);
-  });
-
-  return NextResponse.json({
-    success: true,
-    data: orderList,
-    total: orderList.length
-  });
 }
 
 export async function POST(request: NextRequest) {
