@@ -13,9 +13,9 @@ export default function manifest(): MetadataRoute.Manifest {
     background_color: '#f3f4f6',
     theme_color: '#2563eb',
     icons: [
-      { src: '/app-icons/kefu-192.png?v=brand', sizes: '192x192', type: 'image/png', purpose: 'any' },
-      { src: '/app-icons/kefu-512.png?v=brand', sizes: '512x512', type: 'image/png', purpose: 'any' },
-      { src: '/app-icons/kefu-maskable-512.png?v=brand', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+      { src: '/app-icons/kefu-192.png?v=brand-gradient', sizes: '192x192', type: 'image/png', purpose: 'any' },
+      { src: '/app-icons/kefu-512.png?v=brand-gradient', sizes: '512x512', type: 'image/png', purpose: 'any' },
+      { src: '/app-icons/kefu-maskable-512.png?v=brand-gradient', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
     ],
   };
 }

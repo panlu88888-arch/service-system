@@ -1,4 +1,5 @@
 ﻿# Run on Windows with Microsoft YaHei installed. Commit the generated PNGs.
+$ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Drawing
 $dest = Join-Path $PSScriptRoot '../public/app-icons'
 foreach ($name in @('kefu-180', 'kefu-192', 'kefu-512', 'kefu-maskable-512')) {
@@ -19,28 +20,30 @@ foreach ($name in @('kefu-180', 'kefu-192', 'kefu-512', 'kefu-maskable-512')) {
     $shape.CloseFigure()
   }
   $g.FillPath([Drawing.Brushes]::White, $shape)
+  $fontSize = if ($maskable) { 76 } else { 100 }
+  $textWidth = 4 * $fontSize
+  $textLeft = (512 - $textWidth) / 2
   $ink = [Drawing.Drawing2D.LinearGradientBrush]::new(
-    [Drawing.PointF]::new(104, 375), [Drawing.PointF]::new(410, 137),
+    [Drawing.PointF]::new($textLeft, 0), [Drawing.PointF]::new(($textLeft + $textWidth), 0),
     [Drawing.Color]::Orange, [Drawing.Color]::DeepSkyBlue
   )
-  $brand = [Drawing.Drawing2D.ColorBlend]::new(5)
-  $brand.Positions = [single[]]@(0.0, 0.25, 0.43, 0.60, 1.0)
+  $ink.WrapMode = [Drawing.Drawing2D.WrapMode]::TileFlipX
+  $brand = [Drawing.Drawing2D.ColorBlend]::new(6)
+  $brand.Positions = [single[]]@(0.0, 0.17, 0.38, 0.60, 0.84, 1.0)
   $brand.Colors = [Drawing.Color[]]@(
     [Drawing.ColorTranslator]::FromHtml('#FFB13C'),
-    [Drawing.ColorTranslator]::FromHtml('#FF6C73'),
-    [Drawing.ColorTranslator]::FromHtml('#F13F99'),
-    [Drawing.ColorTranslator]::FromHtml('#BC50E8'),
+    [Drawing.ColorTranslator]::FromHtml('#FF9A42'),
+    [Drawing.ColorTranslator]::FromHtml('#FB4F86'),
+    [Drawing.ColorTranslator]::FromHtml('#C653E7'),
+    [Drawing.ColorTranslator]::FromHtml('#4DABF6'),
     [Drawing.ColorTranslator]::FromHtml('#3FBAF5')
   )
   $ink.InterpolationColors = $brand
-  $scale = if ($maskable) { 0.84 } else { 1.0 }
-  $font = [Drawing.Font]::new('Microsoft YaHei',(142*$scale),[Drawing.FontStyle]::Bold,[Drawing.GraphicsUnit]::Pixel)
-  $fmt = [Drawing.StringFormat]::new()
-  $fmt.Alignment = [Drawing.StringAlignment]::Center
-  $fmt.LineAlignment = [Drawing.StringAlignment]::Center
-  $row = 151 * $scale
-  $g.DrawString('视感',$font,$ink,[Drawing.RectangleF]::new(0,256-$row,512,$row),$fmt)
-  $g.DrawString('客服',$font,$ink,[Drawing.RectangleF]::new(0,256,512,$row),$fmt)
+  $font = [Drawing.Font]::new('Microsoft YaHei',$fontSize,[Drawing.FontStyle]::Bold,[Drawing.GraphicsUnit]::Pixel)
+  $format = [Drawing.StringFormat]::new()
+  $format.Alignment = [Drawing.StringAlignment]::Center
+  $format.LineAlignment = [Drawing.StringAlignment]::Center
+  $g.DrawString('视感客服',$font,$ink,[Drawing.RectangleF]::new(0,(256-($fontSize+12)/2),512,($fontSize+12)),$format)
   $bmp.Save((Join-Path $dest "$name.png"),[Drawing.Imaging.ImageFormat]::Png)
-  $fmt.Dispose(); $font.Dispose(); $ink.Dispose(); $shape.Dispose(); $g.Dispose(); $bmp.Dispose()
+  $format.Dispose(); $font.Dispose(); $ink.Dispose(); $shape.Dispose(); $g.Dispose(); $bmp.Dispose()
 }
