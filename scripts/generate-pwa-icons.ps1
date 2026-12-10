@@ -10,16 +10,18 @@ foreach ($name in @('kefu-180', 'kefu-192', 'kefu-512', 'kefu-maskable-512')) {
   $g.SmoothingMode = [Drawing.Drawing2D.SmoothingMode]::AntiAlias
   $g.TextRenderingHint = [Drawing.Text.TextRenderingHint]::AntiAliasGridFit
   $g.ScaleTransform($size / 512.0, $size / 512.0)
-  $shape = [Drawing.Drawing2D.GraphicsPath]::new()
-  if ($maskable) { $shape.AddRectangle([Drawing.RectangleF]::new(0,0,512,512)) }
-  else {
+  if ($maskable) {
+    $g.Clear([Drawing.Color]::White)
+  } else {
+    $shape = [Drawing.Drawing2D.GraphicsPath]::new()
     $shape.AddArc(0,0,230,230,180,90)
     $shape.AddArc(282,0,230,230,270,90)
     $shape.AddArc(282,282,230,230,0,90)
     $shape.AddArc(0,282,230,230,90,90)
     $shape.CloseFigure()
+    $g.FillPath([Drawing.Brushes]::White, $shape)
+    $shape.Dispose()
   }
-  $g.FillPath([Drawing.Brushes]::White, $shape)
   if ($maskable) {
     $g.TranslateTransform(256,256)
     $g.ScaleTransform(0.82,0.82)
@@ -60,5 +62,5 @@ foreach ($name in @('kefu-180', 'kefu-192', 'kefu-512', 'kefu-maskable-512')) {
   $format.LineAlignment = [Drawing.StringAlignment]::Center
   $g.DrawString('客服',$font,$ink,[Drawing.RectangleF]::new(0,(234-($fontSize+12)/2),512,($fontSize+12)),$format)
   $bmp.Save((Join-Path $dest "$name.png"),[Drawing.Imaging.ImageFormat]::Png)
-  $format.Dispose(); $font.Dispose(); $outline.Dispose(); $bubble.Dispose(); $ink.Dispose(); $shape.Dispose(); $g.Dispose(); $bmp.Dispose()
+  $format.Dispose(); $font.Dispose(); $outline.Dispose(); $bubble.Dispose(); $ink.Dispose(); $g.Dispose(); $bmp.Dispose()
 }
