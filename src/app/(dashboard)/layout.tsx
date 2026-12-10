@@ -7,6 +7,7 @@ import Link, { useLinkStatus } from "next/link";
 import { Loader2, LogOut, User, ChevronDown, ChevronRight, X } from "lucide-react";
 import { UserWithRole } from "@/types";
 import { Toaster } from "@/components/ui/sonner";
+import { InstallKefuButton } from '@/components/install-kefu-app';
 
 interface DashboardLayoutProps {
   children: React.ReactNode;
@@ -374,6 +375,10 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
           })}
         </nav>
 
+        <div className="shrink-0 px-1.5 pb-1">
+          <InstallKefuButton compact={!sidebarOpen} className="w-full" />
+        </div>
+
         {/* User Profile */}
         <div className="border-t border-gray-200 p-1.5 flex-shrink-0">
           <div className={`flex items-center ${sidebarOpen ? "" : "justify-center"}`}>
@@ -422,7 +427,3 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
     </div>
   );
 }
-
-
-
-

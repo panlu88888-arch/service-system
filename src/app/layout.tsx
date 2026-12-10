@@ -1,4 +1,5 @@
-import type { Metadata } from 'next';
+import type { Metadata, Viewport } from 'next';
+import { KefuInstallProvider } from '@/components/install-kefu-app';
 import { Inspector } from 'react-dev-inspector';
 import { ConfigProvider } from '@/contexts/config-context';
 import { ErpCodeProvider } from '@/contexts/erp-code-context';
@@ -6,8 +7,8 @@ import './globals.css';
 
 export const metadata: Metadata = {
   title: {
-    default: '售后订单管理系统',
-    template: '%s | 售后订单管理系统',
+    default: '视感客服',
+    template: '%s | 视感客服',
   },
   description: '智能售后订单管理系统，支持智能录入、订单管理、数据筛选和Excel导出',
   openGraph: {
@@ -17,8 +18,13 @@ export const metadata: Metadata = {
     locale: 'zh_CN',
     type: 'website',
   },
+  applicationName: '视感客服',
+  appleWebApp: { capable: true, title: '视感客服', statusBarStyle: 'default' },
+  icons: { apple: [{ url: '/app-icons/kefu-180.png', sizes: '180x180' }] },
   robots: { index: false, follow: false },
 };
+
+export const viewport: Viewport = { themeColor: '#2563eb' };
 
 export default function RootLayout({
   children,
@@ -33,7 +39,7 @@ export default function RootLayout({
         {isDev && <Inspector />}
         <ConfigProvider>
           <ErpCodeProvider>
-            {children}
+            <KefuInstallProvider>{children}</KefuInstallProvider>
           </ErpCodeProvider>
         </ConfigProvider>
       </body>

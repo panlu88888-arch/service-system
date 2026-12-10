@@ -6,7 +6,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Download, Loader2 } from "lucide-react";
+import { Loader2 } from "lucide-react";
+import { InstallKefuButton } from '@/components/install-kefu-app';
 
 export default function LoginPage() {
   const router = useRouter();
@@ -210,15 +211,7 @@ export default function LoginPage() {
             </CardContent>
           </Tabs>
         </Card>
-        <a
-          href="https://github.com/panlu88888-arch/service-system/releases/download/windows-client-v1.0.0/Shigan-Kefu-Setup.exe"
-          target="_blank"
-          rel="noreferrer"
-          className="mx-auto mt-5 flex w-fit items-center gap-2 rounded-md px-3 py-2 text-sm font-medium text-blue-700 hover:bg-blue-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
-        >
-          <Download className="size-4" aria-hidden="true" />
-          下载 Windows 客户端
-        </a>
+        <InstallKefuButton className="mx-auto mt-4 flex" />
       </div>
     </div>
   );
