@@ -20,7 +20,7 @@ export const metadata: Metadata = {
   },
   applicationName: '视感客服',
   appleWebApp: { capable: true, title: '视感客服', statusBarStyle: 'default' },
-  icons: { apple: [{ url: '/app-icons/kefu-180.png?v=brand-gradient', sizes: '180x180' }] },
+  icons: { apple: [{ url: '/app-icons/kefu-180.png?v=service-logo', sizes: '180x180' }] },
   robots: { index: false, follow: false },
 };
 
