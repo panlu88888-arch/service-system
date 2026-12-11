@@ -19,6 +19,9 @@ DO $$ BEGIN
   END IF;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'vision_support_stage_api') THEN
     GRANT DELETE ON public.wangdiantong_orders TO vision_support_stage_api;
+    DROP POLICY IF EXISTS wdt_orders_backend_delete ON public.wangdiantong_orders;
+    CREATE POLICY wdt_orders_backend_delete ON public.wangdiantong_orders
+      FOR DELETE TO vision_support_stage_api USING (true);
     GRANT EXECUTE ON FUNCTION public.delete_wangdiantong_orders(text[]) TO vision_support_stage_api;
   END IF;
 END $$;

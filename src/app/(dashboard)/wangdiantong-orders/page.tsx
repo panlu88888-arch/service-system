@@ -8,6 +8,10 @@ import AddOrderDialog from '@/app/components/AddOrderDialog';
 import type { ShippingOrderGroup } from '@/lib/after-sales-shipping';
 import { useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
+import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
+  AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger,
+} from '@/components/ui/alert-dialog';
 import { Input } from '@/components/ui/input';
 import { StickyTableScroll } from '@/components/ui/sticky-table-scroll';
 import { Download, Upload, History, Search, Loader2, Trash2 } from 'lucide-react';
@@ -41,6 +45,7 @@ export default function WangdiantongOrders() {
   const [exporting, setExporting] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [deleting, setDeleting] = useState(false);
+  const [deleteNotice, setDeleteNotice] = useState<{ message: string; failed: boolean } | null>(null);
   const [showHistory, setShowHistory] = useState(false);
   const [afterSalesSource, setAfterSalesSource] = useState<ShippingOrderGroup | undefined>();
   const [openingAfterSales, setOpeningAfterSales] = useState(false);
@@ -77,17 +82,24 @@ export default function WangdiantongOrders() {
   }
 
   async function deleteSelected() {
-    if (!selected.size || deleting || !window.confirm(`确定删除已选中的 ${selected.size} 条旺店通订单明细吗？删除后发货报表也会重新计算。`)) return;
+    if (!selected.size || deleting || loading || importing) return;
+    const keys = [...selected];
+    setDeleteNotice(null);
     setDeleting(true);
     try {
-      const response = await fetch(`${base}/batch-delete`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ keys: [...selected] }) });
-      const result = await response.json();
-      if (!response.ok || !result.success) throw new Error(result.error || '删除失败');
-      toast.success(`成功删除 ${result.deleted} 条订单明细`);
+      const response = await fetch(`${base}/batch-delete`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ keys }) });
+      const result = await response.json().catch(() => null);
+      if (!response.ok || !result?.success) throw new Error(result?.error || '批量删除失败，请重试');
+      const message = result.deleted === keys.length
+        ? `已删除 ${result.deleted} 条订单明细`
+        : `已选 ${keys.length} 条，实际删除 ${result.deleted} 条订单明细`;
+      setDeleteNotice({ message, failed: false });
       setSelected(new Set());
       setPage(1);
       setRefresh(value => value + 1);
-    } catch (err) { toast.error(err instanceof Error ? err.message : '删除失败'); }
+    } catch (err) {
+      setDeleteNotice({ message: err instanceof Error ? err.message : '批量删除失败，请重试', failed: true });
+    }
     finally { setDeleting(false); }
   }
 
@@ -181,7 +193,34 @@ export default function WangdiantongOrders() {
         <Button type="submit"><Search/>查询</Button><Button type="button" variant="outline" onClick={() => { setSelected(new Set()); setFilters(initial()); setApplied(initial()); setPage(1); }}>重置</Button>
       </form>
       <section className="rounded-lg border bg-white overflow-clip">
-        <div className="p-3 border-b text-sm flex flex-wrap items-center justify-between gap-2"><div className="flex items-center gap-3"><span>商品明细 <strong>{total.toLocaleString()}</strong> 条</span>{selected.size > 0 && <span>已选 {selected.size} 条 <button className="ml-1 text-blue-600" onClick={() => setSelected(new Set())} disabled={deleting}>清空选择</button></span>}{loading && <span className="text-gray-500">加载中…</span>}</div><Button variant="destructive" size="sm" disabled={!selected.size || deleting || loading || importing} onClick={deleteSelected}><Trash2/>批量删除</Button></div>
+        <div className="p-3 border-b text-sm flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-3">
+            <span>商品明细 <strong>{total.toLocaleString()}</strong> 条</span>
+            {selected.size > 0 && <span>已选 {selected.size} 条 <button className="ml-1 text-blue-600" onClick={() => setSelected(new Set())} disabled={deleting}>清空选择</button></span>}
+            {loading && <span className="text-gray-500">加载中…</span>}
+          </div>
+          <AlertDialog>
+            <AlertDialogTrigger asChild>
+              <Button type="button" variant="destructive" size="sm" disabled={!selected.size || deleting || loading || importing} onClick={() => setDeleteNotice(null)}>
+                {deleting ? <Loader2 className="animate-spin" /> : <Trash2 />}
+                {deleting ? '正在删除…' : '批量删除'}
+              </Button>
+            </AlertDialogTrigger>
+            <AlertDialogContent>
+              <AlertDialogHeader>
+                <AlertDialogTitle>批量删除旺店通订单明细</AlertDialogTitle>
+                <AlertDialogDescription>确定删除已选中的 {selected.size} 条明细吗？删除后发货报表也会重新计算。</AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel>取消</AlertDialogCancel>
+                <AlertDialogAction asChild>
+                  <Button type="button" variant="destructive" onClick={() => void deleteSelected()}>确认删除</Button>
+                </AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
+        </div>
+        {deleteNotice && <p role={deleteNotice.failed ? 'alert' : 'status'} className={deleteNotice.failed ? 'border-b border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800' : 'border-b border-green-200 bg-green-50 px-3 py-2 text-sm text-green-800'}>{deleteNotice.message}</p>}
         {error ? <div className="p-6 text-red-600">{error} <Button variant="outline" onClick={() => setRefresh(value => value + 1)}>重试</Button></div> : <StickyTableScroll label="左右滚动旺店通订单表格"><table className="text-sm w-full text-left"><thead className="bg-gray-50 text-gray-600"><tr><th className="p-3"><input type="checkbox" aria-label="全选当前页" checked={allSelected} disabled={loading || deleting || !pageKeys.length} onChange={event => toggleSelected(pageKeys, event.target.checked)}/></th><th className="p-3 whitespace-nowrap font-medium">操作</th>{fields.map(([key,label]) => <th key={key} className="p-3 whitespace-nowrap font-medium">{label}</th>)}</tr></thead><tbody>{rows.map(row => <tr key={row.source_key} className="border-t hover:bg-gray-50"><td className="p-3"><input type="checkbox" aria-label={`选择订单 ${row.order_no}`} checked={selected.has(String(row.source_key))} disabled={loading || deleting} onChange={event => toggleSelected([String(row.source_key)], event.target.checked)}/></td><td className="p-3 whitespace-nowrap"><Button type="button" size="sm" variant="outline" disabled={openingAfterSales || loading || configLoading || erpLoading || !row.order_no} onClick={() => void openAfterSales(row)}>创建售后</Button></td>{fields.map(([key]) => <td key={key} className={`p-3 ${key === 'product_name' || key === 'customer_note' ? 'min-w-48 max-w-72 break-words' : 'whitespace-nowrap'}`}>{row[key] === '' || row[key] == null ? '—' : row[key]}</td>)}</tr>)}</tbody></table>{!rows.length && !loading && <div className="p-12 text-center text-gray-500">暂无订单，请批量导入旺店通文件。</div>}</StickyTableScroll>}
         <footer className="flex justify-end items-center gap-3 border-t p-3 text-sm"><Button variant="outline" size="sm" disabled={page <= 1 || loading} onClick={() => setPage(value => value - 1)}>上一页</Button><span>第 {page} / {pages} 页</span><Button variant="outline" size="sm" disabled={page >= pages || loading} onClick={() => setPage(value => value + 1)}>下一页</Button></footer>
       </section>
