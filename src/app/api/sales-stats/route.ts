@@ -43,37 +43,48 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ success: false, error: "Database not initialized" }, { status: 500 });
   }
 
-  // 使用分页查询获取所有数据，避免 Supabase 1000 条上限
-  const allStats: SalesStat[] = [];
-  let from = 0;
-  const fetchPageSize = 1000;
+  const now = new Date();
+  const year = now.getFullYear();
+  const month = now.getMonth();
+  const currentMonthStart = `${year}-${String(month + 1).padStart(2, "0")}-01`;
+  const lastDay = new Date(year, month + 1, 0).getDate();
+  const currentMonthEnd = `${year}-${String(month + 1).padStart(2, "0")}-${String(lastDay).padStart(2, "0")}`;
 
-  while (true) {
-    const { data, error } = await supabase
-      .from("sales_stats")
-      .select("*")
-      .order("created_at", { ascending: false })
-      .range(from, from + fetchPageSize - 1);
+  async function readStats(start: string, end: string) {
+    const rows: SalesStat[] = [];
+    const fetchPageSize = 1000;
 
-    if (error) {
-      console.error("Query error:", error);
-      return NextResponse.json({ success: false, error: "查询失败" }, { status: 500 });
+    for (let from = 0; ; from += fetchPageSize) {
+      let query = supabase!.from("sales_stats").select("*");
+      if (start) query = query.gte("date", start);
+      if (end) query = query.lte("date", end);
+
+      const { data, error } = await query
+        .order("created_at", { ascending: false })
+        .order("id", { ascending: false })
+        .range(from, from + fetchPageSize - 1);
+      if (error) throw error;
+
+      rows.push(...(data ?? []) as SalesStat[]);
+      if (!data || data.length < fetchPageSize) return rows;
     }
-
-    if (!data || data.length === 0) {
-      break;
-    }
-
-    allStats.push(...data as SalesStat[]);
-
-    if (data.length < fetchPageSize) {
-      break;
-    }
-
-    from += fetchPageSize;
   }
 
-  let statList: SalesStat[] = allStats;
+  // 月度汇总始终覆盖本月，即使列表筛选的是其他日期。
+  const listCoversMonth = (!startDate || startDate <= currentMonthStart) && (!endDate || endDate >= currentMonthEnd);
+  let statList: SalesStat[];
+  let monthlyData: SalesStat[];
+  try {
+    const [rows, monthRows] = await Promise.all([
+      readStats(startDate, endDate),
+      listCoversMonth ? null : readStats(currentMonthStart, currentMonthEnd),
+    ]);
+    statList = rows;
+    monthlyData = (monthRows ?? rows).filter(({ date }) => date && date >= currentMonthStart && date <= currentMonthEnd);
+  } catch (error) {
+    console.error("Query error:", error);
+    return NextResponse.json({ success: false, error: "查询失败" }, { status: 500 });
+  }
 
   // Apply filters
   if (search) {
@@ -106,21 +117,6 @@ export async function GET(request: NextRequest) {
   if (endDate) {
     statList = statList.filter((s) => s.date && s.date <= endDate);
   }
-
-  // Calculate monthly statistics (regardless of filter, always use current month)
-  // Use local date to avoid timezone issues
-  const now = new Date();
-  const year = now.getFullYear();
-  const month = now.getMonth();
-  const currentMonthStart = `${year}-${String(month + 1).padStart(2, "0")}-01`;
-  const lastDay = new Date(year, month + 1, 0).getDate();
-  const currentMonthEnd = `${year}-${String(month + 1).padStart(2, "0")}-${String(lastDay).padStart(2, "0")}`;
-
-  // Filter for current month data (for statistics only)
-  const monthlyData = allStats.filter((s: SalesStat) => {
-    if (!s.date) return false;
-    return s.date >= currentMonthStart && s.date <= currentMonthEnd;
-  });
 
   const monthlyTotalQuantity = monthlyData.reduce((sum: number, s: SalesStat) => {
     return sum + (parseFloat(s.quantity || "0") || 0);

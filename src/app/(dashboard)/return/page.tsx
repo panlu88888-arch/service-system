@@ -135,6 +135,8 @@ export default function ReturnPage() {
   const { config } = useConfig();
   const [orders, setOrders] = useState<ReturnOrder[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
+  const activeRequest = useRef<AbortController | null>(null);
   const [searchInput, setSearchInput] = usePageState("return/page.tsx:searchInput", "");
   const [filters, setFilters] = usePageState<Record<string, string>>("return/page.tsx:filters", () => {
     const today = new Date();
@@ -415,7 +417,11 @@ export default function ReturnPage() {
   });
 
   const fetchOrders = useCallback(async () => {
+    activeRequest.current?.abort();
+    const controller = new AbortController();
+    activeRequest.current = controller;
     setLoading(true);
+    setLoadError("");
     try {
       const params = new URLSearchParams();
       if (filters.search) params.set("search", filters.search);
@@ -424,18 +430,24 @@ export default function ReturnPage() {
       if (filters.startDate) params.set("startDate", filters.startDate);
       if (filters.endDate) params.set("endDate", filters.endDate);
 
-      const res = await fetch(`/api/return?${params.toString()}`);
+      const res = await fetch(`/api/return?${params.toString()}`, { signal: controller.signal, cache: "no-store" });
+      if (res.status === 401) throw new Error("登录已失效，请重新登录");
       const data = await res.json();
-      // 将数据库字段名映射到前端字段名
-      const orders = Array.isArray(data.data) ? data.data.map(mapDbToFrontend) : [];
-      setOrders(orders);
+      if (!res.ok || !data.success || !Array.isArray(data.data)) throw new Error("退货订单加载失败，请重试");
+      if (controller.signal.aborted) return;
+      setOrders(data.data.map(mapDbToFrontend));
+    } catch (error) {
+      if (!controller.signal.aborted) {
+        setLoadError(error instanceof Error && error.message.startsWith("登录") ? error.message : "退货订单加载失败，请重试");
+      }
     } finally {
-      setLoading(false);
+      if (!controller.signal.aborted) setLoading(false);
     }
   }, [filters]);
 
   useEffect(() => {
-    fetchOrders();
+    void fetchOrders();
+    return () => activeRequest.current?.abort();
   }, [fetchOrders]);
 
   // 处理时间范围切换
@@ -935,7 +947,14 @@ export default function ReturnPage() {
                     <tr>
                       <td colSpan={visibleColumns.size + 2} className="px-4 py-12 text-center text-gray-500">
                         <Loader2 className="w-8 h-8 animate-spin mx-auto" />
-                        <span className="ml-2">加载中...</span>
+                        <span className="ml-2" role="status">正在加载退货订单…</span>
+                      </td>
+                    </tr>
+                  ) : loadError ? (
+                    <tr>
+                      <td colSpan={visibleColumns.size + 2} className="px-4 py-12 text-center text-gray-500">
+                        <span role="alert">{loadError}</span>
+                        <Button variant="link" onClick={() => void fetchOrders()}>重试</Button>
                       </td>
                     </tr>
                   ) : paginatedOrders.length === 0 ? (

@@ -1,7 +1,7 @@
 "use client";
 
 import { usePageState } from '@/hooks/use-page-state';
-import { useState, useEffect, useCallback, Fragment, Component, ReactNode } from "react";
+import { useState, useEffect, useCallback, useRef, Fragment, Component, ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import {
   Table,
@@ -97,6 +97,9 @@ interface GroupedStat {
 export default function SalesStatsPage() {
   const router = useRouter();
   const [groups, setGroups] = useState<GroupedStat[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
+  const activeRequest = useRef<AbortController | null>(null);
   const [expandedGroups, setExpandedGroups] = usePageState<Set<string>>("sales-stats/page.tsx:expandedGroups", new Set());
   const [statistics, setStatistics] = useState({
     total: 0,
@@ -166,6 +169,11 @@ export default function SalesStatsPage() {
   const getGroupKey = (date: string, platform: string) => `${date}|${platform}`;
 
   const fetchStats = useCallback(async () => {
+    activeRequest.current?.abort();
+    const controller = new AbortController();
+    activeRequest.current = controller;
+    setLoading(true);
+    setLoadError("");
     try {
       const params = new URLSearchParams();
       params.append("page", String(page));
@@ -175,8 +183,11 @@ export default function SalesStatsPage() {
       if (filters.startDate) params.append("startDate", filters.startDate);
       if (filters.endDate) params.append("endDate", filters.endDate);
 
-      const res = await fetch(`/api/sales-stats?${params.toString()}`);
+      const res = await fetch(`/api/sales-stats?${params.toString()}`, { signal: controller.signal, cache: "no-store" });
+      if (res.status === 401) throw new Error("登录已失效，请重新登录");
       const data = await res.json();
+      if (!res.ok || !data.success || !Array.isArray(data.data)) throw new Error("销售订单加载失败，请重试");
+      if (controller.signal.aborted) return;
 
       // Group by date and platform
       const grouped: Map<string, GroupedStat> = new Map();
@@ -221,12 +232,17 @@ export default function SalesStatsPage() {
       setStatistics(data.statistics || { total: 0, thisMonth: 0, totalQuantity: 0, totalRevenue: 0, filteredTotalQuantity: 0, filteredTotalRevenue: 0 });
       setTotalPages(data.pagination?.totalPages || 1);
     } catch (error) {
-      console.error("Failed to fetch sales stats:", error);
+      if (!controller.signal.aborted) {
+        setLoadError(error instanceof Error && error.message.startsWith("登录") ? error.message : "销售订单加载失败，请重试");
+      }
+    } finally {
+      if (!controller.signal.aborted) setLoading(false);
     }
   }, [page, pageSize, filters]);
 
   useEffect(() => {
-    fetchStats();
+    void fetchStats();
+    return () => activeRequest.current?.abort();
   }, [fetchStats]);
 
   const toggleGroup = (key: string) => {
@@ -598,10 +614,15 @@ export default function SalesStatsPage() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {groups.length === 0 ? (
+              {loading || loadError || groups.length === 0 ? (
                 <TableRow>
                   <TableCell colSpan={10} className="text-center text-gray-500 py-8">
-                    暂无数据
+                    {loading ? <span role="status">正在加载销售订单…</span> : loadError ? (
+                      <>
+                        <span role="alert">{loadError}</span>
+                        <Button variant="link" onClick={() => void fetchStats()}>重试</Button>
+                      </>
+                    ) : "暂无数据"}
                   </TableCell>
                 </TableRow>
               ) : (
