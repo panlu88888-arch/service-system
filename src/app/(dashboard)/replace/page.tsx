@@ -37,6 +37,13 @@ import { AfterSalesOrder } from "@/types";
 // 默认每页条数
 const DEFAULT_PAGE_SIZE = 10;
 const PAGE_SIZE_OPTIONS = [10, 20, 50, 100];
+const DEFAULT_AFTER_SALES_TYPES = ["退款", "换货", "维修", "拒收退回"];
+
+function getReplaceOrderTypes(configuredTypes?: string[], currentType?: string) {
+  const types = new Set([...(configuredTypes ?? DEFAULT_AFTER_SALES_TYPES), "补发"]);
+  if (currentType) types.add(currentType);
+  return Array.from(types);
+}
 
 // 时间工具函数
 const getDateRange = (type: string) => {
@@ -83,7 +90,7 @@ interface ReplaceOrder {
   refundAmount: string;
   model: string;
   defective: string;
-  afterSalesType: string; // 换货、补寄、维修、赠送
+  afterSalesType: string;
   afterSalesReason: string;
   deliveryNo: string; // 寄出快递单号
   deliveryDate: string; // 出库日期
@@ -779,7 +786,9 @@ export default function ReplacePage() {
                 className="border border-gray-300 rounded px-3 py-2 text-sm"
               >
                 <option value="">全部类型</option>
-                {config?.afterSalesTypes?.map((t) => <option key={t} value={t}>{t}</option>)}
+                {getReplaceOrderTypes(config?.afterSalesTypes, filters.afterSalesType).map((type) => (
+                  <option key={type} value={type}>{type}</option>
+                ))}
               </select>
               <Button
                 variant="ghost"
@@ -877,7 +886,7 @@ export default function ReplacePage() {
                     <TableCell>
                       <span className={`px-2 py-1 rounded text-xs ${
                         order.afterSalesType === "换货" ? "bg-blue-100 text-blue-700" :
-                        order.afterSalesType === "补寄" ? "bg-green-100 text-green-700" :
+                        (order.afterSalesType === "补发" || order.afterSalesType === "补寄") ? "bg-green-100 text-green-700" :
                         order.afterSalesType === "维修" ? "bg-orange-100 text-orange-700" :
                         "bg-purple-100 text-purple-700"
                       }`}>
@@ -1547,8 +1556,8 @@ function ReplaceOrderDialog({ open, onOpenChange, order, onSuccess, initialData 
                 required
               >
                 <option value="">请选择</option>
-                {(config?.afterSalesTypes || ["退款", "换货", "维修", "维修"]).map((t) => (
-                  <option key={t} value={t}>{t}</option>
+                {getReplaceOrderTypes(config?.afterSalesTypes, formData.afterSalesType).map((type) => (
+                  <option key={type} value={type}>{type}</option>
                 ))}
               </select>
             </div>
