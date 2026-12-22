@@ -34,12 +34,13 @@ export default function LoginPage() {
       const res = await fetch("/api/auth/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
+        signal: AbortSignal.timeout(15_000),
         body: JSON.stringify({ username: loginUsername, password: loginPassword }),
       });
 
       const data = await res.json();
 
-      if (!data.success) {
+      if (!res.ok || !data.success) {
         setError(data.error || "登录失败");
         return;
       }
@@ -50,8 +51,8 @@ export default function LoginPage() {
       // Redirect to dashboard
       router.push("/");
       router.refresh();
-    } catch {
-      setError("网络错误，请重试");
+    } catch (error) {
+      setError(error instanceof DOMException && error.name === "TimeoutError" ? "连接服务器超时，请重试" : "网络错误，请重试");
     } finally {
       setLoading(false);
     }

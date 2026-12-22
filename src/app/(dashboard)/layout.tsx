@@ -177,6 +177,7 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
   const pathname = usePathname();
   const [user, setUser] = useState<UserWithRole | null>(null);
   const [loading, setLoading] = useState(true);
+  const [authError, setAuthError] = useState("");
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [returnNotices, setReturnNotices] = useState(0);
   const [mounted, setMounted] = useState(false);
@@ -197,10 +198,23 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
   useEffect(() => {
     setMounted(true);
     let current = true;
-    fetch('/api/auth/session', { cache: 'no-store' })
-      .then(response => response.json())
-      .then(result => { if (current) setUser(result.success ? result.data : null); })
-      .catch(() => { if (current) setUser(null); })
+    fetch('/api/auth/session', { cache: 'no-store', signal: AbortSignal.timeout(15_000) })
+      .then(async response => {
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.error || '登录状态检查失败');
+        if (current) {
+          setAuthError("");
+          setUser(result.success ? result.data : null);
+        }
+      })
+      .catch(error => {
+        if (current) {
+          setUser(null);
+          setAuthError(error?.name === 'TimeoutError' || error?.name === 'AbortError'
+            ? '连接客服系统超时，请检查网络后重试'
+            : '登录状态加载失败，请重试');
+        }
+      })
       .finally(() => { if (current) setLoading(false); });
     return () => { current = false; };
   }, []);
@@ -209,10 +223,10 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
     if (!mounted) return;
     
     // 客户端挂载后，如果仍然没有用户，重定向到登录页
-    if (!loading && !user) {
+    if (!loading && !user && !authError) {
       router.push("/login");
     }
-  }, [mounted, loading, user, router]);
+  }, [mounted, loading, user, authError, router]);
 
   // 定时检查自动备份（每5分钟检查一次）
   useEffect(() => {
@@ -248,7 +262,27 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
   if (!mounted || loading) {
     return (
       <div className="fixed inset-0 flex items-center justify-center bg-gray-50">
-        <Loader2 className="h-8 w-8 animate-spin text-blue-600" />
+        <div className="text-center">
+          <Loader2 className="h-8 w-8 animate-spin text-blue-600 mx-auto mb-3" />
+          <p className="text-gray-500">正在连接客服系统...</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (authError) {
+    return (
+      <div className="fixed inset-0 flex items-center justify-center bg-gray-50 p-4">
+        <div className="text-center">
+          <p className="text-red-600 mb-3">{authError}</p>
+          <button
+            type="button"
+            className="rounded bg-blue-600 px-4 py-2 text-sm text-white hover:bg-blue-700"
+            onClick={() => window.location.reload()}
+          >
+            重试
+          </button>
+        </div>
       </div>
     );
   }
