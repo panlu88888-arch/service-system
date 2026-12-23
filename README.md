@@ -26,6 +26,21 @@ coze build
 coze start
 ```
 
+## 订单明细接入
+
+使用 `GET /api/public/order-records` 从另一个系统的后端读取订单。请求头传 `Authorization: Bearer <订单接口密钥>`。服务端通过 `ORDER_RECORDS_TOKEN_SHA256` 配置密钥的 SHA-256 十六进制摘要。
+
+| `dataset` | 数据 | 单条记录标识 |
+| --- | --- | --- |
+| `wangdiantong-orders` | 旺店通订单，每条商品明细单独返回 | `source_key` |
+| `return-orders` | 客服系统的退货订单 | `id` |
+
+首次请求只需传 `dataset`。`limit` 可选，默认 200，范围 1 到 500。响应包含 `success`、`dataset`、`data` 和 `nextCursor`。`data` 包含相应订单表的全部字段及原始空值。下一页沿用同一个 `dataset`，把 `nextCursor` 原样传入 `cursor`。`nextCursor` 为 `null` 表示读取完毕。
+
+分批读取期间可以照常录单。若接入方需要定期对账，可重新从第一页拉取并按单条记录标识更新。密钥和返回的个人信息应保存在接入系统服务端。
+
+无效密钥返回 `401`，请求参数有误返回 `400`，接口或数据库暂不可用返回 `503`。
+
 ## 项目结构
 
 ```

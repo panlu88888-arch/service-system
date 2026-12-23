@@ -7,6 +7,7 @@ const publicRoutes = new Map([
   ['/api/auth/session', 'GET'],
   // This route validates its own dedicated integration token.
   ['/api/public/return-report', 'GET'],
+  ['/api/public/order-records', 'GET'],
 ]);
 
 const permissionModules: Record<string, string> = {
