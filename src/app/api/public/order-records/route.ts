@@ -6,8 +6,8 @@ export const dynamic = 'force-dynamic';
 
 const headers = { 'Cache-Control': 'private, no-store' };
 const datasets = {
-  'wangdiantong-orders': { table: 'wangdiantong_orders', key: 'source_key', cursorPattern: /^[a-f0-9]{64}$/ },
-  'return-orders': { table: 'return_orders', key: 'id', cursorPattern: /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i },
+  'wangdiantong-orders': { table: 'wangdiantong_orders', liveTable: 'live_performance_orders', key: 'source_key', cursorPattern: /^[a-f0-9]{64}$/ },
+  'return-orders': { table: 'return_orders', liveTable: 'live_performance_returns', key: 'id', cursorPattern: /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i },
 } as const;
 
 export async function GET(request: NextRequest) {
@@ -30,7 +30,12 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ success: false, error: 'dataset must be wangdiantong-orders or return-orders' }, { status: 400, headers });
   }
 
-  const { table, key, cursorPattern } = datasets[dataset];
+  const scope = params.get('scope');
+  if (scope !== null && scope !== 'live-performance') {
+    return NextResponse.json({ success: false, error: 'scope must be live-performance when provided' }, { status: 400, headers });
+  }
+
+  const { table, liveTable, key, cursorPattern } = datasets[dataset];
   const pageSize = params.get('limit') ?? '200';
   const limit = Number(pageSize);
   const cursor = params.get('cursor');
@@ -41,7 +46,7 @@ export async function GET(request: NextRequest) {
   try {
     const db = getSupabaseClient();
     if (!db) throw new Error('Order database is unavailable');
-    let query = db.from(table).select('*').order(key, { ascending: true }).limit(limit + 1);
+    let query = db.from(scope === 'live-performance' ? liveTable : table).select('*').order(key, { ascending: true }).limit(limit + 1);
     if (cursor !== null) query = query.gt(key, cursor);
     const { data, error } = await query;
     if (error) throw error;

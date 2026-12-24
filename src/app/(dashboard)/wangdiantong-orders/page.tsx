@@ -17,9 +17,10 @@ import { StickyTableScroll } from '@/components/ui/sticky-table-scroll';
 import { Download, Upload, History, Search, Loader2, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useSessionFilters, monthRange } from '@/hooks/use-session-filters';
+import { isSalesSource, salesSourceLabels } from '@/lib/wangdiantong-sales-source';
 
 const fields = [
-  ['shipped_at','发货时间'], ['shop','店铺'], ['order_no','原始单号'], ['product_name','货品名称'], ['customer_note','客服备注'],
+  ['shipped_at','发货时间'], ['shop','店铺'], ['order_no','原始单号'], ['sales_source','订单来源'], ['product_name','货品名称'], ['customer_note','客服备注'],
   ['sku','货品编号'], ['total_price','货品成交总价'], ['order_type','订单类型'], ['quantity','货品数量'],
   ['warehouse','仓库'], ['unit_price','货品成交价'], ['region','收货地区'], ['tracking_no','物流单号'],
   ['ordered_at','下单时间'],
@@ -43,6 +44,7 @@ export default function WangdiantongOrders() {
   const [importing, setImporting] = useState(false);
   const [importSummary, setImportSummary] = useState<{ inserted: number; unchanged: number; skippedOrders: number; duplicateRows: number; summaryRows: number } | null>(null);
   const [exporting, setExporting] = useState(false);
+  const [savingSource, setSavingSource] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [deleting, setDeleting] = useState(false);
   const [deleteNotice, setDeleteNotice] = useState<{ message: string; failed: boolean } | null>(null);
@@ -145,6 +147,32 @@ export default function WangdiantongOrders() {
     finally { setImporting(false); if (input.current) input.current.value = ''; }
   }
 
+  async function updateSalesSource(row: Row, salesSource: string) {
+    if (savingSource || !isSalesSource(salesSource) || salesSource === row.sales_source) return;
+    setSavingSource(true);
+    try {
+      const response = await fetch(`${base}/sales-source`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ sourceKey: row.source_key, salesSource }),
+      });
+      const result = await response.json();
+      if (!response.ok || !result.success) throw new Error(result.error || '保存订单来源失败');
+      setRows(current => current.map(detail => {
+        const sameOrder = row.order_no
+          ? detail.shop === row.shop && detail.order_no === row.order_no && detail.ordered_at === row.ordered_at
+          : detail.source_key === row.source_key;
+        return sameOrder ? { ...detail, sales_source: salesSource } : detail;
+      }));
+      setRefresh(value => value + 1);
+      toast.success(`订单来源已保存为${salesSourceLabels[salesSource]}`);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : '保存订单来源失败，请重试');
+    } finally {
+      setSavingSource(false);
+    }
+  }
+
   async function exportFile() {
     setExporting(true);
     try {
@@ -221,7 +249,45 @@ export default function WangdiantongOrders() {
           </AlertDialog>
         </div>
         {deleteNotice && <p role={deleteNotice.failed ? 'alert' : 'status'} className={deleteNotice.failed ? 'border-b border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800' : 'border-b border-green-200 bg-green-50 px-3 py-2 text-sm text-green-800'}>{deleteNotice.message}</p>}
-        {error ? <div className="p-6 text-red-600">{error} <Button variant="outline" onClick={() => setRefresh(value => value + 1)}>重试</Button></div> : <StickyTableScroll label="左右滚动旺店通订单表格"><table className="text-sm w-full text-left"><thead className="bg-gray-50 text-gray-600"><tr><th className="p-3"><input type="checkbox" aria-label="全选当前页" checked={allSelected} disabled={loading || deleting || !pageKeys.length} onChange={event => toggleSelected(pageKeys, event.target.checked)}/></th><th className="p-3 whitespace-nowrap font-medium">操作</th>{fields.map(([key,label]) => <th key={key} className="p-3 whitespace-nowrap font-medium">{label}</th>)}</tr></thead><tbody>{rows.map(row => <tr key={row.source_key} className="border-t hover:bg-gray-50"><td className="p-3"><input type="checkbox" aria-label={`选择订单 ${row.order_no}`} checked={selected.has(String(row.source_key))} disabled={loading || deleting} onChange={event => toggleSelected([String(row.source_key)], event.target.checked)}/></td><td className="p-3 whitespace-nowrap"><Button type="button" size="sm" variant="outline" disabled={openingAfterSales || loading || configLoading || erpLoading || !row.order_no} onClick={() => void openAfterSales(row)}>创建售后</Button></td>{fields.map(([key]) => <td key={key} className={`p-3 ${key === 'product_name' || key === 'customer_note' ? 'min-w-48 max-w-72 break-words' : 'whitespace-nowrap'}`}>{row[key] === '' || row[key] == null ? '—' : row[key]}</td>)}</tr>)}</tbody></table>{!rows.length && !loading && <div className="p-12 text-center text-gray-500">暂无订单，请批量导入旺店通文件。</div>}</StickyTableScroll>}
+        {error ? (
+          <div className="p-6 text-red-600">{error} <Button variant="outline" onClick={() => setRefresh(value => value + 1)}>重试</Button></div>
+        ) : (
+          <StickyTableScroll label="左右滚动旺店通订单表格">
+            <table className="text-sm w-full text-left">
+              <thead className="bg-gray-50 text-gray-600">
+                <tr>
+                  <th className="p-3"><input type="checkbox" aria-label="全选当前页" checked={allSelected} disabled={loading || deleting || !pageKeys.length} onChange={event => toggleSelected(pageKeys, event.target.checked)}/></th>
+                  <th className="p-3 whitespace-nowrap font-medium">操作</th>
+                  {fields.map(([key, label]) => <th key={key} className="p-3 whitespace-nowrap font-medium">{label}</th>)}
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map(row => (
+                  <tr key={row.source_key} className="border-t hover:bg-gray-50">
+                    <td className="p-3"><input type="checkbox" aria-label={`选择订单 ${row.order_no}`} checked={selected.has(String(row.source_key))} disabled={loading || deleting} onChange={event => toggleSelected([String(row.source_key)], event.target.checked)}/></td>
+                    <td className="p-3 whitespace-nowrap"><Button type="button" size="sm" variant="outline" disabled={openingAfterSales || loading || configLoading || erpLoading || !row.order_no} onClick={() => void openAfterSales(row)}>创建售后</Button></td>
+                    {fields.map(([key]) => (
+                      <td key={key} className={`p-3 ${key === 'product_name' || key === 'customer_note' ? 'min-w-48 max-w-72 break-words' : 'whitespace-nowrap'}`}>
+                        {key === 'sales_source' ? (
+                          <select
+                            className="h-8 rounded-md border bg-white px-2 disabled:opacity-60"
+                            aria-label={`订单 ${row.order_no || row.sku} 的来源`}
+                            value={row.sales_source}
+                            disabled={loading || savingSource || deleting}
+                            onChange={event => void updateSalesSource(row, event.target.value)}
+                          >
+                            {Object.entries(salesSourceLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+                          </select>
+                        ) : row[key] === '' || row[key] == null ? '—' : row[key]}
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            {!rows.length && !loading && <div className="p-12 text-center text-gray-500">暂无订单，请批量导入旺店通文件。</div>}
+          </StickyTableScroll>
+        )}
         <footer className="flex justify-end items-center gap-3 border-t p-3 text-sm"><Button variant="outline" size="sm" disabled={page <= 1 || loading} onClick={() => setPage(value => value - 1)}>上一页</Button><span>第 {page} / {pages} 页</span><Button variant="outline" size="sm" disabled={page >= pages || loading} onClick={() => setPage(value => value + 1)}>下一页</Button></footer>
       </section>
       {afterSalesSource && <AddOrderDialog open sourceOrder={afterSalesSource} onOpenChange={open => { if (!open) setAfterSalesSource(undefined); }} onSuccess={() => { toast.success('售后订单已创建'); setAfterSalesSource(undefined); }} />}
