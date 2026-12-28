@@ -11,7 +11,7 @@ export async function GET(request: NextRequest) {
   }
 
   const params = request.nextUrl.searchParams;
-  const search = params.get('search');
+  const search = params.get('search')?.trim();
   const platform = params.get('platform');
   const afterSalesType = params.get('afterSalesType');
   const startDeliveryDate = params.get('startDeliveryDate');
@@ -31,7 +31,8 @@ export async function GET(request: NextRequest) {
       // Quote the literal twice, once for the regex and once for PostgREST's OR expression.
       const pattern = search.replace(/[.*+?^$\{\}()|[\]\\]/g, '\\$&');
       const value = '"' + pattern.replace(/["\\]/g, '\\$&') + '"';
-      query = query.or(['order_no.imatch.', 'customer_name.imatch.', 'phone.match.'].map((field) => field + value).join(','));
+      const fields = ['order_no.imatch.', 'customer_name.imatch.', 'phone.match.', 'old_logistics_no.imatch.', 'new_logistics_no.imatch.'];
+      query = query.or(fields.map((field) => field + value).join(','));
     }
     if (platform) query = query.eq('platform', platform);
     if (afterSalesType) query = query.eq('after_sales_type', afterSalesType);

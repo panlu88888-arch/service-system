@@ -168,8 +168,9 @@ export default function ReplacePage() {
     errorList: { orderNo: string; message: string }[];
   } | null>(null);
   const [activeTab, setActiveTab] = usePageState("replace/page.tsx:activeTab", "orders");
-  const [timeRange, setTimeRange] = usePageState("replace/page.tsx:timeRange", "thisMonth");
+  const [timeRange, setTimeRange] = usePageState("replace/page.tsx:timeRange", "all");
   const [showDatePickers, setShowDatePickers] = usePageState("replace/page.tsx:showDatePickers", false);
+  const activeTimeRange = showDatePickers ? "custom" : filters.startDate || filters.endDate ? timeRange : "all";
   const [batchSetDialogOpen, setBatchSetDialogOpen] = useState(false);
   const [batchSetDeliveryDate, setBatchSetDeliveryDate] = useState("");
   const [batchSetting, setBatchSetting] = useState(false);
@@ -376,7 +377,7 @@ export default function ReplacePage() {
   }, [query]);
 
   const handleSearch = () => {
-    setFilters((prev) => ({ ...prev, search: searchInput }));
+    setFilters((prev) => ({ ...prev, search: searchInput.trim() }));
     setCurrentPage(1);
   };
 
@@ -714,7 +715,7 @@ export default function ReplacePage() {
             <div className="relative flex-1 max-w-md">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
               <Input
-                placeholder="搜索订单号、手机号、退回物流单号..."
+                placeholder="搜索订单号、手机号、退回或寄出物流单号"
                 value={searchInput}
                 onChange={(e) => setSearchInput(e.target.value)}
                 onKeyDown={(e) => e.key === "Enter" && handleSearch()}
@@ -729,34 +730,42 @@ export default function ReplacePage() {
             <span className="text-sm text-gray-600">时间范围:</span>
             <div className="flex gap-1">
               <Button
-                variant={timeRange === "today" ? "default" : "outline"}
+                variant={activeTimeRange === "all" ? "default" : "outline"}
+                size="sm"
+                onClick={() => handleTimeRangeChange("all")}
+                className={activeTimeRange === "all" ? "bg-blue-500" : ""}
+              >
+                全部
+              </Button>
+              <Button
+                variant={activeTimeRange === "today" ? "default" : "outline"}
                 size="sm"
                 onClick={() => handleTimeRangeChange("today")}
-                className={timeRange === "today" ? "bg-blue-500" : ""}
+                className={activeTimeRange === "today" ? "bg-blue-500" : ""}
               >
                 今日
               </Button>
               <Button
-                variant={timeRange === "yesterday" ? "default" : "outline"}
+                variant={activeTimeRange === "yesterday" ? "default" : "outline"}
                 size="sm"
                 onClick={() => handleTimeRangeChange("yesterday")}
-                className={timeRange === "yesterday" ? "bg-blue-500" : ""}
+                className={activeTimeRange === "yesterday" ? "bg-blue-500" : ""}
               >
                 昨日
               </Button>
               <Button
-                variant={timeRange === "thisMonth" ? "default" : "outline"}
+                variant={activeTimeRange === "thisMonth" ? "default" : "outline"}
                 size="sm"
                 onClick={() => handleTimeRangeChange("thisMonth")}
-                className={timeRange === "thisMonth" ? "bg-blue-500" : ""}
+                className={activeTimeRange === "thisMonth" ? "bg-blue-500" : ""}
               >
                 本月
               </Button>
               <Button
-                variant={timeRange === "custom" ? "default" : "outline"}
+                variant={activeTimeRange === "custom" ? "default" : "outline"}
                 size="sm"
                 onClick={() => handleTimeRangeChange("custom")}
-                className={timeRange === "custom" ? "bg-blue-500" : ""}
+                className={activeTimeRange === "custom" ? "bg-blue-500" : ""}
               >
                 自定义
               </Button>
@@ -792,7 +801,13 @@ export default function ReplacePage() {
               </select>
               <Button
                 variant="ghost"
-                onClick={() => { setFilters({}); setSearchInput(""); setCurrentPage(1); }}
+                onClick={() => {
+                  setFilters({});
+                  setSearchInput("");
+                  setTimeRange("all");
+                  setShowDatePickers(false);
+                  setCurrentPage(1);
+                }}
                 className="text-gray-500"
               >
                 清除筛选

@@ -88,7 +88,10 @@ export default function CashbackPage() {
   const [importing, setImporting] = useState(false);
   const [importResult, setImportResult] = useState<{ success: number; error: number; message: string; errors?: { row: number; order_no: string; reason: string }[] } | null>(null);
   const [screenshotDragging, setScreenshotDragging] = useState(false);
-  const screenshotFileRef = useRef<HTMLInputElement>(null);
+  const screenshotReader = useRef<FileReader | null>(null);
+  const [readingScreenshot, setReadingScreenshot] = useState(false);
+  const [screenshotError, setScreenshotError] = useState("");
+  const [savingOrder, setSavingOrder] = useState(false);
   const [batchDateDialogOpen, setBatchDateDialogOpen] = useState(false);
   const [batchDate, setBatchDate] = useState("");
   const [batchDateSaving, setBatchDateSaving] = useState(false);
@@ -409,6 +412,8 @@ export default function CashbackPage() {
   };
 
   const handleSave = async () => {
+    if (screenshotReader.current || savingOrder) return;
+    setSavingOrder(true);
     try {
       if (editingOrder) {
         const res = await fetch(`/api/cashback/${editingOrder.id}`, {
@@ -427,11 +432,14 @@ export default function CashbackPage() {
         const data = await res.json();
         if (!res.ok || data.error) throw new Error(data.error || "添加失败");
       }
+      stopScreenshotRead();
       setDialogOpen(false);
       fetchData();
     } catch (error) {
       console.error("Save failed:", error);
       alert(error instanceof Error ? error.message : "操作失败");
+    } finally {
+      setSavingOrder(false);
     }
   };
 
@@ -519,56 +527,57 @@ export default function CashbackPage() {
     }
   };
 
-  // 处理文件上传（通用）
-  const handleFileUpload = (file: File) => {
-    if (file && file.type.startsWith("image/")) {
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        setFormData({ ...formData, chat_screenshot: reader.result as string });
-      };
-      reader.readAsDataURL(file);
-    }
-  };
-
-  // 拖拽相关事件处理
-  const handleScreenshotDragOver = (e: React.DragEvent) => {
-    e.preventDefault();
-    setScreenshotDragging(true);
-  };
-
-  const handleScreenshotDragLeave = (e: React.DragEvent) => {
-    e.preventDefault();
+  const stopScreenshotRead = () => {
+    const reader = screenshotReader.current;
+    screenshotReader.current = null;
+    reader?.abort();
+    setReadingScreenshot(false);
+    setScreenshotError("");
     setScreenshotDragging(false);
   };
 
-  const handleScreenshotDrop = async (e: React.DragEvent) => {
-    e.preventDefault();
-    setScreenshotDragging(false);
-    const file = e.dataTransfer.files[0];
-    if (file && file.type.startsWith("image/")) {
-      handleFileUpload(file);
-    }
+  const handleOrderDialogChange = (open: boolean) => {
+    if (savingOrder) return;
+    if (!open) stopScreenshotRead();
+    setDialogOpen(open);
   };
 
-  // 监听粘贴事件
-  useEffect(() => {
-    const handlePaste = (e: ClipboardEvent) => {
-      if (!dialogOpen) return;
-      const items = e.clipboardData?.items;
-      if (!items) return;
-      for (const item of items) {
-        if (item.type.startsWith("image/")) {
-          const file = item.getAsFile();
-          if (file) {
-            handleFileUpload(file);
-          }
-          break;
-        }
+  const readScreenshot = (file: File) => {
+    if (savingOrder) return;
+    stopScreenshotRead();
+    const reader = new FileReader();
+    screenshotReader.current = reader;
+    setReadingScreenshot(true);
+    reader.onloadend = () => {
+      if (screenshotReader.current !== reader) return;
+      screenshotReader.current = null;
+      setReadingScreenshot(false);
+      const image = reader.result;
+      if (typeof image === "string") {
+        setFormData((previous) => ({ ...previous, chat_screenshot: image }));
+      } else {
+        setScreenshotError("图片读取失败，请重新复制后粘贴。");
       }
     };
-    document.addEventListener("paste", handlePaste);
-    return () => document.removeEventListener("paste", handlePaste);
-  }, [dialogOpen]);
+    reader.readAsDataURL(file);
+  };
+
+  const handleScreenshotPaste = (event: React.ClipboardEvent<HTMLDivElement>) => {
+    const { items, files } = event.clipboardData;
+    const image = Array.from(items).find((item) => item.kind === "file" && item.type.startsWith("image/"))?.getAsFile()
+      ?? Array.from(files).find((file) => file.type.startsWith("image/"));
+    if (!image) return;
+    event.preventDefault();
+    readScreenshot(image);
+  };
+
+  const handleScreenshotDrop = (event: React.DragEvent<HTMLDivElement>) => {
+    event.preventDefault();
+    setScreenshotDragging(false);
+    const image = Array.from(event.dataTransfer.files).find((file) => file.type.startsWith("image/"));
+    if (image) readScreenshot(image);
+  };
+
 
   const totalPages = Math.ceil(total / pageSize);
 
@@ -852,8 +861,8 @@ export default function CashbackPage() {
       </div>
 
       {/* Add/Edit Dialog */}
-      <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+      <Dialog open={dialogOpen} onOpenChange={handleOrderDialogChange}>
+        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto" onPaste={handleScreenshotPaste}>
           <DialogHeader>
             <DialogTitle>{editingOrder ? "编辑返现订单" : "新增返现订单"}</DialogTitle>
           </DialogHeader>
@@ -959,25 +968,20 @@ export default function CashbackPage() {
             <div className="col-span-2 space-y-2">
               <Label>聊天凭证</Label>
               <div
-                onDragOver={handleScreenshotDragOver}
-                onDragLeave={handleScreenshotDragLeave}
+                role="group"
+                aria-label="聊天凭证"
+                aria-describedby="cashback-screenshot-hint"
+                tabIndex={0}
+                onDragOver={(event) => {
+                  event.preventDefault();
+                  setScreenshotDragging(true);
+                }}
+                onDragLeave={() => setScreenshotDragging(false)}
                 onDrop={handleScreenshotDrop}
-                onClick={() => screenshotFileRef.current?.click()}
-                className={`border-2 border-dashed rounded-lg p-4 text-center transition-colors cursor-pointer ${
-                  screenshotDragging ? "border-blue-500 bg-blue-50" : "border-gray-300 hover:border-blue-400"
+                className={`border-2 border-dashed rounded-lg p-4 text-center transition-colors focus:border-blue-500 focus:outline-none ${
+                  screenshotDragging ? "border-blue-500 bg-blue-50" : "border-gray-300"
                 }`}
               >
-                <input
-                  type="file"
-                  accept="image/*"
-                  ref={screenshotFileRef}
-                  className="hidden"
-                  onChange={(e) => {
-                    const file = e.target.files?.[0];
-                    if (file) handleFileUpload(file);
-                    e.target.value = "";
-                  }}
-                />
                 {formData.chat_screenshot ? (
                   <div className="relative inline-block">
                     <img
@@ -986,31 +990,36 @@ export default function CashbackPage() {
                       className="max-h-32 mx-auto rounded"
                     />
                     <Button
+                      type="button"
                       variant="destructive"
                       size="icon"
+                      aria-label="移除聊天凭证"
                       className="absolute -top-2 -right-2 h-6 w-6"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setFormData({ ...formData, chat_screenshot: "" });
+                      disabled={savingOrder}
+                      onClick={() => {
+                        stopScreenshotRead();
+                        setFormData((previous) => ({ ...previous, chat_screenshot: "" }));
                       }}
                     >
                       <X className="h-4 w-4" />
                     </Button>
                   </div>
-                ) : (
-                  <div className="flex flex-col items-center gap-1 text-gray-500">
-                    <ImageIcon className="w-8 h-8" />
-                    <span className="text-sm">点击上传 / 拖拽上传 / Ctrl+V 粘贴截图</span>
-                  </div>
-                )}
+                ) : <ImageIcon className="mx-auto h-8 w-8 text-gray-500" />}
+                <p id="cashback-screenshot-hint" className="mt-1 text-sm text-gray-500">
+                  {formData.chat_screenshot ? "按 Ctrl+V / ⌘V 粘贴新截图以替换" : "复制截图后，按 Ctrl+V / ⌘V 直接粘贴"}
+                </p>
+                {readingScreenshot && <p role="status" className="mt-1 text-sm text-gray-500">正在读取图片…</p>}
+                {screenshotError && <p role="alert" className="mt-1 text-sm text-red-600">{screenshotError}</p>}
               </div>
             </div>
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setDialogOpen(false)}>
+            <Button variant="outline" disabled={savingOrder} onClick={() => handleOrderDialogChange(false)}>
               取消
             </Button>
-            <Button onClick={handleSave}>{editingOrder ? "更新" : "添加"}</Button>
+            <Button onClick={handleSave} disabled={readingScreenshot || savingOrder}>
+              {savingOrder ? "保存中…" : editingOrder ? "更新" : "添加"}
+            </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
