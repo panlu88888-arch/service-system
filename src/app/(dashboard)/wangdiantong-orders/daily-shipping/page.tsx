@@ -5,7 +5,9 @@ import { Fragment, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { ChevronDown, ChevronRight, RefreshCw } from 'lucide-react';
+import { ChevronDown, ChevronRight, Plus, RefreshCw } from 'lucide-react';
+import { toast } from 'sonner';
+import AddShippingDialog from './add-shipping-dialog';
 import type { ShippingLine } from '@/lib/wangdiantong-shipping';
 import { useSessionFilters } from '@/hooks/use-session-filters';
 
@@ -23,6 +25,7 @@ export default function DailyShipping() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [refresh, setRefresh] = useState(0);
+  const [addOpen, setAddOpen] = useState(false);
   const [toggled, setToggled] = usePageState<Set<string>>("wangdiantong-orders/daily-shipping/page.tsx:toggled", new Set());
 
   useEffect(() => {
@@ -62,7 +65,10 @@ export default function DailyShipping() {
           <h1 className="text-xl font-semibold text-gray-900">发货报表</h1>
           <p className="mt-1 text-sm text-gray-500">仅统计网店销售，同日同店铺同ERP编码合并，均价为合计金额除以数量。</p>
         </div>
-        <Button asChild variant="outline"><Link href="/wangdiantong-orders">旺店通订单</Link></Button>
+        <div className="flex flex-wrap gap-2">
+          <Button asChild variant="outline"><Link href="/wangdiantong-orders">旺店通订单</Link></Button>
+          <Button onClick={() => setAddOpen(true)}><Plus />新增记录</Button>
+        </div>
       </header>
       <div className="flex flex-wrap items-end gap-3 rounded-lg border bg-white p-4">
         <div className="flex rounded-md border overflow-hidden" aria-label="统计周期">
@@ -138,6 +144,19 @@ export default function DailyShipping() {
           </div>
         </section>}
       </>}
+      {addOpen && <AddShippingDialog
+        initialDate={period === 'day' ? date : month === today().slice(0, 7) ? today() : `${month}-01`}
+        initialShop={shop}
+        shops={shops}
+        warehouses={[...new Set(lines.flatMap(line => line.warehouse.split('、').filter(Boolean)))]}
+        onClose={() => setAddOpen(false)}
+        onSaved={(savedDate, savedShop) => {
+          setFilters(previous => ({ ...previous, date: savedDate, month: savedDate.slice(0, 7), shop: previous.shop ? savedShop : '' }));
+          setRefresh(value => value + 1);
+          setAddOpen(false);
+          toast.success('发货记录已保存');
+        }}
+      />}
     </div>
   );
 }
