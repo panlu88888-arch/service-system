@@ -23,27 +23,26 @@ export interface ShippingLine {
 }
 
 export function summarizeShipping(details: ShippingDetail[], shortNames: ReadonlyMap<string, string> = new Map()): ShippingLine[] {
-  const groups = new Map<string, { line: ShippingLine; warehouses: Set<string> }>();
+  const groups = new Map<string, ShippingLine>();
   for (const detail of details) {
-    const { shop, sku, product_name, warehouse } = detail;
+    const { shop, sku, product_name } = detail;
     const date = detail.shipped_at.slice(0, 10);
-    const key = JSON.stringify([date, shop, sku]);
+    const warehouse = detail.warehouse?.trim() ?? '';
+    const key = JSON.stringify([date, shop, sku, warehouse]);
     const shortName = shortNames.get(sku)?.trim();
     const hasShortName = !!shortName && shortName !== sku;
-    const group = groups.get(key) ?? {
-      line: { date, shop, sku, product_name: hasShortName ? shortName : product_name, warehouse: '', unit_price: null, amount: 0, quantity: 0, missing_short_name: !hasShortName },
-      warehouses: new Set<string>(),
+    const line = groups.get(key) ?? {
+      date, shop, sku, product_name: hasShortName ? shortName : product_name, warehouse,
+      unit_price: null, amount: 0, quantity: 0, missing_short_name: !hasShortName,
     };
-    group.line.quantity += Number(detail.quantity);
-    group.line.amount += Number(detail.total_price);
-    if (warehouse.trim()) group.warehouses.add(warehouse.trim());
-    groups.set(key, group);
+    line.quantity += Number(detail.quantity);
+    line.amount += Number(detail.total_price);
+    groups.set(key, line);
   }
-  return [...groups.values()].map(({ line, warehouses }) => ({
+  return [...groups.values()].map(line => ({
     ...line,
     unit_price: line.quantity === 0 ? null : line.amount / line.quantity,
-    warehouse: [...warehouses].sort((a, b) => a.localeCompare(b, 'zh-CN')).join('、'),
-  })).sort((a, b) => b.date.localeCompare(a.date) || a.shop.localeCompare(b.shop, 'zh-CN') || a.sku.localeCompare(b.sku));
+  })).sort((a, b) => b.date.localeCompare(a.date) || a.shop.localeCompare(b.shop, 'zh-CN') || a.sku.localeCompare(b.sku) || a.warehouse.localeCompare(b.warehouse, 'zh-CN'));
 }
 
 export function shippingDateRange(period: string, value: string): { start: string; end: string } | null {

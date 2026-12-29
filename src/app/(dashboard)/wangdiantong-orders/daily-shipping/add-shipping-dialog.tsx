@@ -1,10 +1,12 @@
 'use client';
 
 import { useState, type FormEvent } from 'react';
-import { Plus, Trash2 } from 'lucide-react';
+import { Check, ChevronsUpDown, Plus, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { Command, CommandEmpty, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { useConfig } from '@/contexts/config-context';
 import { useErpCodes } from '@/contexts/erp-code-context';
 import { maxShippingEntryLines, shippingEntryAmountCents } from '@/lib/shipping-entry';
@@ -29,6 +31,8 @@ export default function AddShippingDialog({ initialDate, initialShop, shops, war
   const [date, setDate] = useState(initialDate);
   const [shop, setShop] = useState(initialShop);
   const [details, setDetails] = useState(() => [newDetail()]);
+  const [dialogContent, setDialogContent] = useState<HTMLDivElement | null>(null);
+  const [pickingLine, setPickingLine] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const shopOptions = [...new Set([...shops, ...(config?.platformMappings ?? []).map(mapping => mapping.shopName.trim()).filter(Boolean)])].sort((a, b) => a.localeCompare(b, 'zh-CN'));
@@ -41,6 +45,12 @@ export default function AddShippingDialog({ initialDate, initialShop, shops, war
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (saving) return;
+    const missingProduct = details.findIndex(detail => !detail.sku);
+    if (missingProduct !== -1) {
+      setError(`第 ${missingProduct + 1} 条明细请选择商品`);
+      setPickingLine(details[missingProduct].id);
+      return;
+    }
     setSaving(true);
     setError('');
     try {
@@ -61,7 +71,7 @@ export default function AddShippingDialog({ initialDate, initialShop, shops, war
 
   return (
     <Dialog open onOpenChange={open => { if (!open && !saving) onClose(); }}>
-      <DialogContent className="max-h-[90vh] gap-3 overflow-y-auto sm:max-w-4xl">
+      <DialogContent ref={setDialogContent} className="max-h-[90vh] gap-3 overflow-y-auto sm:max-w-4xl">
         <DialogHeader>
           <DialogTitle>新增发货记录</DialogTitle>
           <DialogDescription>同一发货日期和店铺可一次录入多条商品明细。</DialogDescription>
@@ -77,14 +87,39 @@ export default function AddShippingDialog({ initialDate, initialShop, shops, war
             <div className="max-h-[48vh] space-y-2 overflow-y-auto rounded-lg border bg-gray-50 p-3">
               {details.map((detail, index) => {
                 const amount = shippingEntryAmountCents(detail.quantity, detail.unitPrice);
+                const product = erpCodes.find(code => code.erp_code === detail.sku);
+                const productLabel = product ? `${product.short_name || product.name}（${product.erp_code}）` : detail.sku;
                 return (
                   <div key={detail.id} className="grid grid-cols-2 items-end gap-2 sm:grid-cols-[minmax(9rem,2fr)_minmax(6rem,1fr)_minmax(4rem,.6fr)_minmax(5rem,.8fr)_minmax(4rem,.8fr)_2rem]">
-                    <label className="min-w-0 text-sm">商品简称 / ERP 编码
-                      <select className="mt-1 block h-9 w-full rounded-md border bg-white px-2 text-sm" required value={detail.sku} disabled={loadingCodes} onChange={event => updateDetail(detail.id, 'sku', event.target.value)}>
-                        <option value="">{loadingCodes ? '正在加载…' : '请选择商品'}</option>
-                        {erpCodes.map(code => <option key={code.erp_code} value={code.erp_code}>{code.short_name || code.name}（{code.erp_code}）</option>)}
-                      </select>
-                    </label>
+                    <div className="min-w-0 text-sm">
+                      <label htmlFor={'shipping-product-' + detail.id}>商品简称 / ERP 编码</label>
+                      <Popover open={pickingLine === detail.id} onOpenChange={open => setPickingLine(current => open ? detail.id : current === detail.id ? null : current)}>
+                        <PopoverTrigger asChild>
+                          <Button id={'shipping-product-' + detail.id} type="button" variant="outline" className="mt-1 w-full justify-between px-2 font-normal" disabled={loadingCodes || !erpCodes.length}>
+                            <span className="truncate">{productLabel || (loadingCodes ? '正在加载…' : erpCodes.length ? '搜索并选择商品' : '暂无 ERP 商品')}</span>
+                            <ChevronsUpDown className="shrink-0 opacity-50" />
+                          </Button>
+                        </PopoverTrigger>
+                        <PopoverContent container={dialogContent} align="start" className="w-[min(22rem,calc(100vw-2rem))] p-0">
+                          <Command label="搜索商品">
+                            <CommandInput aria-label="搜索商品简称或 ERP 编码" placeholder="输入商品简称或 ERP 编码" />
+                            <CommandList className="max-h-[min(14rem,calc(var(--radix-popover-content-available-height)-3rem))]">
+                              <CommandEmpty>没有匹配的商品</CommandEmpty>
+                              {erpCodes.map(code => (
+                                <CommandItem key={code.erp_code} value={code.erp_code} keywords={[code.short_name || '', code.name || '']} onSelect={() => {
+                                  updateDetail(detail.id, 'sku', code.erp_code);
+                                  setPickingLine(null);
+                                  setError('');
+                                }}>
+                                  <Check className={detail.sku === code.erp_code ? 'opacity-100' : 'opacity-0'} />
+                                  <span className="min-w-0 break-words">{code.short_name || code.name}（{code.erp_code}）</span>
+                                </CommandItem>
+                              ))}
+                            </CommandList>
+                          </Command>
+                        </PopoverContent>
+                      </Popover>
+                    </div>
                     <label className="text-sm">发货仓库<Input className="mt-1 bg-white" list="shipping-entry-warehouses" required maxLength={200} value={detail.warehouse} onChange={event => updateDetail(detail.id, 'warehouse', event.target.value)} /></label>
                     <label className="text-sm">数量<Input className="mt-1 bg-white" inputMode="numeric" pattern="[0-9]+" required value={detail.quantity} onChange={event => updateDetail(detail.id, 'quantity', event.target.value)} /></label>
                     <label className="text-sm">单价（元）<Input className="mt-1 bg-white" inputMode="decimal" pattern="[0-9]{1,10}(\.[0-9]{1,2})?" required value={detail.unitPrice} onChange={event => updateDetail(detail.id, 'unitPrice', event.target.value)} /></label>

@@ -13,11 +13,8 @@ export async function GET(request: NextRequest) {
     const db = getSupabaseClient();
     if (!db) throw new Error('数据库未配置');
     const lines = await readShippingReport(db, range);
-    for (const line of lines) {
-      line.warehouse = line.warehouse.split('、').filter(Boolean).sort((a, b) => a.localeCompare(b, 'zh-CN')).join('、');
-    }
     const priority = (type?: string) => type === '主品' ? 0 : type === '副品' ? 1 : 2;
-    lines.sort((a, b) => b.date.localeCompare(a.date) || a.shop.localeCompare(b.shop, 'zh-CN') || priority(a.product_type) - priority(b.product_type) || a.sku.localeCompare(b.sku));
+    lines.sort((a, b) => b.date.localeCompare(a.date) || a.shop.localeCompare(b.shop, 'zh-CN') || priority(a.product_type) - priority(b.product_type) || a.sku.localeCompare(b.sku) || a.warehouse.localeCompare(b.warehouse, 'zh-CN'));
     return NextResponse.json({ success: true, data: lines }, { headers: { 'Cache-Control': 'no-store' } });
   } catch (error) {
     console.error('Daily shipping report failed', error);
