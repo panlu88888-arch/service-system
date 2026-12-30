@@ -26,7 +26,6 @@ import {
   Trash2,
   Edit2,
   Plus,
-  ImageIcon,
   Loader2,
   X,
   Sparkles,
@@ -82,15 +81,9 @@ export default function InvoicePage() {
   const [batchInvoiceDate, setBatchInvoiceDate] = useState("");
   const [batchDateUpdating, setBatchDateUpdating] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [recognizing, setRecognizing] = useState(false);
   const [smartInputText, setSmartInputText] = useState("");
-  const [smartInputImage, setSmartInputImage] = useState("");
   const [smartInputLoading, setSmartInputLoading] = useState(false);
   const [smartInputOpen, setSmartInputOpen] = useState(true);
-  const [smartInputLocalImage, setSmartInputLocalImage] = useState("");
-  const smartInputFileRef = useRef<HTMLInputElement>(null);
-  const smartInputPasteRef = useRef<HTMLTextAreaElement>(null);
-  const [smartInputDragging, setSmartInputDragging] = useState(false);
   const [exportLoading, setExportLoading] = useState(false);
 
   // 将 config.models 转换为 ModelSelect 需要的格式
@@ -145,59 +138,7 @@ export default function InvoicePage() {
       customerServiceNote: "",
     });
     setSmartInputText("");
-    setSmartInputImage("");
-    setSmartInputLocalImage("");
   };
-
-  // 智能输入处理
-  const handleSmartInputImageFile = async (file: File) => {
-    const reader = new FileReader();
-    reader.onload = (e) => {
-      const base64 = e.target?.result as string;
-      setSmartInputLocalImage(base64);
-      setSmartInputImage(base64);
-    };
-    reader.readAsDataURL(file);
-  };
-
-  const handleSmartInputDragOver = (e: React.DragEvent) => {
-    e.preventDefault();
-    setSmartInputDragging(true);
-  };
-
-  const handleSmartInputDragLeave = (e: React.DragEvent) => {
-    e.preventDefault();
-    setSmartInputDragging(false);
-  };
-
-  const handleSmartInputDrop = async (e: React.DragEvent) => {
-    e.preventDefault();
-    setSmartInputDragging(false);
-    const file = e.dataTransfer.files[0];
-    if (file && file.type.startsWith("image/")) {
-      await handleSmartInputImageFile(file);
-    }
-  };
-
-  // 监听粘贴事件
-  useEffect(() => {
-    const handlePaste = async (e: ClipboardEvent) => {
-      if (!isDialogOpen) return;
-      const items = e.clipboardData?.items;
-      if (!items) return;
-      for (const item of items) {
-        if (item.type.startsWith("image/")) {
-          const file = item.getAsFile();
-          if (file) {
-            await handleSmartInputImageFile(file);
-          }
-          break;
-        }
-      }
-    };
-    document.addEventListener("paste", handlePaste);
-    return () => document.removeEventListener("paste", handlePaste);
-  }, [isDialogOpen]);
 
   // 当 Dialog 打开时，强制刷新 config 确保 ModelSelect 获取最新数据
   useEffect(() => {
@@ -207,20 +148,16 @@ export default function InvoicePage() {
   }, [isDialogOpen, refreshConfig]);
 
   const handleSmartInput = async () => {
-    if (!smartInputText.trim() && !smartInputImage) {
-      alert("请输入订单信息或上传订单图片");
+    if (!smartInputText.trim()) {
+      alert("请粘贴发票申请文字");
       return;
     }
     setSmartInputLoading(true);
     try {
-      // 使用 JSON 格式传递数据，支持 base64 字符串
       const res = await fetch("/api/invoice/recognize", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          text: smartInputText.trim(),
-          image: smartInputImage // base64 字符串
-        }),
+        body: JSON.stringify({ text: smartInputText.trim() }),
       });
       const data = await res.json();
       if (data.success && data.data) {
@@ -239,7 +176,7 @@ export default function InvoicePage() {
         setFormData((prev) => ({
           ...prev,
           date: data.data.date || prev.date,
-          platform: matchPlatform(data.data.platform),
+          platform: matchPlatform(data.data.platform) || prev.platform,
           orderNo: data.data.orderNo || prev.orderNo,
           model: data.data.model || prev.model,
           invoiceAmount: data.data.invoiceAmount || prev.invoiceAmount,
@@ -822,112 +759,25 @@ export default function InvoicePage() {
 
               {/* Dialog Content */}
               <div className="p-6 space-y-4">
-                {/* 智能录入 */}
-                <div className="border border-gray-200 rounded-lg p-4 bg-gray-50">
-                  <div 
-                    className="flex items-center justify-between mb-3 cursor-pointer"
-                    onClick={() => setSmartInputOpen(!smartInputOpen)}
-                  >
-                    <div className="flex items-center gap-2 text-gray-700">
-                      <Sparkles className="w-5 h-5 text-blue-500" />
-                      <span className="font-medium">智能识别</span>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <button
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          handleSmartInput();
-                        }}
-                        disabled={smartInputLoading || (!smartInputText.trim() && !smartInputImage)}
-                        className="px-4 py-1.5 bg-blue-500 text-white rounded hover:bg-blue-600 disabled:bg-gray-300 disabled:cursor-not-allowed text-sm flex items-center gap-1 mr-4"
-                      >
-                        {smartInputLoading ? (
-                          <>
-                            <Loader2 className="w-4 h-4 animate-spin" />
-                            识别中...
-                          </>
-                        ) : (
-                          <>
-                            <Sparkles className="w-4 h-4" />
-                            开始识别
-                          </>
-                        )}
-                      </button>
-                      <span className="text-gray-400 text-sm">
-                        {smartInputOpen ? "收起" : "展开"}
-                      </span>
-                    </div>
+                <section className="space-y-2 rounded-lg border bg-gray-50 p-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <button type="button" className="flex items-center gap-2 text-sm font-medium text-blue-600" aria-expanded={smartInputOpen} onClick={() => setSmartInputOpen(!smartInputOpen)}>
+                      <Sparkles className="h-4 w-4" />识别发票文字
+                    </button>
+                    {smartInputOpen && <Button type="button" size="sm" onClick={handleSmartInput} disabled={smartInputLoading || !smartInputText.trim()}>
+                      {smartInputLoading ? '识别中…' : '识别并填入'}
+                    </Button>}
                   </div>
-                  
-                  {smartInputOpen && (
-                    <div className="space-y-3">
-                      {/* 文本输入 */}
-                      <textarea
-                        ref={smartInputPasteRef}
-                        value={smartInputText}
-                        onChange={(e) => setSmartInputText(e.target.value)}
-                        placeholder="粘贴订单文本信息"
-                        className="w-full border border-gray-300 rounded p-2 text-sm resize-none h-16"
-                        disabled={smartInputLoading}
-                      />
-                      
-                      {/* 图片URL输入 */}
-                      <input
-                        type="text"
-                        value={smartInputLocalImage?.startsWith('http') ? smartInputLocalImage : ''}
-                        onChange={(e) => {
-                          const url = e.target.value;
-                          if (url) {
-                            setSmartInputImage(url);
-                            setSmartInputLocalImage(url);
-                          }
-                        }}
-                        placeholder="或输入图片URL"
-                        className="w-full border border-gray-300 rounded p-2 text-sm"
-                        disabled={smartInputLoading}
-                      />
-                      
-                      {/* 拖拽上传区域 */}
-                      <div
-                        onDragOver={handleSmartInputDragOver}
-                        onDragLeave={handleSmartInputDragLeave}
-                        onDrop={handleSmartInputDrop}
-                        onClick={() => smartInputFileRef.current?.click()}
-                        className={`border-2 border-dashed rounded-lg p-4 text-center transition-colors cursor-pointer ${
-                          smartInputDragging ? "border-blue-500 bg-blue-50" : "border-gray-300 hover:border-blue-400"
-                        }`}
-                      >
-                        <input
-                          type="file"
-                          accept="image/*"
-                          ref={smartInputFileRef}
-                          className="hidden"
-                          onChange={async (e) => {
-                            const file = e.target.files?.[0];
-                            if (file) await handleSmartInputImageFile(file);
-                            e.target.value = "";
-                          }}
-                        />
-                        {smartInputLocalImage ? (
-                          <div className="relative inline-block">
-                            <img src={smartInputLocalImage} alt="Preview" className="max-h-32 mx-auto rounded" />
-                            <button
-                              onClick={(e) => { e.stopPropagation(); setSmartInputLocalImage(""); setSmartInputImage(""); }}
-                              className="absolute -top-2 -right-2 bg-red-500 text-white rounded-full p-1"
-                            >
-                              <X className="w-4 h-4" />
-                            </button>
-                          </div>
-                        ) : (
-                          <div className="flex flex-col items-center gap-1 text-gray-500">
-                            <ImageIcon className="w-8 h-8" />
-                            <span className="text-sm">点击上传 / 拖拽上传 / Ctrl+V 粘贴图片</span>
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                  )}
-                </div>
+                  {smartInputOpen && <textarea
+                    aria-label="发票申请文字"
+                    value={smartInputText}
+                    onChange={event => setSmartInputText(event.target.value)}
+                    placeholder="粘贴订单号、开票金额、发票抬头、税号等信息"
+                    className="w-full rounded border border-gray-300 p-2 text-sm"
+                    rows={2}
+                    disabled={smartInputLoading}
+                  />}
+                </section>
 
                 {/* Form Fields */}
                 <div className="grid grid-cols-2 gap-4">

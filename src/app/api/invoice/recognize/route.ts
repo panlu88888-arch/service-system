@@ -1,14 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
-import { aiClient, type Message, type ContentPart } from "@/lib/ai-client";
 
-// 从纯文本中识别发票信息（备用方案）
-function recognizeFromText(text: string): any {
-  const result: any = {
+function recognizeFromText(text: string) {
+  const result = {
     platform: "",
     orderNo: "",
     invoiceAmount: "",
     invoiceDate: "",
     invoiceTitle: "",
+    email: text.match(/[\w.%+-]+@[a-z0-9.-]+\.[a-z]{2,}/i)?.[0] || "",
     remark: ""
   };
   
@@ -48,7 +47,7 @@ function recognizeFromText(text: string): any {
   for (const pattern of datePatterns) {
     const match = text.match(pattern);
     if (match) {
-      result.invoiceDate = match[0].replace(/年|月|日/g, "-").replace(/^\-|\-$/g, "").replace(/\.{2,}/g, "-");
+      result.invoiceDate = match[0].split(/\D+/).filter(Boolean).map(part => part.padStart(2, "0")).join("-");
       break;
     }
   }
@@ -71,7 +70,7 @@ function recognizeFromText(text: string): any {
   
   // 提取抬头名称
   const titleNamePatterns = [
-    /抬头名称[：:（\(]\s*[^）)]*[）)]?\s*[：:]?\s*([^\n\r,，,]{2,50})/,
+    /抬头名称(?:[（(][^）)]*[）)])?[：:]\s*([^\n\r,，]{2,50})/,
     /购买方名称[：:]\s*([^\n\r,，,]{2,50})/,
     /发票抬头[：:]\s*([^\n\r,，,]{2,50})/,
     /公司名称[：:]\s*([^\n\r,，,]{2,50})/,
@@ -124,152 +123,17 @@ function recognizeFromText(text: string): any {
 }
 
 export async function POST(request: NextRequest) {
-  try {
-    // 支持 multipart/form-data 和 application/json
-    const contentType = request.headers.get("content-type") || "";
-    
-    let text = "";
-    let imageUrl = "";
-    
-    if (contentType.includes("multipart/form-data")) {
-      const formData = await request.formData();
-      text = formData.get("text") as string || "";
-      imageUrl = formData.get("image") as string || "";
-    } else {
-      const body = await request.json();
-      text = body.text || "";
-      imageUrl = body.imageUrl || body.image || "";
-    }
-
-    console.log("[Invoice Recognize] Request received, has text:", !!text, "has imageUrl:", !!imageUrl);
-
-    if (!text && !imageUrl) {
-      return NextResponse.json(
-        { success: false, error: "请提供文本内容或图片URL" },
-        { status: 400 }
-      );
-    }
-
-    // Build content parts
-    const contentParts: ContentPart[] = [];
-
-    if (text) {
-      contentParts.push({
-        type: "text",
-        text: `${text}\n\n请提取上述内容中的发票信息，返回JSON格式。`,
-      });
-    }
-
-    if (imageUrl) {
-      if (typeof imageUrl === "string" && /^[A-Za-z0-9+/=]{20,}$/.test(imageUrl)) {
-        imageUrl = `data:image/jpeg;base64,${imageUrl}`;
-      }
-      contentParts.push({
-        type: "image_url",
-        image_url: {
-          url: imageUrl,
-          detail: "high",
-        },
-      });
-    }
-
-    const systemPrompt = `你是一个专业的发票信息识别助手。请从以下文本或图片中提取发票申请信息。
-
-需要提取的字段：
-- platform: 购货平台（如天猫、京东、抖音等）
-- orderNo: 订单编号
-- invoiceAmount: 发票金额（数字，如 499.00）
-- invoiceDate: 开票日期（YYYY-MM-DD格式，如果图片中没有年份，默认使用当前年份${new Date().getFullYear()}）
-- invoiceTitle: 发票抬头，格式为"抬头名称 纳税人识别号"（如"山西东方古堡文创有限公司 91140502MA0MTPMC11"）
-  - 抬头名称：购买方名称，如"山西东方古堡文创有限公司"
-  - 纳税人识别号：如"91140502MA0MTPMC11"，通常是15-20位的字母数字组合
-  - 如果只有抬头名称没有纳税人识别号，只返回抬头名称
-  - 如果抬头名称和纳税人识别号都有，用空格分隔返回
-- remark: 备注
-
-请以JSON格式返回，只返回JSON，不要有其他文字。
-如果某个字段无法确定，请使用空字符串""。`;
-
-    const messages: Message[] = [
-      { role: "user", content: contentParts },
-    ];
-
-    // Call LLM for extraction
-    const response = await aiClient.invoke(
-      [
-        { role: "system", content: systemPrompt },
-        ...messages,
-      ],
-      {
-        model: "vision",
-        temperature: 0.3,
-      }
-    );
-
-    // Parse the response
-    let extractedData;
-    const rawContent = response.content.trim();
-    console.log("[Invoice] LLM raw response:", rawContent);
-    
-    try {
-      // Try to extract JSON from the response
-      const jsonMatch = rawContent.match(/\{[\s\S]*\}/);
-      if (jsonMatch) {
-        extractedData = JSON.parse(jsonMatch[0]);
-      } else {
-        // Try to parse the whole content as JSON
-        extractedData = JSON.parse(rawContent);
-      }
-    } catch {
-      // 如果 JSON 解析失败，回退到纯文本识别
-      console.log("[Invoice] JSON parse failed, using text recognition");
-      if (text) {
-        extractedData = recognizeFromText(text);
-      } else {
-        return NextResponse.json({
-          success: false,
-          error: "无法从图片中识别发票信息，请尝试输入文本描述",
-        }, { status: 400 });
-      }
-    }
-    
-    console.log("[Invoice] Parsed data:", extractedData);
-
-    // 标准化字段名
-    return NextResponse.json({
-      success: true,
-      data: {
-        platform: extractedData.platform || "",
-        orderNo: extractedData.orderNo || "",
-        invoiceAmount: extractedData.invoiceAmount || extractedData.amount || "",
-        invoiceDate: extractedData.invoiceDate || extractedData.date || "",
-        invoiceTitle: extractedData.invoiceTitle || extractedData.title || "",
-        remark: extractedData.remark || ""
-      }
-    });
-  } catch (error: any) {
-    console.error("[Invoice] Smart input error:", error);
-    
-    // 检测特定错误类型
-    const errorMessage = error?.message || '';
-    
-    if (errorMessage.includes('Image dimensions are too small')) {
-      return NextResponse.json(
-        { success: false, error: "图片尺寸太小，请使用尺寸大于14x14像素的图片" },
-        { status: 400 }
-      );
-    }
-    
-    if (errorMessage.includes('Invalid base64')) {
-      return NextResponse.json(
-        { success: false, error: "图片格式无效，请确保图片清晰且可正常加载" },
-        { status: 400 }
-      );
-    }
-    
-    return NextResponse.json(
-      { success: false, error: "智能识别失败，请重试" },
-      { status: 500 }
-    );
+  const body = await request.json().catch(() => null);
+  if (body?.image || body?.imageUrl) {
+    return NextResponse.json({ success: false, error: "请粘贴发票申请文字" }, { status: 400 });
   }
+  const text = typeof body?.text === "string" ? body.text.trim() : "";
+  if (!text || text.length > 10_000) {
+    return NextResponse.json({ success: false, error: "请输入 1 至 10000 字的发票申请文字" }, { status: 400 });
+  }
+  const data = recognizeFromText(text);
+  if (!Object.values(data).some(Boolean)) {
+    return NextResponse.json({ success: false, error: "未识别到发票信息，请检查订单号、金额或发票抬头" }, { status: 400 });
+  }
+  return NextResponse.json({ success: true, data });
 }

@@ -9,8 +9,9 @@ import {
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { ContactTextInput } from "@/components/ui/contact-text-input";
 import { Textarea } from "@/components/ui/textarea";
-import { Loader2, Search, X, ScanLine, Upload, Clipboard, AlertTriangle } from "lucide-react";
+import { Loader2, Search, AlertTriangle } from "lucide-react";
 import { defectiveOptions as defaultDefectiveOptions, formatPrice, convertDefectivesToOptions } from "@/config/options";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import type { ReasonChild } from "@/contexts/config-context";
@@ -43,82 +44,6 @@ export default function AddOrderDialog({ open, onOpenChange, onSuccess, defaultD
   const [duplicateOrderNo, setDuplicateOrderNo] = useState<string | null>(null);
   const [checkingDuplicate, setCheckingDuplicate] = useState(false);
   const duplicateRequestRef = useRef<AbortController | null>(null);
-  // 智能识别状态
-  const [smartInputText, setSmartInputText] = useState("");
-  const [smartInputImage, setSmartInputImage] = useState("");
-  const [smartInputLoading, setSmartInputLoading] = useState(false);
-  const [smartInputOpen, setSmartInputOpen] = useState(false);
-  const [smartInputLocalImage, setSmartInputLocalImage] = useState("");
-  const smartInputFileRef = useRef<HTMLInputElement>(null);
-  const smartInputPasteRef = useRef<HTMLDivElement>(null);
-  const [smartInputDragging, setSmartInputDragging] = useState(false);
-
-  // 智能识别 - 处理图片文件
-  const handleSmartInputImageFile = async (file: File) => {
-    setSmartInputLoading(true);
-    const formData = new FormData();
-    formData.append("file", file);
-    try {
-      const res = await fetch("/api/upload", { method: "POST", body: formData });
-      const result = await res.json();
-      if (result.success) {
-        setSmartInputImage(result.url);
-        setSmartInputLocalImage(result.url);
-      }
-    } catch (error) {
-      console.error("Upload failed:", error);
-    }
-    setSmartInputLoading(false);
-  };
-
-  // 智能识别 - 粘贴事件
-  useEffect(() => {
-    if (!smartInputOpen) return;
-    
-    const handlePaste = async (e: ClipboardEvent) => {
-      const items = e.clipboardData?.items;
-      if (!items) return;
-      
-      for (let i = 0; i < items.length; i++) {
-        const item = items[i];
-        if (item.type.startsWith("image/")) {
-          e.preventDefault();
-          e.stopPropagation();
-          
-          let file = item.getAsFile();
-          
-          // 如果 getAsFile 返回 null，尝试读取为 blob
-          if (!file) {
-            const blob = item.getAsFile();
-            if (blob) {
-              file = new File([blob], `pasted-image-${Date.now()}.png`, { type: item.type });
-            }
-          }
-          
-          if (file) {
-            await handleSmartInputImageFile(file);
-          } else {
-            console.error("无法从剪贴板获取图片");
-          }
-          return;
-        }
-      }
-    };
-
-    document.addEventListener("paste", handlePaste, true);
-    return () => document.removeEventListener("paste", handlePaste, true);
-  }, [smartInputOpen]);
-
-  // 智能识别 - 拖拽事件
-  const handleSmartInputDragOver = (e: React.DragEvent) => { e.preventDefault(); setSmartInputDragging(true); };
-  const handleSmartInputDragLeave = () => setSmartInputDragging(false);
-  const handleSmartInputDrop = async (e: React.DragEvent) => {
-    e.preventDefault();
-    setSmartInputDragging(false);
-    const file = e.dataTransfer.files?.[0];
-    if (file?.type.startsWith("image/")) await handleSmartInputImageFile(file);
-  };
-
   // 从配置获取动态选项
   const platformOptions = config?.platforms || [];
   const afterSalesTypeOptions = config?.afterSalesTypes || [];
@@ -293,57 +218,6 @@ export default function AddOrderDialog({ open, onOpenChange, onSuccess, defaultD
     return () => { clearTimeout(timer); duplicateRequestRef.current?.abort(); };
   }, [formData.orderNo, open]);
 
-  // 智能识别处理
-  const handleSmartInput = async () => {
-    if (!smartInputText.trim() && !smartInputImage.trim()) {
-      alert("请输入订单文本或上传图片");
-      return;
-    }
-    setSmartInputLoading(true);
-    try {
-      const res = await fetch("/api/smart-input", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          text: smartInputText || null,
-          imageUrl: smartInputImage || null,
-        }),
-      });
-      const data = await res.json();
-      if (data.success && data.data) {
-        // 匹配平台名称（忽略大小写）
-        const matchPlatform = (platform: string | null | undefined): string => {
-          if (!platform) return "";
-          const platforms = config?.platforms || [];
-          // 先尝试精确匹配
-          if (platforms.includes(platform)) return platform;
-          // 再尝试忽略大小写匹配
-          const lowerPlatform = platform.toLowerCase();
-          const matched = platforms.find(p => p.toLowerCase() === lowerPlatform);
-          return matched || platform; // 如果没匹配到，返回原值
-        };
-
-        // 匹配后的数据
-        const matchedData = {
-          ...data.data,
-          platform: matchPlatform(data.data.platform),
-        };
-
-        setFormData(prev => ({ ...prev, ...matchedData }));
-        setSmartInputText("");
-        setSmartInputImage("");
-        setSmartInputLocalImage("");
-        setSmartInputOpen(false);
-      } else {
-        alert(data.error || "识别失败");
-      }
-    } catch (error) {
-      console.error("识别失败:", error);
-      alert("识别失败，请重试");
-    }
-    setSmartInputLoading(false);
-  };
-
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     
@@ -447,85 +321,7 @@ export default function AddOrderDialog({ open, onOpenChange, onSuccess, defaultD
             currentModel={formData.model || ""}
             currentAccessories={formData.defective || ""}
           />}
-          {/* 智能识别区域 */}
-          <div className="border rounded-lg p-3 bg-gray-50">
-            <button
-              type="button"
-              onClick={() => setSmartInputOpen(!smartInputOpen)}
-              className="flex items-center gap-2 text-sm font-medium text-blue-600 hover:text-blue-700"
-            >
-              <ScanLine className="w-4 h-4" />
-              {smartInputOpen ? "收起智能识别" : "智能识别"}
-            </button>
-            {smartInputOpen && (
-              <div className="mt-3 space-y-3">
-                <div className="flex flex-wrap gap-2">
-                  <Input
-                    value={smartInputText}
-                    onChange={(e) => setSmartInputText(e.target.value)}
-                    placeholder="粘贴订单文本内容..."
-                    className="flex-1"
-                  />
-                  <Input
-                    value={smartInputImage}
-                    onChange={(e) => setSmartInputImage(e.target.value)}
-                    placeholder="或输入图片URL"
-                    className="flex-1"
-                  />
-                  <Button
-                    type="button"
-                    onClick={handleSmartInput}
-                    disabled={smartInputLoading}
-                    size="sm"
-                  >
-                    {smartInputLoading ? "识别中..." : "开始识别"}
-                  </Button>
-                </div>
-                <div
-                  ref={smartInputPasteRef}
-                  onDragOver={handleSmartInputDragOver}
-                  onDragLeave={handleSmartInputDragLeave}
-                  onDrop={handleSmartInputDrop}
-                  onClick={() => smartInputFileRef.current?.click()}
-                  className={`border-2 border-dashed rounded-lg p-4 text-center transition-colors cursor-pointer ${
-                    smartInputDragging ? "border-blue-500 bg-blue-50" : "border-gray-300 hover:border-blue-400"
-                  }`}
-                >
-                  <input
-                    type="file"
-                    accept="image/*"
-                    ref={smartInputFileRef}
-                    className="hidden"
-                    onChange={async (e) => {
-                      const file = e.target.files?.[0];
-                      if (file) await handleSmartInputImageFile(file);
-                      e.target.value = "";
-                    }}
-                  />
-                  {smartInputLocalImage ? (
-                    <div className="relative inline-block">
-                      <img src={smartInputLocalImage} alt="Preview" className="max-h-32 mx-auto rounded" />
-                      <button
-                        type="button"
-                        onClick={(e) => { e.stopPropagation(); setSmartInputLocalImage(""); setSmartInputImage(""); }}
-                        className="absolute -top-2 -right-2 bg-red-500 text-white rounded-full p-1"
-                      >
-                        <X className="w-4 h-4" />
-                      </button>
-                    </div>
-                  ) : (
-                    <div className="flex flex-col items-center gap-1">
-                      <div className="flex gap-3 justify-center">
-                        <Upload className="w-8 h-8 text-gray-400" />
-                        <Clipboard className="w-8 h-8 text-gray-400" />
-                      </div>
-                      <p className="text-xs text-gray-500">点击上传、拖拽或直接粘贴图片 (Ctrl+V)</p>
-                    </div>
-                  )}
-                </div>
-              </div>
-            )}
-          </div>
+          <ContactTextInput onApply={contact => setFormData(prev => ({ ...prev, ...contact }))} />
           <div className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2">
             {fields.map((field) => (
               <div key={field.key} className={field.col === "full" ? "min-w-0 sm:col-span-2" : "min-w-0"}>
