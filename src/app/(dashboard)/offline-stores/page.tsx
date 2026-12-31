@@ -13,7 +13,6 @@ interface Store {
   address: string;
   region: string;
   notes: string | null;
-  created_at: string;
 }
 
 export default function OfflineStoresPage() {
@@ -34,39 +33,7 @@ export default function OfflineStoresPage() {
       const res = await fetch('/api/offline-stores');
       if (!res.ok) throw new Error('获取数据失败');
       const data = await res.json();
-      const rawStores = data.data || [];
-      
-      // 基于门店名称去重（保留第一条）
-      const seen = new Set<string>();
-      const uniqueStores = rawStores.filter((store: Store) => {
-        const key = store.name.trim();
-        if (seen.has(key)) {
-          console.warn('发现重复门店:', store.name);
-          return false;
-        }
-        seen.add(key);
-        return true;
-      });
-      
-      // 过滤无效门店（名称太短或明显是测试数据）
-      const validStores = uniqueStores.filter((store: Store) => {
-        const name = store.name || '';
-        // 过滤掉名称太短（少于4个字符）
-        if (name.length < 4) {
-          console.log('过滤短名称门店:', name);
-          return false;
-        }
-        // 过滤掉纯英文小写的测试数据（如"zpilot"）
-        if (name === name.toLowerCase() && name.length < 10) {
-          console.log('过滤测试数据门店:', name);
-          return false;
-        }
-        return true;
-      });
-      
-      console.log(`门店数据：原始${rawStores.length}条，去重后${uniqueStores.length}条，过滤后${validStores.length}条`);
-      
-      setStores(validStores);
+      setStores(data.data);
       setLastSync(new Date());
     } catch (err) {
       setError(err instanceof Error ? err.message : '获取数据失败');
@@ -250,7 +217,7 @@ export default function OfflineStoresPage() {
                           <span className="truncate">{store.address}</span>
                         </div>
                         <div className="flex items-center gap-4 mt-2 text-xs text-muted-foreground">
-                          <span>区域: {store.region}</span>
+                          {store.region && <span>区域: {store.region}</span>}
                           {store.notes && <span>备注: {store.notes}</span>}
                         </div>
                       </div>

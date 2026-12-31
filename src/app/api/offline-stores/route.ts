@@ -7,7 +7,7 @@ interface Store {
   brand: string;
   name: string;
   address: string;
-  region: string;
+  region: string | null;
   notes: string | null;
 }
 
@@ -16,7 +16,7 @@ function isStore(value: unknown): value is Store {
   const store = value as Partial<Store>;
   return Number.isSafeInteger(store.id) && typeof store.brand === "string" &&
     typeof store.name === "string" && typeof store.address === "string" &&
-    typeof store.region === "string" && (store.notes === null || typeof store.notes === "string");
+    (store.region === null || typeof store.region === "string") && (store.notes === null || typeof store.notes === "string");
 }
 
 export async function GET() {
@@ -33,7 +33,7 @@ export async function GET() {
       throw new Error("Unexpected store source response");
     }
     const stores = (result.stores as Store[]).map(({ id, brand, name, address, region, notes }) => ({
-      id, brand, name, address, region, notes,
+      id, brand, name, address, region: region ?? "", notes,
     }));
     return NextResponse.json({ success: true, data: stores }, { headers: { "Cache-Control": "private, no-store" } });
   } catch (error) {

@@ -456,18 +456,15 @@ pnpm start
 
 ### 功能
 
-- 从外部API（https://gbj9svbd9d.coze.site）同步线下门店数据
+- 打开页面或手动同步时读取运营系统的线下门店列表
 - 按区域、品牌筛选
 - 搜索门店名称、地址
 - 复制门店信息
-- 自动过滤无效/测试门店数据
 
 ### 数据来源
 
-- API地址：https://gbj9svbd9d.coze.site/api/stores
-- 认证：Bearer Token（登录获取）
-- 每次请求自动去重（基于门店名称）
-- 过滤规则：名称长度少于4字符或纯小写英文少于10字符的视为测试数据
+- 运营系统公开接口：https://yunying.shiganneibu.com/api/stores/public
+- 客服系统登录后通过 `/api/offline-stores` 读取，按门店 ID 展示全部公开记录
 
 ---
 
